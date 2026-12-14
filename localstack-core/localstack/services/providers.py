@@ -303,11 +303,17 @@ def scheduler():
 
 @aws_provider()
 def secretsmanager():
+    from localstack import config
     from localstack.services.moto import MotoFallbackDispatcher
     from localstack.services.secretsmanager.provider import SecretsmanagerProvider
 
     provider = SecretsmanagerProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.secretsmanager.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()
@@ -321,18 +327,30 @@ def ses():
 
 @aws_provider()
 def sns():
+    from localstack import config
     from localstack.services.sns.provider import SnsProvider
 
     provider = SnsProvider()
-    return Service.for_provider(provider)
+    service = Service.for_provider(provider)
+    if config.PERSISTENCE:
+        from localstack.services.sns.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()
 def sqs():
+    from localstack import config
     from localstack.services.sqs.provider import SqsProvider
 
     provider = SqsProvider()
-    return Service.for_provider(provider)
+    service = Service.for_provider(provider)
+    if config.PERSISTENCE:
+        from localstack.services.sqs.persistence import enable_persistence
+
+        enable_persistence(service, provider)
+    return service
 
 
 @aws_provider()

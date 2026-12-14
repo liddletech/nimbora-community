@@ -3,7 +3,7 @@ import logging
 import re
 import threading
 import time
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from concurrent.futures.thread import ThreadPoolExecutor
 from itertools import islice
 
@@ -458,6 +458,7 @@ class MessageMoveTaskManager:
         self.stores = stores or sqs_stores
         self.mutex = threading.RLock()
         self.move_tasks: dict[str, MessageMoveTask] = {}
+        self.on_message_moved: Callable[[], None] | None = None
         self.executor = ThreadPoolExecutor(max_workers=100, thread_name_prefix="sqs-move-message")
 
     def submit(self, move_task: MessageMoveTask):
@@ -531,6 +532,8 @@ class MessageMoveTaskManager:
                     message_deduplication_id=message.message_deduplication_id,
                 )
                 source_queue.remove(receipt_handle)
+                if self.on_message_moved:
+                    self.on_message_moved()
                 move_task.approximate_number_of_messages_moved += 1
 
                 if rate := move_task.max_number_of_messages_per_second:

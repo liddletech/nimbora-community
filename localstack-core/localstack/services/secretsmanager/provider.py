@@ -11,7 +11,7 @@ import moto.secretsmanager.exceptions as moto_exception
 from botocore.utils import InvalidArnException
 from moto.iam.policy_validation import IAMPolicyDocumentValidator
 from moto.secretsmanager import secretsmanager_backends
-from moto.secretsmanager.models import FakeSecret, SecretsManagerBackend
+from moto.secretsmanager.models import FakeSecret, ReplicaSecret, SecretsManagerBackend
 from moto.secretsmanager.responses import SecretsManagerResponse
 
 from localstack.aws.api import CommonServiceException, RequestContext, handler
@@ -128,7 +128,13 @@ class SecretsmanagerProvider(SecretsmanagerApi):
             secret = backend.describe_secret(secret_id)
         except moto_exception.SecretNotFoundException:
             raise ResourceNotFoundException("Secrets Manager can't find the specified secret.")
-        if secret.kms_key_id is None and request.account_id != secret.account_id:
+        if isinstance(secret, ReplicaSecret):
+            account_id = secret.source.account_id
+            default_key = secret.config.get("KmsKeyId") in (None, backend.DEFAULT_KMS_KEY_ALIAS)
+        else:
+            account_id = secret.account_id
+            default_key = secret.kms_key_id is None
+        if default_key and request.account_id != account_id:
             raise InvalidRequestException(
                 "You can't access a secret from a different AWS account if you encrypt the secret with the default KMS service key."
             )

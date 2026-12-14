@@ -10,6 +10,7 @@ from threading import RLock
 from localstack.aws.api import RequestContext
 from localstack.aws.api.core import ServiceRequest, ServiceRequestHandler
 from localstack.aws.skeleton import DispatchTable
+from localstack.services.stores import AccountRegionBundle, BaseStore
 
 
 class JsonSnapshot:
@@ -67,3 +68,38 @@ def persist_requests(
 
     for operation in operations:
         table[operation] = wrap(table[operation])
+
+
+class RegionalSnapshot[T: BaseStore]:
+    """Save and restore the nonempty account and region stores of one service."""
+
+    def __init__(
+        self,
+        snapshot: JsonSnapshot,
+        stores: AccountRegionBundle[T],
+        dump_store: Callable[[T], dict],
+        load_store: Callable[[T, dict], None],
+    ):
+        self.snapshot = snapshot
+        self.stores = stores
+        self.dump_store = dump_store
+        self.load_store = load_store
+        self.lock = RLock()
+
+    def load(self) -> None:
+        state = self.snapshot.load()
+        if state is None:
+            return
+        for account, regions in state.items():
+            for region, data in regions.items():
+                self.load_store(self.stores[account][region], data)
+
+    def save(self) -> None:
+        with self.lock:
+            with self.stores.lock:
+                stores = list(self.stores.iter_stores())
+            state = {}
+            for account, region, store in stores:
+                if data := self.dump_store(store):
+                    state.setdefault(account, {})[region] = data
+            self.snapshot.save(state)
