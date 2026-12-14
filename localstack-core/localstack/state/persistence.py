@@ -7,7 +7,8 @@ from collections.abc import Callable
 from pathlib import Path
 from threading import RLock
 
-from localstack.aws.api.core import ServiceRequestHandler
+from localstack.aws.api import RequestContext
+from localstack.aws.api.core import ServiceRequest, ServiceRequestHandler
 from localstack.aws.skeleton import DispatchTable
 
 
@@ -44,13 +45,22 @@ class JsonSnapshot:
 
 def persist_mutations(table: DispatchTable, operations: set[str], save: Callable[[], None]) -> None:
     """Serialize mutations with their snapshots, including Moto fallback operations."""
+    persist_requests(table, operations, lambda context, request: save())
+
+
+def persist_requests(
+    table: DispatchTable,
+    operations: set[str],
+    save: Callable[[RequestContext, ServiceRequest], None],
+) -> None:
+    """Pass the successful mutation to services that checkpoint individual resources."""
     lock = RLock()
 
     def wrap(handler: ServiceRequestHandler) -> ServiceRequestHandler:
         def persist(context, request):
             with lock:
                 result = handler(context, request)
-                save()
+                save(context, request)
                 return result
 
         return persist

@@ -271,10 +271,16 @@ def route53resolver():
 
 @aws_provider()
 def s3():
+    from localstack import config
     from localstack.services.s3.provider import S3Provider
 
     provider = S3Provider()
-    return Service.for_provider(provider)
+    service = Service.for_provider(provider)
+    if config.PERSISTENCE:
+        from localstack.services.s3.persistence import enable_persistence
+
+        enable_persistence(service, provider)
+    return service
 
 
 @aws_provider()

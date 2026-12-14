@@ -50,7 +50,7 @@
 
 # Overview
 
-Persist [SSM parameters](docs/ssm-persistence.md) and [DynamoDB tables](docs/dynamodb-persistence.md) across container restarts.
+Persist [SSM parameters](docs/ssm-persistence.md), [DynamoDB tables](docs/dynamodb-persistence.md), and [S3 buckets and objects](docs/s3-persistence.md) across container restarts.
 
 [LocalStack](https://localstack.cloud) is a cloud service emulator that runs in a single container on your laptop or in your CI environment. With LocalStack, you can run your AWS applications or Lambdas entirely on your local machine without connecting to a remote cloud provider! Whether you are testing complex CDK applications or Terraform configurations, or just beginning to learn about AWS services, LocalStack helps speed up and simplify your testing and development workflow.
 
