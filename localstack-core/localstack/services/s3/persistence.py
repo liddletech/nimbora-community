@@ -164,6 +164,7 @@ class BucketSnapshot:
         self.metadata.save({"deleted": True})
         for filename in self.committed:
             (self.directory / filename).unlink(missing_ok=True)
+        self.metadata.mirror.unlink(missing_ok=True)
         self.metadata.path.unlink(missing_ok=True)
 
     def load(self) -> None:
@@ -208,8 +209,10 @@ class BucketSnapshot:
 def enable_persistence(service: Service, provider: S3Provider) -> None:
     root = Path(config.dirs.data) / "s3"
     snapshots: dict[str, BucketSnapshot] = {}
-    for path in root.glob("*/metadata.json"):
-        snapshot = BucketSnapshot(path.parent, provider._storage_backend)
+    directories = {path.parent for path in root.glob("*/metadata.json")}
+    directories.update(path.parent for path in root.glob("*/metadata.json.mirror"))
+    for directory in directories:
+        snapshot = BucketSnapshot(directory, provider._storage_backend)
         snapshot.load()
         snapshots[snapshot.name] = snapshot
     provider.on_after_state_load()

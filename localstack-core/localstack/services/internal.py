@@ -118,6 +118,13 @@ class HealthResource:
         return {"status": "OK"}
 
 
+class PersistenceResource:
+    def on_get(self, request: Request) -> dict:
+        from localstack.state.snapshot_io import snapshot_status
+
+        return {"enabled": config.PERSISTENCE, **snapshot_status()}
+
+
 class InfoResource:
     """
     Resource that is exposed to /_localstack/info and used to get generalized information about the current
@@ -315,6 +322,7 @@ class LocalstackResources(Router):
         health_resource = HealthResource(SERVICE_PLUGINS)
         self.add(Resource("/_localstack/health", health_resource))
         self.add(Resource("/_localstack/info", InfoResource()))
+        self.add(Resource("/_localstack/persistence", PersistenceResource()))
         self.add(Resource("/_localstack/plugins", PluginsResource()))
         self.add(Resource("/_localstack/init", InitScriptsResource()))
         self.add(Resource("/_localstack/init/<stage>", InitScriptsStageResource()))

@@ -1,10 +1,12 @@
 # Persisting SSM parameters
 
+See the [beta persistence guide](persistence.md) for recovery, backups, and optional JSON encryption.
+
 Build the fork and select that image in Compose. The upstream image does not
 include this implementation.
 
 ```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0a1 -t localstack-ssm:dev .
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b1 -t localstack-ssm:dev .
 export LOCALSTACK_IMAGE=localstack-ssm:dev PERSISTENCE=1
 docker compose up -d
 ```
@@ -32,12 +34,12 @@ docker compose exec localstack awslocal ssm get-parameter --name /demo/message
   versions, labels, and parameter tags are grouped by account and region.
   AWS public parameters and Secrets Manager references are excluded.
 - **Treat the volume as sensitive.** Moto's SecureString encoding is reversible.
-  The file is owner-only, but its contents are not encrypted at rest.
+  The file is owner-only and unencrypted by default.
 - Each successful parameter mutation synchronously replaces the complete JSON
   snapshot. Write cost grows with total history. This implementation uses fixed
   load and save behavior regardless of the snapshot strategy variables.
 - If saving fails, the request fails and the in-memory change may remain.
-  Check disk space and permissions before retrying. Malformed JSON or an
+  Check disk space and permissions before retrying. Malformed JSON in both copies or an
   unsupported format version prevents SSM from loading. Stop the container and
   restore the file from a trusted backup before restarting.
 - This feature covers Parameter Store only. Other SSM resources and other

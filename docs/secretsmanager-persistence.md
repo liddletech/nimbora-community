@@ -1,6 +1,8 @@
 # Secrets Manager persistence
 
-**Use synthetic development secrets only.** Anyone who can read the volume
+See the [beta persistence guide](persistence.md) for recovery, backups, and optional JSON encryption.
+
+**Use synthetic development secrets only.** By default, anyone who can read the volume
 can recover the values, including older versions. The snapshot is owner-only
 and stores text in plaintext and binary values in base64. KMS key references
 do not encrypt the file.
@@ -10,7 +12,7 @@ development label. Keep the same `LOCALSTACK_VOLUME_DIR` to retain existing
 SSM, DynamoDB and S3 data.
 
 ```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0a4 -t localstack-sm:dev .
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b1 -t localstack-sm:dev .
 export LOCALSTACK_IMAGE=localstack-sm:dev PERSISTENCE=1
 docker compose up -d
 ```

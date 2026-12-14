@@ -1,10 +1,12 @@
 # SQS and SNS persistence
 
+See the [beta persistence guide](persistence.md) for recovery, backups, and optional JSON encryption.
+
 Build the fork and select the development image in Compose. Keep the same
 `LOCALSTACK_VOLUME_DIR` to retain earlier service data.
 
 ```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0a5 -t localstack-messaging:dev .
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b1 -t localstack-messaging:dev .
 export LOCALSTACK_IMAGE=localstack-messaging:dev PERSISTENCE=1
 docker compose up -d
 ```
@@ -70,6 +72,6 @@ sqs delete-queue --queue-url "$url"
 - Each service synchronously replaces its full JSON file on mutations.
   SQS receives also checkpoint state. Large backlogs increase latency and
   storage requirements. The snapshot strategy variables do not change this.
-- The files are owner-only and **unencrypted**. Protect the volume and backups.
+- The files are owner-only and **unencrypted by default**. Protect the volume and backups.
   A failed save may leave changes in memory. Stop the container before copying
   or restoring the state directory.

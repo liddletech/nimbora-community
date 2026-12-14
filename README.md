@@ -143,6 +143,8 @@ Learn more about [LocalStack AWS services](https://docs.localstack.cloud/referen
 
 ## Running
 
+See the [persistence guide](docs/persistence.md) for this fork’s beta build, backups, and recovery.
+
 You can run LocalStack through the following options:
 
 - [LocalStack CLI](https://docs.localstack.cloud/getting-started/installation/#localstack-cli)

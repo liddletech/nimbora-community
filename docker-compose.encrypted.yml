@@ -1,0 +1,10 @@
+services:
+  localstack:
+    environment:
+      PERSISTENCE_KEY_FILE: /run/secrets/snapshot_key
+    secrets:
+      - snapshot_key
+
+secrets:
+  snapshot_key:
+    file: ${LOCALSTACK_SNAPSHOT_KEY:?Set LOCALSTACK_SNAPSHOT_KEY to a 32-byte key file}
