@@ -1,0 +1,68 @@
+# Nimbora-Community changelog
+
+This fork builds on [LocalStack Community](https://github.com/localstack/localstack).
+Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
+before opening an existing volume with a newer image.
+
+## 4.15.0
+
+Nimbora-Community 4.15.0 adds opt-in persistence for SSM Parameter Store,
+DynamoDB, S3, Secrets Manager, SQS and SNS. Build the local image
+`nimbora-community:4.15.0` and select it with `LOCALSTACK_IMAGE`.
+The [Compose example](.env.example) enables persistence for a fresh install.
+
+- Save synchronously by default. SSM, Secrets Manager, SQS and SNS also
+  support scheduled, shutdown and manual saves.
+- Recover JSON snapshots from mirrors, optionally encrypt them and
+  inspect per-service statistics. S3 bodies and DynamoDB database files
+  require separate storage protection.
+- Verify and restore offline backups or enable scheduled backups with
+  automatic retention. Backups include only files already on disk.
+
+**Upgrading from beta.2 or RC.1** — Keep your existing volume, save strategy
+and encryption key. Flush pending writes and take a verified offline backup
+before recreating the container. The snapshot and backup formats are unchanged.
+The [next release](ROADMAP.md) will focus on the Rebranding Phase.
+
+## 4.15.0-rc.1 (development milestone)
+
+- Added a [release regression script](scripts/test_persistence.sh) for all
+  six services. It verifies a pre-upgrade backup, tests encrypted migration
+  or encrypted reuse, restores a scheduled backup and checks rollback on
+  the original image. The beta.2 script remains available as a wrapper.
+- Exercised upgrades from the six-service alpha image, beta.1 and encrypted
+  beta.2. The snapshot and backup formats are unchanged from beta.2.
+- Added a [Compose example](.env.example), configuration reference,
+  troubleshooting guide and contributor documentation.
+
+## [4.15.0-beta.2](https://github.com/liddletech/localstack/tree/v4.15.0-beta.2)
+
+- Added scheduled, shutdown and manual flush options for SSM, Secrets
+  Manager, SQS and SNS. Synchronous writes remain the default.
+- Deferred snapshots now share encryption and checksum work across writes.
+- Added automatic backups, retention, per-service metrics, a flush
+  endpoint and process-termination tests.
+
+## [4.15.0-beta.1](https://github.com/liddletech/localstack/tree/v4.15.0-beta.1)
+
+- Added snapshot checksums, mirror recovery, optional AES-256-GCM JSON
+  encryption, offline backup and restore, and aggregate monitoring.
+- Added load-time migration for earlier snapshots and a six-service
+  regression script.
+
+## 4.15.0 development milestones
+
+These alpha labels identify local builds. The last three services landed
+together in one commit.
+
+| Build | Persistence added |
+| --- | --- |
+| 4.15.0-alpha.5 | SQS queues and messages, SNS topics and subscriptions |
+| 4.15.0-alpha.4 | Secrets Manager values, versions and stages |
+| 4.15.0-alpha.3 | S3 metadata, object bodies, versions and multipart uploads |
+| 4.15.0-alpha.2 | DynamoDB metadata, tags and TTL alongside native storage |
+| 4.15.0-alpha.1 | Filesystem snapshot framework and SSM Parameter Store |
+
+## 4.14.0
+
+Upstream Community Edition baseline for the fork.
