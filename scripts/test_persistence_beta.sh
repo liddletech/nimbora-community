@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-beta=${LOCALSTACK_IMAGE:-localstack:4.15.0-beta.1}
+beta=${LOCALSTACK_IMAGE:-localstack:4.15.0-beta.2}
 seed=${ALPHA_IMAGE:-$beta}
 docker image inspect "$beta" "$seed" >/dev/null
 container=
@@ -47,6 +47,7 @@ exercise() {
     docker exec -i "$container" "$python" - "$1" <<'PY'
 import json
 import sys
+from concurrent.futures import ThreadPoolExecutor
 import urllib.request
 from pathlib import Path
 
@@ -84,7 +85,16 @@ else:
     assert sns.list_topics()["Topics"][0]["TopicArn"].endswith(":updates")
     with urllib.request.urlopen(endpoint + "/_localstack/persistence") as response:
         status = json.load(response)
-    print(status)
+    print("Snapshot totals", status["snapshots"])
+    services = status["services"]
+    assert set(services) == {"ssm", "dynamodb", "s3", "secretsmanager", "sns", "sqs"}
+    for name, metrics in services.items():
+        assert metrics["disk_bytes"] > 0, name
+        assert metrics["loads"] == 1, name
+        assert metrics["recoveries"] == (1 if phase == "recover" else 0), name
+        assert metrics["pending"] == (name in status["pending"])
+    for event in ("loads", "saves", "recoveries"):
+        assert sum(m[event] for m in services.values()) == status["snapshots"].get(event, 0)
     assert status["enabled"] and status["key_configured"]
     assert status["snapshots"].get("recoveries", 0) == (6 if phase == "recover" else 0)
     mirrors = list(Path("/var/lib/localstack/state").rglob("*.json.mirror"))
@@ -92,6 +102,24 @@ else:
     for mirror in mirrors:
         assert "encrypted" in json.loads(mirror.read_bytes())
         assert mirror.read_bytes() == mirror.with_suffix("").read_bytes()
+    if phase == "recover":
+        def put(index):
+            return ssm.put_parameter(Name=f"/parallel/{index}", Value=str(index), Type="String")
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            responses = list(pool.map(put, range(64)))
+        assert all(response["Version"] == 1 for response in responses)
+        print("PASS 64 concurrent writes acknowledged")
+    if phase == "restart":
+        for index in range(64):
+            value = ssm.get_parameter(Name=f"/parallel/{index}")["Parameter"]["Value"]
+            assert value == str(index)
+        acknowledged = int(Path("/var/lib/localstack/acknowledged").read_text())
+        recovered = ssm.get_parameter(Name="/busy")["Parameter"]
+        assert recovered["Version"] >= acknowledged >= 10
+        assert recovered["Value"] == str(recovered["Version"])
+        print("PASS 64 concurrent writes restored, last recorded acknowledgement",
+              acknowledged, "recovered version", recovered["Version"])
 print("PASS", phase)
 PY
 }
@@ -101,12 +129,45 @@ start "$seed"
 exercise seed
 stop
 offline -c 'import os; open("/original/test-key", "xb").write(os.urandom(32))'
-start "$beta" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
+start "$beta" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key \
+    -e PERSISTENCE_BACKUP_INTERVAL=2 -e PERSISTENCE_BACKUP_RETENTION=2
 exercise upgrade
+docker exec -i "$container" "$python" - <<'PY'
+import json
+import time
+from urllib.request import urlopen
+
+url = "http://localhost:4566/_localstack/persistence"
+def status():
+    with urlopen(url, timeout=5) as response:
+        return json.load(response)["backups"]
+
+previous = status()["last_backup"]
+observed = set()
+for _ in range(60):
+    time.sleep(1)
+    current = status()["last_backup"]
+    if current and current != previous:
+        observed.add(current)
+    if len(observed) >= 3:
+        break
+else:
+    raise RuntimeError(f"Timed out waiting for rotation: {status()}")
+PY
 stop
+latest=$(offline - <<'PY'
+from pathlib import Path
+copies = sorted(Path("/original/backups/scheduled").glob("scheduled-*"))
+if len(copies) != 2:
+    raise RuntimeError(f"Expected two retained backups, found {copies}")
+print(copies[-1])
+PY
+)
+offline -m localstack.state.backup verify "$latest"
+echo "PASS scheduled backup rotation"
 offline -m localstack.state.backup backup /original/state /original/backup
 offline -m localstack.state.backup verify /original/backup
-offline -m localstack.state.backup restore /original/backup /restored/state
+offline -m localstack.state.backup restore "$latest" /restored/state
 offline - <<'PY'
 import shutil
 from pathlib import Path
@@ -121,6 +182,32 @@ PY
 volume=$restored
 start "$beta" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
 exercise recover
+
+# Keep writing until SIGKILL. Record the last completed request outside the snapshot.
+docker exec -d "$container" "$python" -c '
+from pathlib import Path
+import boto3
+
+session = boto3.Session(aws_access_key_id="test", aws_secret_access_key="test")
+region = next(r for r in session.get_available_regions("s3") if r.startswith("eu-"))
+ssm = session.client("ssm", region_name=region, endpoint_url="http://localhost:4566")
+ack = Path("/var/lib/localstack/acknowledged")
+for version in range(1, 10001):
+    response = ssm.put_parameter(Name="/busy", Type="String", Value=str(version), Overwrite=True)
+    assert response["Version"] == version
+    ack.with_suffix(".tmp").write_text(str(version))
+    ack.with_suffix(".tmp").replace(ack)
+    if version == 10:
+        Path("/tmp/writing").touch()
+'
+for ((i=0; i<100; i++)); do
+    if docker exec "$container" test -f /tmp/writing; then break; fi
+    sleep 0.2
+done
+if ((i == 100)); then
+    echo "Timed out waiting for the active writer" >&2
+    exit 1
+fi
 docker kill "$container" >/dev/null
 docker rm "$container" >/dev/null
 container=

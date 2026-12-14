@@ -5,29 +5,88 @@ import hashlib
 import json
 import logging
 import os
+import stat
 import tempfile
 import time
-from collections import Counter
+from collections.abc import Collection
+from datetime import UTC, datetime
 from pathlib import Path
 from threading import RLock
 
 LOG = logging.getLogger(__name__)
-_stats = Counter()
+_SERVICES = ("ssm", "dynamodb", "s3", "secretsmanager", "sqs", "sns")
+_stats: dict = {}
+_service_stats: dict[str, dict] = {}
 _stats_lock = RLock()
 
 
-def snapshot_status() -> dict:
+def _disk_bytes(directory: Path) -> int | None:
+    """Sum regular files without following symlinks or opening resource contents."""
+    try:
+        if directory.is_symlink():
+            return 0
+        total = 0
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                try:
+                    info = entry.stat(follow_symlinks=False)
+                except FileNotFoundError:
+                    continue
+                if stat.S_ISREG(info.st_mode):
+                    total += info.st_size
+                elif stat.S_ISDIR(info.st_mode):
+                    size = _disk_bytes(Path(entry.path))
+                    if size is None:
+                        return None
+                    total += size
+        return total
+    except FileNotFoundError:
+        return 0
+    except OSError:
+        return None
+
+
+def snapshot_status(root: Path | None = None, pending: Collection[str] = ()) -> dict:
     """Return process-local counters without exposing paths or customer data."""
     with _stats_lock:
-        return {
-            "key_configured": bool(os.environ.get("PERSISTENCE_KEY_FILE")),
-            "snapshots": dict(_stats),
+        snapshots = dict(_stats)
+        services = {
+            name: {
+                "saves": 0,
+                "loads": 0,
+                "recoveries": 0,
+                "mirror_repairs": 0,
+                "upgrades": 0,
+                "save_errors": 0,
+                "load_errors": 0,
+                "last_save_ms": None,
+                "last_snapshot_bytes": None,
+                "last_save_at": None,
+                "pending": name in pending,
+                **_service_stats.get(name, {}),
+            }
+            for name in _SERVICES
         }
+    # Directory scans must not block writers holding the statistics lock.
+    for name, metrics in services.items():
+        metrics["disk_bytes"] = _disk_bytes(root / name) if root else 0
+    return {
+        "key_configured": bool(os.environ.get("PERSISTENCE_KEY_FILE")),
+        "snapshots": snapshots,
+        "services": services,
+    }
 
 
-def _count(event: str) -> None:
+def _count(service: str, event: str, **measurements) -> None:
     with _stats_lock:
-        _stats[event] += 1
+        _stats[event] = _stats.get(event, 0) + 1
+        _stats.update(measurements)
+        if service in _SERVICES:
+            counters = _service_stats.setdefault(service, {})
+            counters[event] = counters.get(event, 0) + 1
+            counters.update(measurements)
+            if event == "saves":
+                counters["last_save_at"] = datetime.now(UTC).isoformat()
 
 
 class SnapshotCorrupt(ValueError):
@@ -58,12 +117,13 @@ def _sync(directory: Path) -> None:
         os.close(fd)
 
 
-def _json(data: dict) -> bytes:
+def serialize_state(data: dict) -> bytes:
     return json.dumps(data, separators=(",", ":")).encode()
 
 
 class JsonSnapshot:
-    def __init__(self, path: Path, version: int = 1):
+    def __init__(self, path: Path, version: int = 1, *, service: str | None = None):
+        self.service = service or path.parent.name
         self.path = path
         self.mirror = path.with_name(path.name + ".mirror")
         self.version = version
@@ -78,18 +138,16 @@ class JsonSnapshot:
             self._cipher = AESGCM(key)
         self._aad = f"{version}/{path.parent.name}/{path.name}".encode()
 
-    def _encode(self, state: dict) -> bytes:
-        payload = _json(state)
+    def _encode(self, payload: bytes) -> bytes:
+        """Wrap a frozen JSON payload once per disk write."""
         if self._cipher:
             nonce = os.urandom(12)
             sealed = nonce + self._cipher.encrypt(nonce, payload, self._aad)
-            return _json(
-                {
-                    "version": self.version,
-                    "encrypted": base64.b64encode(sealed).decode("ascii"),
-                    "sha256": hashlib.sha256(sealed).hexdigest(),
-                }
-            )
+            digest = hashlib.sha256(sealed).hexdigest()
+            # Base64 contains no JSON escapes. Avoid serializing the full string again.
+            header = f'{{"version":{self.version},"encrypted":"'
+            trailer = f'","sha256":"{digest}"}}'
+            return b"".join((header.encode(), base64.b64encode(sealed), trailer.encode()))
         digest = hashlib.sha256(payload).hexdigest()
         header = f'{{"version":{self.version},"sha256":"{digest}","state":'
         return b"".join((header.encode(), payload, b"}"))
@@ -117,7 +175,10 @@ class JsonSnapshot:
         else:
             state = record.get("state")
             # Alpha snapshots predate checksums.
-            if "sha256" in record and hashlib.sha256(_json(state)).hexdigest() != record["sha256"]:
+            if (
+                "sha256" in record
+                and hashlib.sha256(serialize_state(state)).hexdigest() != record["sha256"]
+            ):
                 raise SnapshotCorrupt("Snapshot checksum mismatch")
         if not isinstance(state, dict):
             raise SnapshotCorrupt("Invalid snapshot state")
@@ -129,7 +190,7 @@ class JsonSnapshot:
             try:
                 return self._load()
             except Exception:
-                _count("load_errors")
+                _count(self.service, "load_errors")
                 raise
 
     def _load(self) -> dict | None:
@@ -148,33 +209,38 @@ class JsonSnapshot:
             if not upgrade:
                 _replace(self.path, mirror)
                 _sync(self.path.parent)
-            _count("recoveries")
+            _count(self.service, "recoveries")
             LOG.warning("Recovered snapshot from mirror at %s", self.path)
         else:
             # A crash between the two renames leaves the primary authoritative.
             if not upgrade and mirror != primary:
                 _replace(self.mirror, primary)
                 _sync(self.path.parent)
-                _count("mirror_repairs")
+                _count(self.service, "mirror_repairs")
         if upgrade:
-            self.save(state)
-            _count("upgrades")
-        _count("loads")
+            self._write(serialize_state(state))
+            _count(self.service, "upgrades")
+        _count(self.service, "loads")
         return state
 
     def save(self, state: dict) -> None:
         with self._lock:
-            start = time.monotonic()
-            try:
-                content = self._encode(state)
-                self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-                _replace(self.path, content)
-                _replace(self.mirror, content)
-                _sync(self.path.parent)
-            except Exception:
-                _count("save_errors")
-                raise
-            with _stats_lock:
-                _stats["saves"] += 1
-                _stats["last_save_ms"] = round((time.monotonic() - start) * 1000, 2)
-                _stats["last_snapshot_bytes"] = len(content)
+            self._write(serialize_state(state))
+
+    def _write(self, payload: bytes) -> None:
+        start = time.monotonic()
+        try:
+            content = self._encode(payload)
+            self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            _replace(self.path, content)
+            _replace(self.mirror, content)
+            _sync(self.path.parent)
+        except Exception:
+            _count(self.service, "save_errors")
+            raise
+        _count(
+            self.service,
+            "saves",
+            last_save_ms=round((time.monotonic() - start) * 1000, 2),
+            last_snapshot_bytes=len(content),
+        )

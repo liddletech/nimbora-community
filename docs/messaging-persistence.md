@@ -6,7 +6,7 @@ Build the fork and select the development image in Compose. Keep the same
 `LOCALSTACK_VOLUME_DIR` to retain earlier service data.
 
 ```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b1 -t localstack-messaging:dev .
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b2 -t localstack-messaging:dev .
 export LOCALSTACK_IMAGE=localstack-messaging:dev PERSISTENCE=1
 docker compose up -d
 ```
@@ -69,9 +69,9 @@ sqs delete-queue --queue-url "$url"
   platform applications and endpoints are outside this snapshot.
 - Snapshots are independent. A successful SNS publish can precede SQS delivery.
   Wait for the message to arrive before stopping the container.
-- Each service synchronously replaces its full JSON file on mutations.
+- By default each service synchronously replaces its full JSON file on mutations.
   SQS receives also checkpoint state. Large backlogs increase latency and
-  storage requirements. The snapshot strategy variables do not change this.
+  storage requirements.
 - The files are owner-only and **unencrypted by default**. Protect the volume and backups.
   A failed save may leave changes in memory. Stop the container before copying
   or restoring the state directory.

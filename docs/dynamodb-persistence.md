@@ -7,7 +7,7 @@ development tag below is local. If you already use a custom volume, keep the
 same `LOCALSTACK_VOLUME_DIR`.
 
 ```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b1 -t localstack-ddb:dev .
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b2 -t localstack-ddb:dev .
 export LOCALSTACK_IMAGE=localstack-ddb:dev PERSISTENCE=1
 docker compose up -d
 ```

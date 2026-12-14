@@ -1,11 +1,13 @@
 """Module for localstack internal resources, such as health, graph, or _localstack/cloudformation/deploy."""
 
+import json
 import logging
 import os
 import re
 import time
 from collections import defaultdict
 from datetime import datetime
+from pathlib import Path
 
 from plux import PluginManager
 
@@ -120,9 +122,40 @@ class HealthResource:
 
 class PersistenceResource:
     def on_get(self, request: Request) -> dict:
+        from localstack.state.persistence import deferred_snapshots
+        from localstack.state.scheduled import backup_status
         from localstack.state.snapshot_io import snapshot_status
 
-        return {"enabled": config.PERSISTENCE, **snapshot_status()}
+        pending = sorted(s.service for s in deferred_snapshots() if s.pending)
+        root = Path(config.dirs.data) if config.PERSISTENCE else None
+        return {
+            "enabled": config.PERSISTENCE,
+            "save_strategy": config.SNAPSHOT_SAVE_STRATEGY or "ON_REQUEST",
+            "flush_interval": config.SNAPSHOT_FLUSH_INTERVAL,
+            "pending": pending,
+            "backups": backup_status(),
+            **snapshot_status(root, pending),
+        }
+
+
+class PersistenceFlushResource:
+    def on_post(self, request: Request):
+        from localstack.state.persistence import deferred_snapshots
+
+        flushed = []
+        failed = []
+        for snapshot in deferred_snapshots():
+            try:
+                if snapshot.flush():
+                    flushed.append(snapshot.path.parent.name)
+            except Exception:
+                LOG.exception("Failed to flush %s", snapshot.path)
+                failed.append(snapshot.path.parent.name)
+        return Response(
+            json.dumps({"flushed": flushed, "failed": failed}),
+            mimetype="application/json",
+            status=500 if failed else 200,
+        )
 
 
 class InfoResource:
@@ -323,6 +356,7 @@ class LocalstackResources(Router):
         self.add(Resource("/_localstack/health", health_resource))
         self.add(Resource("/_localstack/info", InfoResource()))
         self.add(Resource("/_localstack/persistence", PersistenceResource()))
+        self.add(Resource("/_localstack/persistence/flush", PersistenceFlushResource()))
         self.add(Resource("/_localstack/plugins", PluginsResource()))
         self.add(Resource("/_localstack/init", InitScriptsResource()))
         self.add(Resource("/_localstack/init/<stage>", InitScriptsStageResource()))

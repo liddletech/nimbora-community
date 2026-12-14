@@ -431,6 +431,10 @@ SNAPSHOT_SAVE_STRATEGY = os.environ.get("SNAPSHOT_SAVE_STRATEGY", "").upper()
 # the flush interval (in seconds) for persistence when the snapshot save strategy is set to "scheduled"
 SNAPSHOT_FLUSH_INTERVAL = int(os.environ.get("SNAPSHOT_FLUSH_INTERVAL") or 15)
 
+# Automatic backups of persisted data, disabled until an interval is set.
+PERSISTENCE_BACKUP_INTERVAL = int(os.environ.get("PERSISTENCE_BACKUP_INTERVAL") or 0)
+PERSISTENCE_BACKUP_RETENTION = int(os.environ.get("PERSISTENCE_BACKUP_RETENTION") or 5)
+
 # whether to clear config.dirs.tmp on startup and shutdown
 CLEAR_TMP_FOLDER = is_env_not_false("CLEAR_TMP_FOLDER")
 
@@ -1405,6 +1409,8 @@ CONFIG_ENV_VARS = [
     "SNAPSHOT_LOAD_STRATEGY",
     "SNAPSHOT_SAVE_STRATEGY",
     "SNAPSHOT_FLUSH_INTERVAL",
+    "PERSISTENCE_BACKUP_INTERVAL",
+    "PERSISTENCE_BACKUP_RETENTION",
     "SNS_SES_SENDER_ADDRESS",
     "SQS_DELAY_PURGE_RETRY",
     "SQS_DELAY_RECENTLY_DELETED",

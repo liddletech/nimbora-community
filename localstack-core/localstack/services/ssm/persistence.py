@@ -8,7 +8,7 @@ from moto.ssm.models import Parameter
 from localstack import config
 from localstack.services.plugins import Service
 from localstack.state import StateVisitor
-from localstack.state.persistence import JsonSnapshot, persist_mutations
+from localstack.state.persistence import JsonSnapshot, persist_mutations, service_snapshot
 
 MUTATIONS = {
     "PutParameter",
@@ -82,7 +82,7 @@ class ParameterStorePersistence(StateVisitor):
 
 
 def enable_persistence(service: Service) -> None:
-    snapshot = JsonSnapshot(Path(config.dirs.data) / "ssm" / "parameters.json")
+    snapshot = service_snapshot(Path(config.dirs.data) / "ssm" / "parameters.json")
     visitor = ParameterStorePersistence(snapshot)
     service.accept_state_visitor(visitor)
     persist_mutations(service.skeleton.dispatch_table, MUTATIONS, visitor.save)

@@ -65,7 +65,7 @@ class BucketSnapshot:
         self.name = directory.name
         if not is_bucket_name_valid(self.name) or directory.is_symlink():
             raise ValueError("Invalid snapshot bucket name")
-        self.metadata = JsonSnapshot(directory / "metadata.json")
+        self.metadata = JsonSnapshot(directory / "metadata.json", service="s3")
         self.directory = directory
         self.storage = storage
         # The provider creates a fresh model for every new object version or uploaded part.

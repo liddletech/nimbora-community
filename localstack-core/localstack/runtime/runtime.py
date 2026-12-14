@@ -126,6 +126,10 @@ class LocalstackRuntime:
 
     def _on_ready(self):
         hooks.on_runtime_ready.run()
+        if self.config.PERSISTENCE and self.config.PERSISTENCE_BACKUP_INTERVAL:
+            from localstack.state.scheduled import start_scheduler
+
+            start_scheduler()
         print(constants.READY_MARKER_OUTPUT, flush=True)
         self.ready.set()
 

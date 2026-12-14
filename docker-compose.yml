@@ -9,6 +9,10 @@ services:
       # LocalStack configuration: https://docs.localstack.cloud/references/configuration/
       - DEBUG=${DEBUG:-0}
       - PERSISTENCE=${PERSISTENCE:-0}
+      - SNAPSHOT_SAVE_STRATEGY=${SNAPSHOT_SAVE_STRATEGY:-ON_REQUEST}
+      - SNAPSHOT_FLUSH_INTERVAL=${SNAPSHOT_FLUSH_INTERVAL:-15}
+      - PERSISTENCE_BACKUP_INTERVAL=${PERSISTENCE_BACKUP_INTERVAL:-0}
+      - PERSISTENCE_BACKUP_RETENTION=${PERSISTENCE_BACKUP_RETENTION:-5}
     volumes:
       - "${LOCALSTACK_VOLUME_DIR:-./volume}:/var/lib/localstack"
       - "/var/run/docker.sock:/var/run/docker.sock"

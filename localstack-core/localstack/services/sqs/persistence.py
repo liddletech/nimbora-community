@@ -16,7 +16,11 @@ from localstack.services.sqs.models import (
     sqs_stores,
 )
 from localstack.services.sqs.provider import SqsProvider, extract_wait_time_seconds_from_headers
-from localstack.state.persistence import JsonSnapshot, RegionalSnapshot, persist_mutations
+from localstack.state.persistence import (
+    RegionalSnapshot,
+    persist_mutations,
+    service_snapshot,
+)
 
 MUTATIONS = {
     "CreateQueue",
@@ -169,7 +173,7 @@ def load_store(store: SqsStore, data: dict) -> None:
 
 
 def enable_persistence(service: Service, provider: SqsProvider) -> None:
-    snapshot = JsonSnapshot(Path(config.dirs.data) / "sqs" / "queues.json")
+    snapshot = service_snapshot(Path(config.dirs.data) / "sqs" / "queues.json")
     persistence = RegionalSnapshot(snapshot, sqs_stores, dump_store, load_store)
     persistence.load()
     table = service.skeleton.dispatch_table

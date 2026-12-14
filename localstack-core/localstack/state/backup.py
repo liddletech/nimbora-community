@@ -1,11 +1,17 @@
-"""Offline, verified copies of the entire LocalStack state directory."""
+"""Verified copies of the entire LocalStack state directory."""
 
 import argparse
 import hashlib
 import json
 import shutil
+import sqlite3
 import tempfile
+from contextlib import closing
 from pathlib import Path
+
+
+class EmptyState(ValueError):
+    """No persisted data to back up yet."""
 
 
 def _inventory(root: Path) -> dict[str, str]:
@@ -22,7 +28,7 @@ def _inventory(root: Path) -> dict[str, str]:
                     stream, "sha256"
                 ).hexdigest()
     if not hashes:
-        raise ValueError("Empty state directory")
+        raise EmptyState("Empty state directory")
     return hashes
 
 
@@ -45,8 +51,20 @@ def _copy(source: Path, target: Path, expected: dict[str, str]) -> None:
         raise ValueError("Copy failed integrity verification")
 
 
-def backup(source: Path, target: Path) -> None:
-    """Publish a verified backup into a new directory while LocalStack is stopped."""
+def _validate_scheduled_copy(root: Path, hashes: dict[str, str]) -> None:
+    """Reject torn snapshot pairs and invalid DynamoDB database copies."""
+    for name, digest in hashes.items():
+        if name.endswith(".json.mirror") and hashes.get(name.removesuffix(".mirror")) != digest:
+            raise ValueError("Snapshot and mirror differ")
+        if name.startswith("dynamodb/") and name.endswith(".db"):
+            uri = (root / name).as_uri() + "?immutable=1"
+            with closing(sqlite3.connect(uri, uri=True)) as database:
+                if database.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
+                    raise ValueError("DynamoDB database integrity check failed")
+
+
+def backup(source: Path, target: Path, *, scheduled: bool = False) -> None:
+    """Publish a verified backup into a new directory after checking the source for changes."""
     _destination(source, target)
     expected = _inventory(source)
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
@@ -55,7 +73,11 @@ def backup(source: Path, target: Path) -> None:
         _copy(source, staged / "state", expected)
         if _inventory(source) != expected:
             raise ValueError("State changed during backup")
-        (staged / "manifest.json").write_text(json.dumps({"version": 1, "files": expected}))
+        manifest = {"version": 1, "files": expected}
+        if scheduled:
+            _validate_scheduled_copy(staged / "state", expected)
+            manifest["scheduled"] = target.name
+        (staged / "manifest.json").write_text(json.dumps(manifest))
         staged.rename(target)
 
 

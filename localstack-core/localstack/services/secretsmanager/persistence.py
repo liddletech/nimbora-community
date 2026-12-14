@@ -9,7 +9,7 @@ from moto.secretsmanager.models import FakeSecret, ReplicaSecret
 from localstack import config
 from localstack.services.plugins import Service
 from localstack.state import StateVisitor
-from localstack.state.persistence import JsonSnapshot, persist_mutations
+from localstack.state.persistence import JsonSnapshot, persist_mutations, service_snapshot
 
 MUTATIONS = {
     "CancelRotateSecret",
@@ -130,7 +130,7 @@ class SecretsPersistence(StateVisitor):
 
 
 def enable_persistence(service: Service) -> None:
-    snapshot = JsonSnapshot(Path(config.dirs.data) / "secretsmanager" / "secrets.json")
+    snapshot = service_snapshot(Path(config.dirs.data) / "secretsmanager" / "secrets.json")
     visitor = SecretsPersistence(snapshot)
     service.accept_state_visitor(visitor)
     table = service.skeleton.dispatch_table

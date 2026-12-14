@@ -6,7 +6,11 @@ from pathlib import Path
 from localstack import config
 from localstack.services.plugins import Service
 from localstack.services.sns.models import SnsStore, sns_stores
-from localstack.state.persistence import JsonSnapshot, RegionalSnapshot, persist_mutations
+from localstack.state.persistence import (
+    RegionalSnapshot,
+    persist_mutations,
+    service_snapshot,
+)
 
 MUTATIONS = {
     "CreateTopic",
@@ -54,7 +58,7 @@ def load_store(store: SnsStore, data: dict) -> None:
 
 
 def enable_persistence(service: Service) -> None:
-    snapshot = JsonSnapshot(Path(config.dirs.data) / "sns" / "topics.json")
+    snapshot = service_snapshot(Path(config.dirs.data) / "sns" / "topics.json")
     persistence = RegionalSnapshot(snapshot, sns_stores, dump_store, load_store)
     persistence.load()
     persist_mutations(service.skeleton.dispatch_table, MUTATIONS, persistence.save)

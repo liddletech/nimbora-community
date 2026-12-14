@@ -7,7 +7,7 @@ below is a local development label. Keep the same `LOCALSTACK_VOLUME_DIR`
 if you already have SSM or DynamoDB data.
 
 ```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b1 -t localstack-s3:dev .
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b2 -t localstack-s3:dev .
 export LOCALSTACK_IMAGE=localstack-s3:dev PERSISTENCE=1
 docker compose up -d
 ```

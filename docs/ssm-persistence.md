@@ -6,7 +6,7 @@ Build the fork and select that image in Compose. The upstream image does not
 include this implementation.
 
 ```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b1 -t localstack-ssm:dev .
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b2 -t localstack-ssm:dev .
 export LOCALSTACK_IMAGE=localstack-ssm:dev PERSISTENCE=1
 docker compose up -d
 ```
@@ -35,9 +35,8 @@ docker compose exec localstack awslocal ssm get-parameter --name /demo/message
   AWS public parameters and Secrets Manager references are excluded.
 - **Treat the volume as sensitive.** Moto's SecureString encoding is reversible.
   The file is owner-only and unencrypted by default.
-- Each successful parameter mutation synchronously replaces the complete JSON
-  snapshot. Write cost grows with total history. This implementation uses fixed
-  load and save behavior regardless of the snapshot strategy variables.
+- By default each successful parameter mutation synchronously replaces the complete JSON
+  snapshot. Write cost grows with total history.
 - If saving fails, the request fails and the in-memory change may remain.
   Check disk space and permissions before retrying. Malformed JSON in both copies or an
   unsupported format version prevents SSM from loading. Stop the container and

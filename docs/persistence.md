@@ -1,4 +1,4 @@
-# Persistence in 4.15.0-beta.1
+# Persistence in 4.15.0-beta.2
 
 This fork supports [SSM Parameter Store](ssm-persistence.md),
 [DynamoDB](dynamodb-persistence.md), [S3](s3-persistence.md),
@@ -9,12 +9,12 @@ per volume and synthetic development data. Persistence defaults to off.
 ## Build and upgrade
 
 Run these commands from the repository root. The Python build label for
-4.15.0-beta.1 is 4.15.0b1. Keep your existing LOCALSTACK_VOLUME_DIR setting
+4.15.0-beta.2 is 4.15.0b2. Keep your existing LOCALSTACK_VOLUME_DIR setting
 (default ./volume) when upgrading.
 
 ```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b1 -t localstack:4.15.0-beta.1 .
-export LOCALSTACK_IMAGE=localstack:4.15.0-beta.1 PERSISTENCE=1
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b2 -t localstack:4.15.0-beta.2 .
+export LOCALSTACK_IMAGE=localstack:4.15.0-beta.2 PERSISTENCE=1
 ```
 
 **Before starting the beta on an existing volume**, stop the previous
@@ -55,6 +55,46 @@ Use encrypted storage for the whole volume and backups. Losing the key makes
 encrypted snapshots unreadable. To roll back to alpha, restore the pre-beta
 backup into a fresh volume.
 
+## Choose when to save
+
+The following options apply to SSM, Secrets Manager, SQS and SNS.
+Set them before recreating the container. Leave PERSISTENCE=1 enabled.
+
+| SNAPSHOT_SAVE_STRATEGY | When pending changes reach disk |
+| --- | --- |
+| ON_REQUEST (default) | Before each successful mutation returns, as in beta.1 |
+| SCHEDULED | After SNAPSHOT_FLUSH_INTERVAL seconds from the first pending change, and on graceful shutdown |
+| ON_SHUTDOWN | On graceful shutdown |
+| MANUAL | Only on an explicit flush |
+
+For example, to batch disk writes for up to five seconds under normal operation:
+
+```sh
+export SNAPSHOT_SAVE_STRATEGY=SCHEDULED SNAPSHOT_FLUSH_INTERVAL=5
+docker compose up -d --force-recreate
+# Once ready, make several changes and inspect the pending services
+curl -fsS http://localhost:4566/_localstack/persistence
+curl -fsS -X POST http://localhost:4566/_localstack/persistence/flush
+```
+
+The interval defaults to 15 seconds and must be a positive integer in scheduled
+mode. Each service keeps its latest serialized JSON in process memory, even
+when disk encryption is enabled. Repeated changes share one checksum, optional
+encryption operation and disk write per flush. Snapshot upgrades
+and repairs during load always write immediately.
+
+**Deferred modes can lose acknowledged changes on a crash or forced stop.**
+Manual mode also discards unflushed changes on a normal stop. Before taking
+a backup, pause writers, flush and check that pending is empty, then stop
+LocalStack. A flush returns flushed and failed service lists. HTTP 500 means
+at least one write failed. Failed snapshots stay pending while running.
+Scheduled mode retries on the next interval. Check logs for shutdown errors.
+
+S3 continues to save synchronously. DynamoDB keeps its existing database
+behavior. **Avoid MANUAL when relying on DynamoDB persistence** because it
+disables automatic DynamoDB metadata persistence. The flush endpoint only
+covers the four services above.
+
 ## Start and monitor
 
 ```sh
@@ -78,7 +118,86 @@ first load. With both copies missing, the service can see empty state.
 
 Mirrors track deletions too. Restore an offline backup for accidental edits,
 two damaged copies, or damage to S3 bodies or DynamoDB files. There is no
-transaction spanning services. JSON saves remain synchronous in this beta.
+transaction spanning services.
+
+### Inspect individual services
+
+```sh
+curl -fsS http://localhost:4566/_localstack/persistence | jq '.services.ssm'
+curl -fsS http://localhost:4566/_localstack/persistence |
+  jq '.services | to_entries | sort_by(.value.disk_bytes) | reverse | map({service: .key, bytes: .value.disk_bytes})'
+```
+
+The `services` section always includes SSM, Secrets Manager, DynamoDB, S3,
+SQS and SNS. The existing `snapshots` section still reports aggregate activity.
+
+| Field | Meaning |
+| --- | --- |
+| `saves`, `loads` | Successful JSON snapshot writes and reads in this process |
+| `save_errors`, `load_errors` | Failed snapshot writes and reads |
+| `recoveries`, `mirror_repairs`, `upgrades` | Restored primaries, repaired mirrors and upgraded snapshots |
+| `last_save_at`, `last_save_ms` | UTC completion time and duration of the last successful JSON write |
+| `last_snapshot_bytes` | Size of the last primary JSON file written, excluding its mirror |
+| `pending` | A deferred revision is waiting to be flushed |
+| `disk_bytes` | Sum of regular file sizes in the service state directory, including mirrors, S3 objects and DynamoDB databases |
+
+Save metrics are null until the first successful write in this process.
+S3 groups all buckets together. Its last write describes one bucket's
+metadata. DynamoDB item operations do not count as JSON metadata writes.
+
+Each status request scans file metadata, so polling can be expensive on
+large volumes. Sizes exclude backups and symlinks, can change during a scan
+and are null if a directory cannot be read. With persistence disabled,
+the endpoint skips the scan and reports zero bytes.
+
+## Automatic backups and retention
+
+Automatic backups are disabled by default. To take a full copy every hour
+and keep the five most recent automatic copies, set these values before
+starting Compose with the beta.2 image.
+
+```sh
+export PERSISTENCE=1
+export PERSISTENCE_BACKUP_INTERVAL=3600
+export PERSISTENCE_BACKUP_RETENTION=5
+docker compose up -d --force-recreate
+```
+
+The interval is in whole seconds. Zero disables the scheduler. Retention
+is a positive count. The first run waits one interval after startup. Each
+subsequent interval starts after the last attempt finishes. A single worker
+skips empty state and retries failures on the next interval. Check progress
+after LocalStack is ready.
+
+```sh
+curl -fsS http://localhost:4566/_localstack/persistence | jq '.backups'
+docker compose exec localstack ls -lt /var/lib/localstack/backups/scheduled
+```
+
+The status reports the latest published name and failure count for this
+process. The directory appears on the first backup attempt. Each successful
+run creates a UTC timestamped directory under
+`/var/lib/localstack/backups/scheduled/` and then prunes older automatic
+copies, including those from prior runs. Manual backups are left alone.
+Allow space for the retained copies plus one full staging copy. Keep
+separate off-volume backups in case the volume itself is lost.
+
+The scheduler copies **only files already on disk**. It never flushes
+pending mutations or changes your save strategy. The copy includes S3
+bodies and DynamoDB files, so protect the backup volume even when using
+JSON encryption. An upgrade can leave plaintext snapshots from services
+that have not yet loaded. Keep encryption keys separately.
+
+The worker compares file hashes before and after copying, checks snapshot
+mirrors and runs SQLite quick checks on staged DynamoDB databases. It skips
+publication if those checks fail. Concurrent activity can cause repeated
+failures. These checks cannot guarantee a consistent point in time across
+services. For a coordinated backup, pause writes, flush pending state, stop
+the container and use the offline backup command above.
+
+To restore, stop the container and use the fresh-volume instructions below,
+replacing `/var/lib/localstack/backups/before-beta` with the full path of
+the chosen scheduled directory. Keep the same key for encrypted snapshots.
 
 ## Restore to a fresh volume
 
@@ -98,7 +217,45 @@ docker compose up -d --force-recreate
 
 ## Measure local write cost
 
-Run `PYTHONPATH=localstack-core python scripts/benchmark_persistence.py` in
-the development environment. It measures median save time over 15 writes
-and peak Python allocations for one additional save. Set TMPDIR to benchmark
+Run these commands in the development environment. Set TMPDIR to benchmark
 a specific filesystem. Each entry contains 1 KiB of text.
+
+```sh
+export PYTHONPATH=localstack-core
+python scripts/benchmark_persistence.py
+python scripts/benchmark_persistence.py --entries 5000 --writes 12 --encrypted
+python scripts/benchmark_persistence.py --entries 5000 --writes 12 --encrypted --deferred
+```
+
+The benchmark reports median save time, peak Python allocations during one
+additional save and the duration of a single final flush in deferred mode.
+Immediate saves include disk writes. Deferred saves measure the request path
+only. Compare flush time separately. The script checks that the last revision
+loads correctly and uses temporary files and a disposable key for encryption.
+
+## Exercise crash recovery
+
+Run the following from the repository root after building the beta.2 image.
+
+```sh
+LOCALSTACK_IMAGE=localstack:4.15.0-beta.2 bash scripts/test_persistence_beta.sh
+```
+
+The script uses disposable Docker volumes and publishes no ports. It tests
+encrypted snapshot migration, scheduled backup rotation, restore and mirror
+recovery for all six services. It then waits for 64 concurrent SSM writes to
+succeed and kills its own container while another parameter is being updated.
+After restart, it checks every acknowledged value and compares the active
+parameter version with the latest acknowledgement recorded outside the
+snapshot. A newer version is possible if a save reached disk before the
+client recorded the response. The script cleans up its own containers and
+volumes on exit.
+
+Run the filesystem crash tests in the development environment with
+`pytest -q tests/unit/state/test_persistence_crash.py`. These tests kill
+child processes before each snapshot replacement, after a deferred save and
+during a scheduled backup copy. The next load uses the last published primary
+and repairs a stale mirror. Deferred changes since the last flush can be lost.
+An interrupted copy can leave temporary files behind. Only restore published
+backup directories that pass verification. These tests cover process
+termination. Host power failures are outside their scope.
