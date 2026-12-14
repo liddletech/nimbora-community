@@ -1,24 +1,57 @@
-# Persistence in 4.15.0-beta.2
+# Nimbora-Community persistence in 4.15.0
 
-This fork supports [SSM Parameter Store](ssm-persistence.md),
-[DynamoDB](dynamodb-persistence.md), [S3](s3-persistence.md),
-[Secrets Manager](secretsmanager-persistence.md), and [SQS and SNS](messaging-persistence.md).
-The service guides describe what survives a restart. Use one running instance
-per volume and synthetic development data. Persistence defaults to off.
+Start with the [quickstart](../README.md#quickstart) for a new installation.
+For an existing volume, follow [Build and upgrade](#build-and-upgrade).
+Persistence defaults to off.
+
+[Configuration](persistence-configuration.md) · [Troubleshooting](persistence-troubleshooting.md) ·
+[Architecture](persistence-architecture.md) · [Release history](../CHANGELOG.md)
+
+## Persistence support
+
+| Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
+| --- | --- | --- | --- | --- |
+| [SSM Parameter Store](ssm-persistence.md) | Parameters, versions, labels and tags | Entire snapshot | Configurable | Yes |
+| [DynamoDB](dynamodb-persistence.md) | Tables, items, tags and TTL settings | Metadata only | Native database and synchronous metadata | Yes |
+| [S3](s3-persistence.md) | Buckets, objects, versions and multipart uploads | Metadata only | Synchronous | Yes |
+| [Secrets Manager](secretsmanager-persistence.md) | Secret values, versions, stages and tags | Entire snapshot | Configurable | Yes |
+| [SQS](messaging-persistence.md) | Queues, messages, visibility and FIFO state | Entire snapshot | Configurable | Yes |
+| [SNS](messaging-persistence.md) | Topics, subscriptions and filters | Entire snapshot | Configurable | Yes |
+
+**Use ON_REQUEST for the six-service default.** MANUAL disables automatic
+DynamoDB metadata persistence. Backups include only data already on disk.
+Protect S3 object bodies, DynamoDB files and backups with encrypted storage.
+Use synthetic development data and one running instance per volume.
 
 ## Build and upgrade
 
-Run these commands from the repository root. The Python build label for
-4.15.0-beta.2 is 4.15.0b2. Keep your existing LOCALSTACK_VOLUME_DIR setting
-(default ./volume) when upgrading.
+Run these commands from the repository root with Docker Compose v2, Bash
+and curl. The monitoring examples use jq. Keep your existing
+`LOCALSTACK_VOLUME_DIR` setting (default `./volume`) when upgrading.
 
 ```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b2 -t localstack:4.15.0-beta.2 .
-export LOCALSTACK_IMAGE=localstack:4.15.0-beta.2 PERSISTENCE=1
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0 -t nimbora-community:4.15.0 .
+export LOCALSTACK_IMAGE=nimbora-community:4.15.0 PERSISTENCE=1
 ```
 
-**Before starting the beta on an existing volume**, stop the previous
-container and take an offline backup. Skip this step for a fresh volume.
+4.15.0 keeps the snapshot and backup formats used by beta.2 and RC.1. Keep your existing
+save strategy, backup settings and encryption key when upgrading.
+The build creates a local image. Your running container keeps its current
+image until you recreate it.
+
+**For a fresh volume**, skip to [optional encryption](#optional-json-encryption)
+or [start and monitor](#start-and-monitor).
+
+**For an existing volume**, pause writers before switching images. If your
+current container uses deferred saves, flush it before stopping.
+Check that `failed` and `pending` are empty.
+
+```sh
+curl -fsS -X POST http://localhost:4566/_localstack/persistence/flush
+curl -fsS http://localhost:4566/_localstack/persistence | jq .pending
+```
+
+Stop the current container and take an offline backup before starting 4.15.0.
 The helper runs the selected image without starting the emulator.
 
 ```sh
@@ -27,11 +60,12 @@ state_tool() {
   docker compose run --rm --no-deps -T --entrypoint /opt/code/localstack/.venv/bin/python \
     localstack -m localstack.state.backup "$@"
 }
-state_tool backup /var/lib/localstack/state /var/lib/localstack/backups/before-beta
-state_tool verify /var/lib/localstack/backups/before-beta
+state_tool backup /var/lib/localstack/state /var/lib/localstack/backups/before-4.15.0
+state_tool verify /var/lib/localstack/backups/before-4.15.0
 ```
 
-Use a fresh backup name each time. Copy the entire backup directory to
+Check that both commands succeed before continuing. Use a fresh backup
+name each time. Copy the entire backup directory to
 separate protected storage. Verification checks the file inventory and
 SHA-256 hashes against the manifest. It cannot detect damage already present
 when the backup was taken. Trust only backups from a known source.
@@ -52,10 +86,13 @@ Keep these exports for every subsequent launch. Each service upgrades its
 JSON snapshots and mirrors on load. Existing plaintext backups, S3 object
 bodies and native DynamoDB database files remain outside this encryption.
 Use encrypted storage for the whole volume and backups. Losing the key makes
-encrypted snapshots unreadable. To roll back to alpha, restore the pre-beta
-backup into a fresh volume.
+encrypted snapshots unreadable. For rollback, use the original image and a fresh volume restored from the
+pre-upgrade backup. Keep the original encryption settings.
 
 ## Choose when to save
+
+The example below changes the default save policy for the current shell.
+Skip it to keep synchronous writes.
 
 The following options apply to SSM, Secrets Manager, SQS and SNS.
 Set them before recreating the container. Leave PERSISTENCE=1 enabled.
@@ -100,10 +137,13 @@ covers the four services above.
 ```sh
 docker compose up -d --force-recreate
 # After LocalStack is ready
+docker compose ps
+curl -fsS http://localhost:4566/_localstack/health | jq .version
 curl -fsS http://localhost:4566/_localstack/persistence
 ```
 
-The endpoint reports whether persistence is enabled and a key path is
+Check that the health endpoint reports `4.15.0`. The persistence
+endpoint reports whether persistence is enabled and a key path is
 configured. Snapshot counters reset at process start and appear after the
 first event. Services normally load on first use. Check recoveries,
 mirror_repairs, load_errors and save_errors after accessing your resources.
@@ -154,7 +194,7 @@ the endpoint skips the scan and reports zero bytes.
 
 Automatic backups are disabled by default. To take a full copy every hour
 and keep the five most recent automatic copies, set these values before
-starting Compose with the beta.2 image.
+starting Compose with the 4.15.0 image.
 
 ```sh
 export PERSISTENCE=1
@@ -196,22 +236,28 @@ services. For a coordinated backup, pause writes, flush pending state, stop
 the container and use the offline backup command above.
 
 To restore, stop the container and use the fresh-volume instructions below,
-replacing `/var/lib/localstack/backups/before-beta` with the full path of
+replacing `/var/lib/localstack/backups/before-4.15.0` with the full path of
 the chosen scheduled directory. Keep the same key for encrypted snapshots.
 
 ## Restore to a fresh volume
 
 Stop LocalStack first. Select a new, unused destination directory and
 retain the original volume until you have checked the restored resources.
-The restore command verifies the backup before copying it.
+The restore command verifies the backup before copying it. Use 4.15.0 for
+the restore command even if the previous image lacks a backup tool. For
+rollback, switch to the original image and encryption settings **after**
+restoring the files and **before** starting the container. Writes made
+since the backup remain on the original volume.
 
 ```sh
 docker compose stop localstack
 mkdir -m 700 restored-volume
 docker compose run --rm --no-deps -T -v "$PWD/restored-volume:/restore" \
   --entrypoint /opt/code/localstack/.venv/bin/python localstack \
-  -m localstack.state.backup restore /var/lib/localstack/backups/before-beta /restore/state
+  -m localstack.state.backup restore /var/lib/localstack/backups/before-4.15.0 /restore/state
 export LOCALSTACK_VOLUME_DIR="$PWD/restored-volume"
+# For a rollback to beta.2, uncomment the next line before starting.
+# export LOCALSTACK_IMAGE=localstack:4.15.0-beta.2
 docker compose up -d --force-recreate
 ```
 
@@ -233,12 +279,24 @@ Immediate saves include disk writes. Deferred saves measure the request path
 only. Compare flush time separately. The script checks that the last revision
 loads correctly and uses temporary files and a disposable key for encryption.
 
-## Exercise crash recovery
+## Test upgrades, rollback and crash recovery
 
-Run the following from the repository root after building the beta.2 image.
+Run the following from the repository root after building the 4.15.0 image.
 
 ```sh
-LOCALSTACK_IMAGE=localstack:4.15.0-beta.2 bash scripts/test_persistence_beta.sh
+export LOCALSTACK_IMAGE=nimbora-community:4.15.0
+bash scripts/test_persistence.sh
+```
+
+To test an upgrade, choose a previous six-service image already available
+locally. Each command creates new test data. The encrypted cases use the
+same disposable key before and after upgrading.
+
+```sh
+SEED_IMAGE=localstack-messaging:dev bash scripts/test_persistence.sh
+SEED_IMAGE=localstack:4.15.0-beta.1 bash scripts/test_persistence.sh
+SEED_IMAGE=localstack:4.15.0-beta.2 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+SEED_IMAGE=localstack:4.15.0-rc.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 ```
 
 The script uses disposable Docker volumes and publishes no ports. It tests
@@ -248,8 +306,9 @@ succeed and kills its own container while another parameter is being updated.
 After restart, it checks every acknowledged value and compares the active
 parameter version with the latest acknowledgement recorded outside the
 snapshot. A newer version is possible if a save reached disk before the
-client recorded the response. The script cleans up its own containers and
-volumes on exit.
+client recorded the response. Finally, the script restores the pre-upgrade
+backup into a fresh volume and reads all six services using the original
+image. It cleans up its own containers and volumes on exit.
 
 Run the filesystem crash tests in the development environment with
 `pytest -q tests/unit/state/test_persistence_crash.py`. These tests kill

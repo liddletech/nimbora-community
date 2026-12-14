@@ -1,0 +1,113 @@
+# Troubleshooting persistence
+
+[Configuration](persistence-configuration.md) · [Recovery and restore](persistence.md#restore-to-a-fresh-volume)
+
+## Start with the running container
+
+Run these commands from the repository root. The examples use Docker
+Compose, curl and jq. Inspect logs locally and redact sensitive values
+before sharing them.
+
+```sh
+docker compose config --images
+docker compose ps -a
+docker compose logs --tail 60 localstack
+curl -iS http://localhost:4566/_localstack/health
+curl -fsS http://localhost:4566/_localstack/persistence | jq .
+```
+
+The first command shows the configured image. The second shows the
+container actually created. The health endpoint should report `4.15.0`.
+The persistence endpoint reports runtime counters. It does not verify
+the entire volume.
+
+## Empty response, HTTP 404 or connection refused
+
+Use `curl -iS http://localhost:4566/_localstack/persistence` to see the
+HTTP status even when the body is empty. A 404 can mean an alpha or
+upstream image is running. A refused connection can mean startup is
+incomplete or the gateway port is unavailable.
+
+```sh
+docker ps --filter publish=4566 --format '{{.Names}} {{.Image}} {{.Ports}}'
+docker compose logs --tail 30 localstack
+```
+
+Identify the port owner before stopping anything. Wait for `Ready.` or
+resolve the port conflict. If the image is wrong, follow the
+[upgrade steps](persistence.md#build-and-upgrade). Rebuilding the image
+alone leaves the running container unchanged.
+
+## Data disappeared after recreation
+
+Check the active mount and whether the running process sees persistence.
+
+```sh
+docker inspect "$(docker compose ps -q localstack)" |
+  jq '.[0].Mounts[] | select(.Destination == "/var/lib/localstack") | {Source, Destination}'
+curl -fsS http://localhost:4566/_localstack/persistence |
+  jq '{enabled, save_strategy, pending, key_configured}'
+```
+
+Compare the source directory with your original `LOCALSTACK_VOLUME_DIR`.
+Check shell overrides and confirm that the client uses the same account
+and region. With persistence disabled the emulator ignores saved files.
+Preserve the original directory before changing mounts. Use one writer
+per volume.
+
+If only recent changes disappeared, check the
+[save mode](persistence-configuration.md#choose-a-durability-policy).
+Manual changes require an explicit flush even on a normal stop. For
+DynamoDB also check `DYNAMODB_IN_MEMORY` and avoid the MANUAL strategy.
+A backup can only recover changes that reached disk before that copy.
+
+## Empty statistics or missing backup directory
+
+Counters restart at zero, and services normally load on first use. Read
+an existing resource, then inspect its service. The scheduler waits one
+interval before the first attempt and skips empty state.
+
+```sh
+docker compose exec -T localstack awslocal ssm describe-parameters --max-results 1 --query 'length(Parameters)'
+curl -fsS http://localhost:4566/_localstack/persistence | jq '{ssm: .services.ssm, backups}'
+docker compose exec -T localstack ls -lt /var/lib/localstack/backups/scheduled
+```
+
+If `backups.enabled` is false, check that persistence is on, the backup
+interval is positive and retention is at least one. The directory may
+be absent before the first attempt. Check `last_backup` after a full
+interval. A null value means this process has yet to publish a copy.
+
+## Failed writes or repeated backup failures
+
+```sh
+docker compose exec -T localstack df -h /var/lib/localstack
+docker compose exec -T localstack ls -ld /var/lib/localstack /var/lib/localstack/state
+docker compose logs --tail 200 localstack | grep -Ei 'backup|snapshot|flush|permission|space'
+curl -sS -i -X POST http://localhost:4566/_localstack/persistence/flush
+```
+
+The POST attempts to commit all pending deferred snapshots. HTTP 500
+lists the services that failed. Correct space or ownership problems and
+retry while the container is running. Scheduled backups can fail if files
+change during copying. Pause writers and allow the next attempt to finish.
+If failures continue, take an [offline backup](persistence.md#build-and-upgrade)
+before investigating. A failed attempt does not trigger retention pruning.
+
+## Key errors or corrupted snapshots
+
+```sh
+docker compose exec -T localstack sh -c 'test -n "$PERSISTENCE_KEY_FILE" && wc -c < "$PERSISTENCE_KEY_FILE"'
+curl -fsS http://localhost:4566/_localstack/persistence |
+  jq '.services | map_values({load_errors, recoveries, mirror_repairs})'
+```
+
+For encrypted snapshots the first command should print `32`. A configured
+path and correct length cannot prove that the key matches. Restore the
+original key and overlay. Never overwrite an existing key to fix a read
+error. Do not share key contents.
+
+A valid mirror can repair a missing or corrupt primary on load. If both
+copies are damaged, the format is unsupported, or S3 object files are
+missing, preserve the volume and [restore a verified backup](persistence.md#restore-to-a-fresh-volume)
+with the matching image and key. Avoid editing snapshot files by hand.

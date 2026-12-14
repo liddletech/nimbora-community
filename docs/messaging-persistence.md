@@ -1,17 +1,17 @@
 # SQS and SNS persistence
 
-See the [beta persistence guide](persistence.md) for recovery, backups, and optional JSON encryption.
-
-Build the fork and select the development image in Compose. Keep the same
-`LOCALSTACK_VOLUME_DIR` to retain earlier service data.
+Follow the [build and upgrade guide](persistence.md#build-and-upgrade) first.
+These examples use the local `nimbora-community:4.15.0` image and ON_REQUEST.
+Keep the same volume and encryption settings throughout the test.
 
 ```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b2 -t localstack-messaging:dev .
-export LOCALSTACK_IMAGE=localstack-messaging:dev PERSISTENCE=1
-docker compose up -d
+export LOCALSTACK_IMAGE=nimbora-community:4.15.0 PERSISTENCE=1
+export SNAPSHOT_SAVE_STRATEGY=ON_REQUEST
+docker compose up -d localstack
+docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
 ```
 
-## Test delivery across a restart
+## Quick restart test
 
 Run these commands in the same terminal once LocalStack reports `Ready.`.
 The timestamp gives the example a fresh queue and topic.
@@ -33,9 +33,10 @@ SNS delivery is asynchronous. Repeat the last command until the count is
 
 ```sh
 docker compose up -d --force-recreate localstack
+docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
 ```
 
-Once ready, read the queued message, then publish another through the restored
+Read the queued message, then publish another through the restored
 subscription. The two responses should contain `before` and `after` in order.
 
 ```sh
@@ -54,7 +55,7 @@ sns delete-topic --topic-arn "$topic"
 sqs delete-queue --queue-url "$url"
 ```
 
-## Scope and limitations
+## Storage and limitations
 
 - `PERSISTENCE=1` enables both services. With persistence off, the services
   ignore saved state. Use one running instance per volume.

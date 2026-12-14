@@ -1,32 +1,33 @@
-# Persisting SSM parameters
+# SSM Parameter Store persistence
 
-See the [beta persistence guide](persistence.md) for recovery, backups, and optional JSON encryption.
-
-Build the fork and select that image in Compose. The upstream image does not
-include this implementation.
-
-```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b2 -t localstack-ssm:dev .
-export LOCALSTACK_IMAGE=localstack-ssm:dev PERSISTENCE=1
-docker compose up -d
-```
-
-The build version above is a local development label. Keep both environment
-variables set when recreating the container. Compose mounts `./volume` by
-default. Set `LOCALSTACK_VOLUME_DIR` to use a different host directory.
-Use one running instance per volume.
-
-Once LocalStack is ready, try a new parameter and recreate the container.
+Follow the [build and upgrade guide](persistence.md#build-and-upgrade) first.
+These examples use the local `nimbora-community:4.15.0` image and ON_REQUEST.
+Keep the same volume and encryption settings throughout the test.
 
 ```sh
-docker compose exec localstack awslocal ssm put-parameter --name /demo/message --type String --value hello
-docker compose down
-docker compose up -d
-# Wait for Ready. in the container logs.
-docker compose exec localstack awslocal ssm get-parameter --name /demo/message
+export LOCALSTACK_IMAGE=nimbora-community:4.15.0 PERSISTENCE=1
+export SNAPSHOT_SAVE_STRATEGY=ON_REQUEST
+docker compose up -d localstack
+docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
 ```
 
-## Behavior and limitations
+## Quick restart test
+
+Run these commands in the same shell. Expect the final command to print
+`hello`.
+
+```sh
+ssm() { docker compose exec -T localstack awslocal ssm "$@"; }
+name="/demo/restart-$(date +%s)"
+ssm put-parameter --name "$name" --type String --value hello
+docker compose up -d --force-recreate localstack
+docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
+ssm get-parameter --name "$name" --query Parameter.Value --output text
+```
+
+To remove the test parameter, run `ssm delete-parameter --name "$name"`.
+
+## Storage and limitations
 
 - Persistence defaults to off. Disabling it leaves existing snapshots intact.
 - The SSM provider loads `/var/lib/localstack/state/ssm/parameters.json` when
@@ -37,9 +38,9 @@ docker compose exec localstack awslocal ssm get-parameter --name /demo/message
   The file is owner-only and unencrypted by default.
 - By default each successful parameter mutation synchronously replaces the complete JSON
   snapshot. Write cost grows with total history.
-- If saving fails, the request fails and the in-memory change may remain.
+- In ON_REQUEST mode a failed save fails the request and the in-memory change may remain.
   Check disk space and permissions before retrying. Malformed JSON in both copies or an
   unsupported format version prevents SSM from loading. Stop the container and
-  restore the file from a trusted backup before restarting.
+  restore a verified backup into a fresh volume before restarting.
 - This feature covers Parameter Store only. Other SSM resources and other
   services are outside its scope.

@@ -1,15 +1,14 @@
 # S3 persistence
 
-See the [beta persistence guide](persistence.md) for recovery, backups, and optional JSON encryption.
-
-Build the fork, then select that image and enable persistence. The version
-below is a local development label. Keep the same `LOCALSTACK_VOLUME_DIR`
-if you already have SSM or DynamoDB data.
+Follow the [build and upgrade guide](persistence.md#build-and-upgrade) first.
+These examples use the local `nimbora-community:4.15.0` image and ON_REQUEST.
+Keep the same volume and encryption settings throughout the test.
 
 ```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0b2 -t localstack-s3:dev .
-export LOCALSTACK_IMAGE=localstack-s3:dev PERSISTENCE=1
-docker compose up -d
+export LOCALSTACK_IMAGE=nimbora-community:4.15.0 PERSISTENCE=1
+export SNAPSHOT_SAVE_STRATEGY=ON_REQUEST
+docker compose up -d localstack
+docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
 ```
 
 ## Quick restart test
@@ -23,9 +22,10 @@ bucket="restart-example-$(date +%s)"
 s3local mb "s3://$bucket"
 printf 'hello from S3\n' | s3local cp - "s3://$bucket/folder/message.txt"
 docker compose up -d --force-recreate localstack
+docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
 ```
 
-Wait for `Ready.` again, then read the object.
+Read the object from the recreated container.
 
 ```sh
 s3local cp "s3://$bucket/folder/message.txt" -
@@ -34,7 +34,7 @@ s3local cp "s3://$bucket/folder/message.txt" -
 The output should be `hello from S3`. To clean up this test bucket, run
 `s3local rm "s3://$bucket/folder/message.txt"` followed by `s3local rb "s3://$bucket"`.
 
-## What gets saved
+## Storage and limitations
 
 - Each bucket has a directory under `/var/lib/localstack/state/s3/` in the
   container, normally `./volume/state/s3/` on the host. Use one running
@@ -52,7 +52,7 @@ The output should be `hello from S3`. To clean up this test bucket, run
 - With persistence off, S3 ignores saved snapshots. Re-enable it with the same
   volume to recover the saved state.
 
-## Limits
+### Limits
 
 S3 mutations are serialized and save synchronously. Metadata write cost grows
 with the affected bucket's object and version count. Startup reads all stored
