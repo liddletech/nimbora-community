@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# Exercise the local image without publishing ports or mounting existing state.
+set -euo pipefail
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.15.0}
+seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
+docker image inspect "$image" "$seed" >/dev/null
+container=
+original=
+restored=
+rollback=
+cleanup() {
+    if [[ -n $container ]]; then docker rm -f "$container" >/dev/null || true; fi
+    if [[ -n $original ]]; then docker volume rm "$original" >/dev/null || true; fi
+    if [[ -n $rollback ]]; then docker volume rm "$rollback" >/dev/null || true; fi
+    if [[ -n $restored ]]; then docker volume rm "$restored" >/dev/null || true; fi
+}
+trap cleanup EXIT
+original=$(docker volume create)
+restored=$(docker volume create)
+volume=$original
+python=/opt/code/localstack/.venv/bin/python
+
+start() {
+    container=$(docker run --pull never -d --network none -v "$volume:/var/lib/localstack" \
+        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns \
+        "${@:2}" "$1")
+    for ((i=0; i<90; i++)); do
+        if docker exec "$container" curl -fsS http://localhost:4566/_localstack/health >/dev/null 2>&1; then
+            return
+        fi
+        sleep 1
+    done
+    docker logs --tail 30 "$container"
+    exit 1
+}
+
+stop() {
+    docker stop "$container" >/dev/null
+    docker rm "$container" >/dev/null
+    container=
+}
+
+offline() {
+    docker run --pull never --rm -i --network none --entrypoint "$python" \
+        -v "$original:/original" -v "$restored:/restored" "$image" "$@"
+}
+
+exercise() {
+    docker exec -i "$container" "$python" - "$1" "${SEED_ENCRYPTED:-0}" "$image" <<'PY'
+import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
+import urllib.request
+from pathlib import Path
+
+import boto3
+
+phase = sys.argv[1]
+endpoint = "http://localhost:4566"
+if phase == "upgrade" and sys.argv[3] == "nimbora-community:4.15.0":
+    with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
+        version = json.load(response)["version"]
+    if version != "4.15.0":
+        raise RuntimeError(f"Expected 4.15.0, got {version}")
+    print("PASS runtime version", version)
+session = boto3.Session(aws_access_key_id="test", aws_secret_access_key="test")
+region = next(r for r in session.get_available_regions("s3") if r.startswith("eu-"))
+ssm, s3, db, secrets, sqs, sns = [
+    session.client(name, region_name=region, endpoint_url=endpoint)
+    for name in ("ssm", "s3", "dynamodb", "secretsmanager", "sqs", "sns")
+]
+obj = dict(Bucket="beta-example", Key="sample")
+key = {"pk": {"S": "item"}}
+if phase == "seed":
+    ssm.put_parameter(Name="/demo/key", Value="hello", Type="String")
+    s3.create_bucket(Bucket=obj["Bucket"], CreateBucketConfiguration={"LocationConstraint": region})
+    s3.put_object(**obj, Body=b"object")
+    db.create_table(TableName="Example", BillingMode="PAY_PER_REQUEST",
+                    KeySchema=[dict(AttributeName="pk", KeyType="HASH")],
+                    AttributeDefinitions=[dict(AttributeName="pk", AttributeType="S")])
+    db.put_item(TableName="Example", Item=key)
+    secrets.create_secret(Name="demo/example", SecretString="synthetic")
+    url = sqs.create_queue(QueueName="events")["QueueUrl"]
+    sqs.send_message(QueueUrl=url, MessageBody="message")
+    sns.create_topic(Name="updates")
+    if sys.argv[2] == "1":
+        mirrors = list(Path("/var/lib/localstack/state").rglob("*.json.mirror"))
+        assert len(mirrors) == 6
+        assert all("encrypted" in json.loads(path.read_bytes()) for path in mirrors)
+else:
+    assert ssm.get_parameter(Name="/demo/key")["Parameter"]["Value"] == "hello"
+    assert s3.get_object(**obj)["Body"].read() == b"object"
+    assert db.get_item(TableName="Example", Key=key)["Item"] == key
+    assert secrets.get_secret_value(SecretId="demo/example")["SecretString"] == "synthetic"
+    url = sqs.get_queue_url(QueueName="events")["QueueUrl"]
+    assert sqs.receive_message(QueueUrl=url, VisibilityTimeout=0)["Messages"][0]["Body"] == "message"
+    assert sns.list_topics()["Topics"][0]["TopicArn"].endswith(":updates")
+    if phase == "rollback":
+        print("PASS rollback to original image")
+        sys.exit(0)
+    with urllib.request.urlopen(endpoint + "/_localstack/persistence") as response:
+        status = json.load(response)
+    print("Snapshot totals", status["snapshots"])
+    services = status["services"]
+    assert set(services) == {"ssm", "dynamodb", "s3", "secretsmanager", "sns", "sqs"}
+    for name, metrics in services.items():
+        assert metrics["disk_bytes"] > 0, name
+        assert metrics["loads"] == 1, name
+        assert metrics["recoveries"] == (1 if phase == "recover" else 0), name
+        assert metrics["pending"] == (name in status["pending"])
+    for event in ("loads", "saves", "recoveries"):
+        assert sum(m[event] for m in services.values()) == status["snapshots"].get(event, 0)
+    assert status["enabled"] and status["key_configured"]
+    assert status["snapshots"].get("recoveries", 0) == (6 if phase == "recover" else 0)
+    mirrors = list(Path("/var/lib/localstack/state").rglob("*.json.mirror"))
+    assert len(mirrors) == 6
+    for mirror in mirrors:
+        assert "encrypted" in json.loads(mirror.read_bytes())
+        assert mirror.read_bytes() == mirror.with_suffix("").read_bytes()
+    if phase == "upgrade":
+        expected = 0 if sys.argv[2] == "1" else 6
+        assert status["snapshots"].get("upgrades", 0) == expected, status
+    if phase == "recover":
+        def put(index):
+            return ssm.put_parameter(Name=f"/parallel/{index}", Value=str(index), Type="String")
+
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            responses = list(pool.map(put, range(64)))
+        assert all(response["Version"] == 1 for response in responses)
+        print("PASS 64 concurrent writes acknowledged")
+    if phase == "restart":
+        for index in range(64):
+            value = ssm.get_parameter(Name=f"/parallel/{index}")["Parameter"]["Value"]
+            assert value == str(index)
+        acknowledged = int(Path("/var/lib/localstack/acknowledged").read_text())
+        recovered = ssm.get_parameter(Name="/busy")["Parameter"]
+        assert recovered["Version"] >= acknowledged >= 10
+        assert recovered["Value"] == str(recovered["Version"])
+        print("PASS 64 concurrent writes restored, last recorded acknowledgement",
+              acknowledged, "recovered version", recovered["Version"])
+print("PASS", phase)
+PY
+}
+
+echo "Testing $seed -> $image"
+offline -c 'import os; open("/original/test-key", "xb").write(os.urandom(32))'
+seed_options=()
+if [[ ${SEED_ENCRYPTED:-0} == 1 ]]; then
+    seed_options=(-e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key)
+fi
+start "$seed" "${seed_options[@]}"
+exercise seed
+stop
+offline -m localstack.state.backup backup /original/state /original/before-upgrade
+offline -m localstack.state.backup verify /original/before-upgrade
+start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key \
+    -e PERSISTENCE_BACKUP_INTERVAL=2 -e PERSISTENCE_BACKUP_RETENTION=2
+exercise upgrade
+docker exec -i "$container" "$python" - <<'PY'
+import json
+import time
+from urllib.request import urlopen
+
+url = "http://localhost:4566/_localstack/persistence"
+def status():
+    with urlopen(url, timeout=5) as response:
+        return json.load(response)["backups"]
+
+previous = status()["last_backup"]
+observed = set()
+for _ in range(60):
+    time.sleep(1)
+    current = status()["last_backup"]
+    if current and current != previous:
+        observed.add(current)
+    if len(observed) >= 3:
+        break
+else:
+    raise RuntimeError(f"Timed out waiting for rotation: {status()}")
+PY
+stop
+latest=$(offline - <<'PY'
+from pathlib import Path
+copies = sorted(Path("/original/backups/scheduled").glob("scheduled-*"))
+if len(copies) != 2:
+    raise RuntimeError(f"Expected two retained backups, found {copies}")
+print(copies[-1])
+PY
+)
+offline -m localstack.state.backup verify "$latest"
+echo "PASS scheduled backup rotation"
+offline -m localstack.state.backup verify /original/before-upgrade
+offline -m localstack.state.backup restore "$latest" /restored/state
+offline - <<'PY'
+import shutil
+from pathlib import Path
+shutil.copy("/original/test-key", "/restored/test-key")
+for mirror in Path("/restored/state").rglob("*.json.mirror"):
+    primary = mirror.with_suffix("")
+    if "s3" in primary.parts:
+        primary.unlink()
+    else:
+        primary.write_bytes(b"{")
+PY
+volume=$restored
+start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
+exercise recover
+
+# Keep writing until SIGKILL. Record the last completed request outside the snapshot.
+docker exec -d "$container" "$python" -c '
+from pathlib import Path
+import boto3
+
+session = boto3.Session(aws_access_key_id="test", aws_secret_access_key="test")
+region = next(r for r in session.get_available_regions("s3") if r.startswith("eu-"))
+ssm = session.client("ssm", region_name=region, endpoint_url="http://localhost:4566")
+ack = Path("/var/lib/localstack/acknowledged")
+for version in range(1, 10001):
+    response = ssm.put_parameter(Name="/busy", Type="String", Value=str(version), Overwrite=True)
+    assert response["Version"] == version
+    ack.with_suffix(".tmp").write_text(str(version))
+    ack.with_suffix(".tmp").replace(ack)
+    if version == 10:
+        Path("/tmp/writing").touch()
+'
+for ((i=0; i<100; i++)); do
+    if docker exec "$container" test -f /tmp/writing; then break; fi
+    sleep 0.2
+done
+if ((i == 100)); then
+    echo "Timed out waiting for the active writer" >&2
+    exit 1
+fi
+docker kill "$container" >/dev/null
+docker rm "$container" >/dev/null
+container=
+start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
+exercise restart
+stop
+# Restore the pre-upgrade backup on its original image without reusing upgraded state.
+rollback=$(docker volume create)
+docker run --pull never --rm --network none --entrypoint "$python" \
+    -v "$original:/original:ro" -v "$rollback:/rollback" "$image" -c '
+import shutil
+from pathlib import Path
+from localstack.state.backup import restore
+restore(Path("/original/before-upgrade"), Path("/rollback/state"))
+shutil.copy("/original/test-key", "/rollback/test-key")
+'
+volume=$rollback
+start "$seed" "${seed_options[@]}"
+exercise rollback
+stop
+echo "PASS all six services"
