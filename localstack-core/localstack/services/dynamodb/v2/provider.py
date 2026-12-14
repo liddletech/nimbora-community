@@ -601,6 +601,10 @@ class DynamoDBProvider(DynamodbApi, ServiceLifecycleHook):
         store = get_store(context.account_id, context.region)
         store.TABLE_TAGS.pop(table_arn, None)
         store.REPLICAS.pop(table_name, None)
+        source = get_store(context.account_id, global_table_region)
+        source.table_definitions.pop(table_name, None)
+        source.ttl_specifications.pop(table_name, None)
+        source.table_properties.pop(table_name, None)
 
         return result
 

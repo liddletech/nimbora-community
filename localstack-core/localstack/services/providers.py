@@ -91,17 +91,27 @@ def cloudwatch_v2():
     return Service.for_provider(provider)
 
 
-@aws_provider()
-def dynamodb():
-    from localstack.services.dynamodb.provider import DynamoDBProvider
+def _dynamodb_service(provider) -> Service:
+    from localstack import config
 
-    provider = DynamoDBProvider()
-    return Service.for_provider(
+    service = Service.for_provider(
         provider,
         dispatch_table_factory=lambda _provider: HttpFallbackDispatcher(
             _provider, _provider.get_forward_url
         ),
     )
+    if config.PERSISTENCE and provider.server.db_path and config.SNAPSHOT_SAVE_STRATEGY != "MANUAL":
+        from localstack.services.dynamodb.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
+
+
+@aws_provider()
+def dynamodb():
+    from localstack.services.dynamodb.provider import DynamoDBProvider
+
+    return _dynamodb_service(DynamoDBProvider())
 
 
 @aws_provider(api="dynamodbstreams", name="v2")
@@ -116,13 +126,7 @@ def dynamodbstreams_v2():
 def dynamodb_v2():
     from localstack.services.dynamodb.v2.provider import DynamoDBProvider
 
-    provider = DynamoDBProvider()
-    return Service.for_provider(
-        provider,
-        dispatch_table_factory=lambda _provider: HttpFallbackDispatcher(
-            _provider, _provider.get_forward_url
-        ),
-    )
+    return _dynamodb_service(DynamoDBProvider())
 
 
 @aws_provider()
