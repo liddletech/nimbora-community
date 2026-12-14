@@ -327,11 +327,17 @@ def sqs():
 
 @aws_provider()
 def ssm():
+    from localstack import config
     from localstack.services.moto import MotoFallbackDispatcher
     from localstack.services.ssm.provider import SsmProvider
 
     provider = SsmProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.ssm.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider(api="events", name="default")
