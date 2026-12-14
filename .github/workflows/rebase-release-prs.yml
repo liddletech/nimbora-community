@@ -10,7 +10,7 @@ jobs:
     steps:
     - name: find release branches
       id: find-release-branches
-      uses: actions/github-script@v8
+      uses: actions/github-script@v9
       with:
         script: |
           // find all refs in the repo starting with "release/"

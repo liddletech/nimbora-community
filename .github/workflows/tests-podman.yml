@@ -37,10 +37,10 @@ jobs:
       CI_JOB_ID: ${{ github.job }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version-file: '.python-version'
 
@@ -82,7 +82,7 @@ jobs:
     needs: podman-tests
     steps:
       - name: Push to Tinybird
-        uses: localstack/tinybird-workflow-push@v3
+        uses: localstack/tinybird-workflow-push@v4
         with:
           workflow_id: "tests_podman"
           tinybird_token: ${{ secrets.TINYBIRD_CI_TOKEN }}

@@ -73,7 +73,7 @@ jobs:
       - test-ma-mr
     steps:
       - name: Push to Tinybird
-        uses: localstack/tinybird-workflow-push@v3
+        uses: localstack/tinybird-workflow-push@v4
         with:
           workflow_id: ${{ 'tests_mamr' }}
           tinybird_token: ${{ secrets.TINYBIRD_CI_TOKEN }}
