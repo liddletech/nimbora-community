@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Generate one set of reports from the exact local image under test.
+set -euo pipefail
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.16.0-alpha.3}
+out=${1:-target/security}
+mkdir -p "$out"
+read -r id size < <(docker image inspect --format '{{.Id}} {{.Size}}' "$image")
+export TRIVY_DISABLE_TELEMETRY=true
+trivy image --image-src docker --scanners vuln --list-all-pkgs --exit-code 0 \
+  --timeout 15m --no-progress --format json --output "$out/trivy.json" "$id"
+trivy convert --format cyclonedx --output "$out/sbom.cdx.json" "$out/trivy.json"
+trivy convert --format sarif --output "$out/trivy.sarif" "$out/trivy.json"
+jq -e '.bomFormat == "CycloneDX" and (.components | length > 0)' "$out/sbom.cdx.json" >/dev/null
+jq -e '.version == "2.1.0" and (.runs | length > 0)' "$out/trivy.sarif" >/dev/null
+jq '[.Results[] | .Type as $type | .Packages[]? |
+    {type: $type, name: .Name, version: .Version, purl: .Identifier.PURL}] | unique' \
+    "$out/trivy.json" > "$out/packages.json"
+jq -e 'length > 0' "$out/packages.json" >/dev/null
+{
+  echo '## Nimbora-Community image scan'
+  echo
+  printf 'Image ID `%s`\n' "$id"
+  echo
+  echo "Local image size $((size / 1048576)) MiB"
+  echo
+  echo "Distinct package records $(jq length "$out/packages.json")"
+  echo
+  echo '| Severity | Findings | With a fix |'
+  echo '| --- | ---: | ---: |'
+  jq -r '[.Results[].Vulnerabilities[]?] as $all |
+    ["CRITICAL","HIGH","MEDIUM","LOW","UNKNOWN"][] as $severity |
+    [$all[] | select((.Severity // "UNKNOWN") == $severity)] as $rows |
+    "| \($severity) | \($rows | length) | \([$rows[] | select((.FixedVersion // "") != "")] | length) |"' "$out/trivy.json"
+  echo
+  echo 'Reporting only. Counts include each affected package occurrence.'
+} > "$out/summary.md"
+cat "$out/summary.md"

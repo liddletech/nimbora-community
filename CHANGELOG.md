@@ -4,7 +4,14 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
-## 4.16.0-alpha.2 (unreleased)
+## 4.16.0-alpha.3 (unreleased)
+
+- Add [Trivy image reporting](docs/IMAGE-REPORTS.md), weekly dependency
+  checks, a CycloneDX SBOM, package inventory and GitHub SARIF uploads.
+- Report vulnerability counts without enforcing severity thresholds.
+  The runtime reports `4.16.0a3`.
+
+## 4.16.0-alpha.2 (tagged prerelease)
 
 - Run unit, lint, Docker persistence and CODEOWNERS checks on every PR
   targeting `main` or `release/*`. Test encrypted upgrades on PRs to `main`.

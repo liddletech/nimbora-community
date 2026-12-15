@@ -6,9 +6,10 @@ Continue the existing development process on `main` through 4.16.0.
 Keep the [branch policy](BRANCHING.md) advisory until the stable release.
 The [roadmap](../ROADMAP.md) lists outstanding release work.
 
+Review the [image reports](IMAGE-REPORTS.md) for each candidate.
 For each milestone, align the Dockerfile build version, Docker workflow,
-persistence smoke test, changelog and build examples. Docker tags use
-`4.16.0-alpha.2` and the Python package uses `4.16.0a2`. Use the same
+persistence smoke test, scan script, changelog and build examples. Docker tags use
+`4.16.0-alpha.3` and the Python package uses `4.16.0a3`. Use the same
 stable version in both places at release time.
 
 ## Subsequent cycles

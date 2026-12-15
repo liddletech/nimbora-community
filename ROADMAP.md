@@ -3,7 +3,7 @@
 ## 4.16.0 — Rebranding phase
 
 [4.15.0](CHANGELOG.md#4150) is the stable release on GitHub and Docker Hub.
-[4.16.0-alpha.2](README.md#test-4160-alpha2-locally) is a local development build.
+[4.16.0-alpha.3](README.md#test-4160-alpha3-locally) is a local development build.
 
 ### Alpha.1
 
@@ -20,12 +20,18 @@
 - [ ] Verify alpha.2 checks on GitHub with a docs-only PR and a runtime PR.
 - [ ] After 4.16.0 ships, activate the rulesets and start the first release branch.
 
+### Alpha.3
+
+- [x] Add [image reports](docs/IMAGE-REPORTS.md), SBOM generation and weekly dependency checks.
+- [ ] Verify GitHub SARIF ingestion and review the initial findings.
+- [ ] Agree on release thresholds and remediation priorities.
+
 ### Before the stable release
 
 - [ ] Review name and trademark availability, contributor terms and upstream notices.
 - [ ] Audit bundled dependencies, redistribution terms and modified-file notices.
 - [ ] Review remaining telemetry, update checks and external integrations.
-- [ ] Add image scanning, a software bill of materials and multi-architecture tests.
+- [ ] Test multi-architecture images.
 - [ ] Gate Docker Hub publishing on release checks and approval.
 - [ ] Update Compose to the published 4.16.0 image after upgrade and rollback checks.
 

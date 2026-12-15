@@ -5,6 +5,8 @@ They are implemented with [BATS](https://github.com/bats-core/bats-core) to test
 
 ## Prerequisites
 
+The image reporting tests use `jq` and mock Docker and Trivy.
+
 **Install BATS**: If you don't have BATS installed, you need to install it first. On a Unix-like system, you can usually install it using a package manager.
 
 For Debian-based systems (e.g., Ubuntu):

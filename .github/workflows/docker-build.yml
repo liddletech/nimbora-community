@@ -8,6 +8,8 @@ on:
     branches: [main, 'release/*']
     tags: ['v*']
   workflow_dispatch:
+  schedule:
+    - cron: "17 6 * * 1"
 
 permissions:
   contents: read
@@ -19,15 +21,15 @@ concurrency:
 jobs:
   persistence:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
-      LOCALSTACK_IMAGE: nimbora-community:4.16.0-alpha.2
+      LOCALSTACK_IMAGE: nimbora-community:4.16.0-alpha.3
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Build the local test image
-        run: docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0a2 -t "$LOCALSTACK_IMAGE" .
+        run: docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0a3 -t "$LOCALSTACK_IMAGE" .
       - name: Test persistence, backup rotation and crash recovery
         run: bash scripts/test_persistence.sh
       - name: Test encrypted upgrade and rollback
@@ -38,3 +40,39 @@ jobs:
         run: |
           docker pull "$SEED_IMAGE"
           bash scripts/test_persistence.sh
+      - name: Install verified Trivy binary
+        run: bash scripts/install_trivy.sh "$RUNNER_TEMP/trivy-bin"
+      - name: Scan image and generate CycloneDX and SARIF reports
+        run: |
+          PATH="$RUNNER_TEMP/trivy-bin:$PATH" bash scripts/scan_image.sh
+          cat target/security/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Archive image reports
+        uses: actions/upload-artifact@v7
+        with:
+          name: image-reports
+          path: |
+            target/security/sbom.cdx.json
+            target/security/packages.json
+            target/security/trivy.sarif
+            target/security/summary.md
+          if-no-files-found: error
+          retention-days: 30
+
+  code-scanning:
+    needs: persistence
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: image-reports
+          path: reports
+      - name: Upload Trivy results to GitHub code scanning
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
+        with:
+          sarif_file: reports/trivy.sarif
+          category: nimbora-community-image
