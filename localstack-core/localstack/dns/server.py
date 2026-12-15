@@ -39,7 +39,7 @@ from psutil._ntuples import snicaddr
 import dns.flags
 import dns.message
 import dns.query
-from dns.exception import Timeout
+import dns.resolver
 
 # Note: avoid adding additional imports here, to avoid import issues when running the CLI
 from localstack import config
@@ -64,9 +64,7 @@ from localstack.utils.sync import sleep_forever
 EPOCH = datetime(1970, 1, 1)
 SERIAL = int((datetime.utcnow() - EPOCH).total_seconds())
 
-DEFAULT_FALLBACK_DNS_SERVER = "8.8.8.8"
 FALLBACK_DNS_LOCK = threading.RLock()
-VERIFICATION_DOMAIN = config.DNS_VERIFICATION_DOMAIN
 
 RCODE_REFUSED = 5
 
@@ -201,6 +199,9 @@ class RecordConverter:
         # allow for overriding if required
         if config.DNS_RESOLVE_IP != LOCALHOST_IP:
             return config.DNS_RESOLVE_IP
+        # A loopback-only container has no default gateway.
+        if client_ip == LOCALHOST_IP:
+            return LOCALHOST_IP
 
         # Look up best matching ip address for the client
         interfaces = self._fetch_interfaces()
@@ -372,7 +373,7 @@ class NoopLogger:
 
 class Resolver(DnsServerProtocol):
     # Upstream DNS server
-    upstream_dns: str
+    upstream_dns: str | None
     # List of patterns which will be skipped for local resolution and always forwarded to upstream
     skip_patterns: list[str]
     # Dict of zones: (domain name or pattern) -> list[dns records]
@@ -382,7 +383,7 @@ class Resolver(DnsServerProtocol):
     # Lock to prevent issues due to concurrent modifications
     lock: threading.RLock
 
-    def __init__(self, upstream_dns: str):
+    def __init__(self, upstream_dns: str | None):
         self.upstream_dns = upstream_dns
         self.skip_patterns = []
         self.zones = {}
@@ -410,6 +411,10 @@ class Resolver(DnsServerProtocol):
         if found:
             return reply
 
+        if not self.upstream_dns:
+            reply.header.rcode = RCODE.SERVFAIL
+            return reply
+
         # If we did not find a matching record in our local zones, we forward to our upstream dns
         try:
             req_parsed = dns.message.from_wire(bytes(request.pack()))
@@ -424,12 +429,7 @@ class Resolver(DnsServerProtocol):
                 e,
             )
 
-        # if we cannot reach upstream dns, return SERVFAIL
-        if not reply.rr and reply.header.get_rcode == RCODE.NOERROR:
-            # setting this return code will cause commands like 'host' to try the next nameserver
-            reply.header.set_rcode(RCODE.SERVFAIL)
-            return None
-
+        reply.header.rcode = RCODE.SERVFAIL
         return reply
 
     def _skip_local_resolution(self, request) -> bool:
@@ -663,7 +663,7 @@ class DnsServer(Server, DnsServerProtocol):
         self,
         port: int,
         protocols: list[Literal["udp", "tcp"]],
-        upstream_dns: str,
+        upstream_dns: str | None,
         host: str = "0.0.0.0",
     ) -> None:
         super().__init__(port, host)
@@ -790,40 +790,28 @@ def get_fallback_dns_server():
 
 
 @cache
-def get_available_dns_server():
-    #  TODO check if more loop-checks are necessary than just not using our own DNS server
+def get_available_dns_server() -> str | None:
+    """Select a system resolver before the container installs its local DNS server."""
     with FALLBACK_DNS_LOCK:
-        resolver = dns.resolver.Resolver()
-        # we do not want to include localhost here, or a loop might happen
-        candidates = [r for r in resolver.nameservers if r != "127.0.0.1"]
-        result = None
-        candidates.append(DEFAULT_FALLBACK_DNS_SERVER)
-        for ns in candidates:
-            resolver.nameservers = [ns]
-            try:
-                try:
-                    answer = resolver.resolve(VERIFICATION_DOMAIN, "a", lifetime=3)
-                    answer = [
-                        res.to_text() for answers in answer.response.answer for res in answers.items
-                    ]
-                except Timeout:
-                    answer = None
-                if not answer:
-                    continue
-                result = ns
-                break
-            except Exception:
-                pass
+        try:
+            resolver = dns.resolver.Resolver()
+        except dns.resolver.NoResolverConfiguration:
+            return None
 
-        if result:
-            LOG.debug("Determined fallback dns: %s", result)
-        else:
-            LOG.info(
-                "Unable to determine fallback DNS. Please check if '%s' is reachable by your configured DNS servers"
-                "DNS fallback will be disabled.",
-                VERIFICATION_DOMAIN,
-            )
-        return result
+        domain = config.DNS_VERIFICATION_DOMAIN
+        for address in resolver.nameservers:
+            # Avoid forwarding to ourselves. Docker uses 127.0.0.11 for embedded DNS.
+            if address in ("127.0.0.1", "::1", config.DNS_ADDRESS):
+                continue
+            if not domain:
+                return address
+            resolver.nameservers = [address]
+            try:
+                if resolver.resolve(domain, "A", lifetime=3):
+                    return address
+            except (dns.exception.DNSException, OSError):
+                LOG.debug("DNS verification failed for %s via %s", domain, address)
+        return None
 
 
 # ###### LEGACY METHODS ######
@@ -901,7 +889,7 @@ def revert_network_configuration():
         revert_resolv_entry()
 
 
-def start_server(upstream_dns: str, host: str, port: int = config.DNS_PORT):
+def start_server(upstream_dns: str | None, host: str, port: int = config.DNS_PORT):
     global DNS_SERVER
 
     if DNS_SERVER:
@@ -975,7 +963,7 @@ def start_dns_server(port: int, asynchronous: bool = False, standalone: bool = F
         return
 
     upstream_dns = get_fallback_dns_server()
-    if not upstream_dns:
+    if not upstream_dns and config.DNS_VERIFICATION_DOMAIN:
         LOG.warning("Error starting the DNS server: No upstream dns server found.")
         return
 

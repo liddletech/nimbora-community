@@ -15,4 +15,5 @@ htmlcov/
 volume/
 volume-alpha/
 volume-beta/
+volume-rc/
 .env

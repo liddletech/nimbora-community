@@ -668,6 +668,8 @@ def resolve_dns_from_upstream(hostname: str) -> str:
     from localstack.dns.server import get_fallback_dns_server
 
     upstream_dns = get_fallback_dns_server()
+    if not upstream_dns:
+        raise ValueError("No upstream DNS server available")
     request = dns.message.make_query(hostname, "A")
     response = dns.query.udp(request, upstream_dns, port=53, timeout=5)
     if len(response.answer) == 0:

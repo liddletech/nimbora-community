@@ -1250,7 +1250,7 @@ DNS_RESOLVE_IP = os.environ.get("DNS_RESOLVE_IP") or LOCALHOST_IP
 
 # fallback DNS server to send upstream requests to
 DNS_SERVER = os.environ.get("DNS_SERVER")
-DNS_VERIFICATION_DOMAIN = os.environ.get("DNS_VERIFICATION_DOMAIN") or "localstack.cloud"
+DNS_VERIFICATION_DOMAIN = os.environ.get("DNS_VERIFICATION_DOMAIN")
 
 
 def use_custom_dns():

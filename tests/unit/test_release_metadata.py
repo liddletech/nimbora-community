@@ -75,3 +75,15 @@ def test_release_workflow_requires_tag_approval_and_checks():
     assert set(jobs["verify"]["needs"]) == {"metadata", "ci", "helpers", "image"}
     assert "required_reviewers" in jobs["verify"]["steps"][0]["run"]
     assert workflow["permissions"] == {"contents": "read"}
+
+
+def test_preview_tag_matches_docker_workflow_and_runtime():
+    import yaml
+
+    workflows = ROOT / ".github/workflows"
+    release = yaml.load((workflows / "release.yml").read_text(), Loader=yaml.BaseLoader)
+    docker = yaml.load((workflows / "docker-build.yml").read_text(), Loader=yaml.BaseLoader)
+    tag = release["on"]["workflow_dispatch"]["inputs"]["tag"]["default"]
+    image = docker["jobs"]["persistence"]["env"]["LOCALSTACK_IMAGE"]
+    assert image == f"nimbora-community:{tag.removeprefix('v')}"
+    subprocess.run([sys.executable, SCRIPT, tag, "--dockerfile", ROOT / "Dockerfile"], check=True)

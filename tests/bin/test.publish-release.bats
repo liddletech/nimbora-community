@@ -5,6 +5,7 @@ setup() {
   mkdir scripts reports
   cp "$BATS_TEST_DIRNAME"/../../scripts/{release_metadata.py,publish_release.sh} scripts/
   export GITHUB_EVENT_NAME=push GITHUB_REF_TYPE=tag GH_REPO=liddletech/nimbora-community
+  export digest="liddletech/nimbora-community@sha256:$(printf '%064d' 1)"
   export GITHUB_SHA=commit IMAGE_ID=sha256:tested RUNNER_TEMP="$PWD"
   export DOCKERHUB_USERNAME=example DOCKERHUB_TOKEN=placeholder
   export GITHUB_REF_NAME=v4.16.0-beta.1 PRERELEASE=true
@@ -35,7 +36,11 @@ setup() {
       login) cat >/dev/null ;;
       image)
         if [[ "$*" == *RepoDigests* ]]; then
-          echo liddletech/nimbora-community@sha256:manifest
+          if [[ "$*" == *"json .RepoDigests"* ]]; then
+            printf '["nimbora-community@sha256:local","%s"]\n' "$digest"
+          else
+            echo nimbora-community@sha256:local
+          fi
         else
           echo "${loaded:-sha256:tested}"
         fi ;;
@@ -98,4 +103,22 @@ stable() {
   run bash scripts/publish_release.sh
   [ "$status" -ne 0 ]
   ! grep -q 'docker login' calls
+}
+
+@test "RC release uses the Docker Hub digest and leaves latest unchanged" {
+  export GITHUB_REF_NAME=v4.16.0-rc.1
+  echo 'ARG LOCALSTACK_BUILD_VERSION=4.16.0rc1' > Dockerfile
+  run bash scripts/publish_release.sh
+  [ "$status" -eq 0 ]
+  grep -Fq "docker push liddletech/nimbora-community:4.16.0-rc.1" calls
+  grep -Fq "$digest" calls
+  grep -q -- '--latest=false --prerelease' calls
+  ! grep -q ':latest' calls
+}
+
+@test "missing Docker Hub digest blocks GitHub release creation" {
+  export digest="another/repository@sha256:$(printf '%064d' 2)"
+  run bash scripts/publish_release.sh
+  [ "$status" -ne 0 ]
+  ! grep -q 'release create' calls
 }

@@ -7,8 +7,8 @@ Keep the same volume and encryption settings throughout the test.
 ```sh
 export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.15.0 PERSISTENCE=1
 export SNAPSHOT_SAVE_STRATEGY=ON_REQUEST
-docker compose up -d localstack
-docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
+docker compose up -d --wait localstack
+docker compose exec -T localstack curl -fsS --max-time 10 http://localhost:4566/_localstack/health
 ```
 
 ## Quick restart test
@@ -21,8 +21,8 @@ s3local() { docker compose exec -T localstack awslocal s3 "$@"; }
 bucket="restart-example-$(date +%s)"
 s3local mb "s3://$bucket"
 printf 'hello from S3\n' | s3local cp - "s3://$bucket/folder/message.txt"
-docker compose up -d --force-recreate localstack
-docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
+docker compose up -d --wait --force-recreate localstack
+docker compose exec -T localstack curl -fsS --max-time 10 http://localhost:4566/_localstack/health
 ```
 
 Read the object from the recreated container.

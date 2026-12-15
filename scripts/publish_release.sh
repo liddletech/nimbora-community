@@ -46,7 +46,12 @@ else
   cat "$RUNNER_TEMP/pull.log" >&2
   exit 1
 fi
-digest=$(docker image inspect --format '{{index .RepoDigests 0}}' "$target")
+# The loaded image can also have a digest under its local build name.
+digest=$(docker image inspect --format '{{json .RepoDigests}}' "$target" |
+  jq -er --arg repo "$repo" '
+    map(ltrimstr("docker.io/") | select(startswith($repo + "@sha256:") and test("@sha256:[0-9a-f]{64}$")))
+    | unique
+    | if length == 1 then .[0] else error("Expected one digest for " + $repo) end')
 gh release create "$tag" --verify-tag --generate-notes --title "Nimbora-Community $version" \
   --notes "Docker image \`$target\` (\`$digest\`)" "${flags[@]}" "${assets[@]}"
 if [[ ${flags[0]} == --latest=true ]]; then

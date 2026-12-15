@@ -66,6 +66,7 @@ tmp/
 volume/
 volume-alpha/
 volume-beta/
+volume-rc/
 
 # ANTLR4 ID plugin.
 gen/

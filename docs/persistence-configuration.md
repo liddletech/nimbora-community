@@ -78,8 +78,8 @@ curl -fsS http://localhost:4566/_localstack/persistence | jq .pending
 ```
 
 ```sh
-docker compose up -d --force-recreate localstack
-docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
+docker compose up -d --wait --force-recreate localstack
+docker compose exec -T localstack curl -fsS --max-time 10 http://localhost:4566/_localstack/health
 curl -fsS http://localhost:4566/_localstack/persistence |
   jq '{enabled, save_strategy, flush_interval, key_configured, backups}'
 ```

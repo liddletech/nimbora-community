@@ -1,25 +1,30 @@
 # Releasing Nimbora-Community
 
-## Preview beta.1
+## Preview 4.16.0-rc.1
 
-Continue development on `main` until 4.16.0 ships. Leave the
+RC.1 starts the 4.16.0 feature freeze. Limit changes to release blockers,
+regression fixes and documentation on `main` until 4.16.0 ships. Leave the
 [branch policy](BRANCHING.md) advisory during this transition.
 
 After the workflow is on the default branch, select **Actions → Nimbora
-release → Run workflow** and enter `v4.16.0-beta.1`. A manual run is
+release → Run workflow** and enter `v4.16.0-rc.1`. A manual run is
 always a preview. It does not require a tag, production secrets or approval.
 It runs the release checks and exports the image without pushing it or
 creating a GitHub release.
 
-For a local check, [build the image](../README.md#test-4160-beta1-locally)
+For a local check, [build the image](../README.md#test-4160-rc1-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.16.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.16.0-rc.1
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-beta1
-python3 scripts/release_metadata.py v4.16.0-beta.1 --dockerfile Dockerfile --report target/security-beta1/trivy.json
+for version in 4.15.0 4.16.0-beta.1; do
+  docker pull "liddletech/nimbora-community:$version"
+  SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+done
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-rc1
+python3 scripts/release_metadata.py v4.16.0-rc.1 --dockerfile Dockerfile --report target/security-rc1/trivy.json
 ```
 
 ## Configure publishing before pushing a tag
@@ -33,8 +38,8 @@ python3 scripts/release_metadata.py v4.16.0-beta.1 --dockerfile Dockerfile --rep
    `liddletech/nimbora-community`. The token does not need delete access.
    GitHub release creation uses the job's built-in token.
 3. Review the preview and the [image reports](IMAGE-REPORTS.md). Confirm
-   that the image architecture is Linux amd64. Multi-architecture
-   publication is scheduled for beta.2.
+   that the image architecture is Linux AMD64. Multi-architecture
+   publishing is in the [backlog](../ROADMAP.md#backlog).
 
 ## Publish a candidate
 

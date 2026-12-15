@@ -4,7 +4,21 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
-## 4.16.0-beta.1 (unreleased)
+## [4.16.0-rc.1](https://github.com/liddletech/nimbora-community/releases/tag/v4.16.0-rc.1)
+
+- Start the 4.16.0 feature freeze. The release candidate targets Linux AMD64
+  and reports `4.16.0rc1`. Multi-architecture publishing is deferred.
+- Remove the upstream image migration warning and wait for gateway health in Compose examples.
+- Use system DNS resolvers without a startup probe or a hardcoded public fallback.
+  Set `DNS_SERVER` to choose an upstream or `DNS_VERIFICATION_DOMAIN` to test
+  discovered resolvers. Local service names still resolve offline.
+- Verify encrypted upgrade and rollback from both stable 4.15.0 and beta.1
+  in the RC release workflow.
+- Select the Docker Hub repository digest for generated release notes
+  when the same image also has a local build name.
+- Keep Compose on stable 4.15.0 and leave `latest` unchanged.
+
+## [4.16.0-beta.1](https://github.com/liddletech/nimbora-community/releases/tag/v4.16.0-beta.1)
 
 - Add a [release workflow](docs/RELEASING.md) with manual previews,
   version validation and approval before publishing to Docker Hub and GitHub.

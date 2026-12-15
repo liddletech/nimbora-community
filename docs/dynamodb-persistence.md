@@ -7,8 +7,8 @@ Keep the same volume and encryption settings throughout the test.
 ```sh
 export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.15.0 PERSISTENCE=1
 export SNAPSHOT_SAVE_STRATEGY=ON_REQUEST
-docker compose up -d localstack
-docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
+docker compose up -d --wait localstack
+docker compose exec -T localstack curl -fsS --max-time 10 http://localhost:4566/_localstack/health
 ```
 
 ## Quick restart test
@@ -25,8 +25,8 @@ ddb create-table --table-name "$table" --billing-mode PAY_PER_REQUEST \
 ddb put-item --table-name "$table" --item '{"pk":{"S":"example"}}'
 ddb update-time-to-live --table-name "$table" \
   --time-to-live-specification Enabled=true,AttributeName=expires
-docker compose up -d --force-recreate localstack
-docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
+docker compose up -d --wait --force-recreate localstack
+docker compose exec -T localstack curl -fsS --max-time 10 http://localhost:4566/_localstack/health
 ```
 
 The item, enabled TTL on `expires`, and `env=demo` tag should all be present.

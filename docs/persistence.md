@@ -108,7 +108,7 @@ For example, to batch disk writes for up to five seconds under normal operation:
 
 ```sh
 export SNAPSHOT_SAVE_STRATEGY=SCHEDULED SNAPSHOT_FLUSH_INTERVAL=5
-docker compose up -d --force-recreate
+docker compose up -d --wait --force-recreate
 # Once ready, make several changes and inspect the pending services
 curl -fsS http://localhost:4566/_localstack/persistence
 curl -fsS -X POST http://localhost:4566/_localstack/persistence/flush
@@ -135,7 +135,7 @@ covers the four services above.
 ## Start and monitor
 
 ```sh
-docker compose up -d --force-recreate
+docker compose up -d --wait --force-recreate
 # After LocalStack is ready
 docker compose ps
 curl -fsS http://localhost:4566/_localstack/health | jq .version
@@ -200,7 +200,7 @@ starting Compose with the 4.15.0 image.
 export PERSISTENCE=1
 export PERSISTENCE_BACKUP_INTERVAL=3600
 export PERSISTENCE_BACKUP_RETENTION=5
-docker compose up -d --force-recreate
+docker compose up -d --wait --force-recreate
 ```
 
 The interval is in whole seconds. Zero disables the scheduler. Retention
@@ -258,7 +258,7 @@ docker compose run --rm --no-deps -T -v "$PWD/restored-volume:/restore" \
 export LOCALSTACK_VOLUME_DIR="$PWD/restored-volume"
 # For a rollback to beta.2, uncomment the next line before starting.
 # export LOCALSTACK_IMAGE=localstack:4.15.0-beta.2
-docker compose up -d --force-recreate
+docker compose up -d --wait --force-recreate
 ```
 
 ## Measure local write cost

@@ -54,29 +54,35 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.15.0`. Exported shell variables override values in `.env`.
 
-### Test 4.16.0-beta.1 locally
+### Test 4.16.0-rc.1 locally
 
-From the repository root, build the development image and select it for this shell.
-Use a separate data directory for testing.
+The release candidate targets Linux AMD64. Build it from the repository root
+and select a separate data directory for testing.
 
 ```bash
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0b1 -t nimbora-community:4.16.0-beta.1 .
-export LOCALSTACK_IMAGE=nimbora-community:4.16.0-beta.1
-export LOCALSTACK_VOLUME_DIR=./volume-beta
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0rc1 -t nimbora-community:4.16.0-rc.1 .
+export LOCALSTACK_IMAGE=nimbora-community:4.16.0-rc.1
+export LOCALSTACK_VOLUME_DIR=./volume-rc
 ```
 
-Follow the quickstart below. The beta reports the Python package version `4.16.0b1`
+Follow the quickstart below. The release candidate reports the Python package version `4.16.0rc1`
 at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
-if scripts depend on the previous container name. See the [beta checks](docs/CONTRIBUTING.md#beta-checks) and [release preview](docs/RELEASING.md).
+if scripts depend on the previous container name. See the [release candidate checks](docs/CONTRIBUTING.md#release-candidate-checks) and [release preview](docs/RELEASING.md).
+
+RC.1 uses the first eligible system DNS resolver without a startup probe.
+Set `DNS_SERVER` to choose a specific upstream, or `DNS_VERIFICATION_DOMAIN`
+to check discovered resolvers against a domain you control. With no upstream,
+the built-in DNS server can still resolve `localhost.localstack.cloud` and its
+service subdomains.
 
 ## Quickstart
 
-Start the container and wait for the gateway to respond.
+Use Docker Compose with `--wait` support so the gateway is healthy before running curl.
 
 ```bash
-docker compose up -d localstack
-docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
+docker compose up -d --wait localstack
+docker compose exec -T localstack curl -fsS --max-time 10 http://localhost:4566/_localstack/health
 ```
 
 Create an SQS queue, recreate the container and retrieve the queue URL
@@ -85,8 +91,8 @@ in the same shell. Both commands should return the same URL.
 ```bash
 queue="sample-$(date +%s)"
 docker compose exec -T localstack awslocal sqs create-queue --queue-name "$queue"
-docker compose up -d --force-recreate localstack
-docker compose exec -T localstack curl -fs --retry 45 --retry-all-errors --retry-delay 1 http://localhost:4566/_localstack/health
+docker compose up -d --wait --force-recreate localstack
+docker compose exec -T localstack curl -fsS --max-time 10 http://localhost:4566/_localstack/health
 docker compose exec -T localstack awslocal sqs get-queue-url --queue-name "$queue"
 ```
 

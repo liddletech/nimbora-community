@@ -5,11 +5,20 @@ services:
     ports:
       - "127.0.0.1:4566:4566"            # LocalStack Gateway
       - "127.0.0.1:4510-4559:4510-4559"  # external services port range
+    healthcheck:
+      test: ["CMD", "curl", "--noproxy", "*", "-fsS", "http://127.0.0.1:4566/_localstack/health"]
+      interval: 5s
+      timeout: 3s
+      start_period: 15s
+      retries: 12
     environment:
       # See docs/persistence-configuration.md.
       - MAIN_CONTAINER_NAME=${LOCALSTACK_DOCKER_NAME:-nimbora-community}
       - DISABLE_EVENTS=${DISABLE_EVENTS:-1}
       - DEBUG=${DEBUG:-0}
+      - DNS_ADDRESS
+      - DNS_SERVER
+      - DNS_VERIFICATION_DOMAIN
       - PERSISTENCE=${PERSISTENCE:-0}
       - SNAPSHOT_SAVE_STRATEGY=${SNAPSHOT_SAVE_STRATEGY:-ON_REQUEST}
       - SNAPSHOT_FLUSH_INTERVAL=${SNAPSHOT_FLUSH_INTERVAL:-15}
