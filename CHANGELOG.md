@@ -4,7 +4,16 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
-## 4.16.0-alpha.4 (unreleased)
+## 4.16.0-beta.1 (unreleased)
+
+- Add a [release workflow](docs/RELEASING.md) with manual previews,
+  version validation and approval before publishing to Docker Hub and GitHub.
+- Transfer the tested image between jobs and verify its identity after
+  publication. Attach image reports and generate release notes.
+- Block releases with critical findings. Keep prereleases off `latest`.
+- The runtime reports `4.16.0b1`. Compose still defaults to stable 4.15.0.
+
+## 4.16.0-alpha.4 (tagged prerelease)
 
 The local Linux amd64 image scan recorded zero critical findings, down
 from three in alpha.3. High findings fell from 202 to 152.

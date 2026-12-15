@@ -1,0 +1,121 @@
+name: Nimbora release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Preview only. Enter the candidate tag including v'
+        type: string
+        required: true
+        default: v4.16.0-beta.1
+
+permissions:
+  contents: read
+
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: version
+        name: Verify candidate version and source
+        env:
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          python3 scripts/release_metadata.py "$TAG" --dockerfile Dockerfile >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            base=${TAG%%-*}
+            if ! git merge-base --is-ancestor HEAD origin/main; then
+              [[ "$TAG" == *-* ]] && git merge-base --is-ancestor HEAD "origin/release/${base#v}" || {
+                echo "::error::Tag must be on main or its matching prerelease branch"
+                exit 1
+              }
+            fi
+          fi
+          echo "Candidate $TAG at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+
+  ci:
+    needs: metadata
+    uses: ./.github/workflows/ci.yml
+
+  helpers:
+    needs: metadata
+    uses: ./.github/workflows/tests-bin.yml
+
+  image:
+    needs: metadata
+    # The reusable workflow also defines a main-only SARIF job.
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    uses: ./.github/workflows/docker-build.yml
+    with:
+      candidate_tag: ${{ needs.metadata.outputs.tag }}
+
+  verify:
+    needs: [metadata, ci, helpers, image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Verify release approval configuration
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/environments/production" |
+            jq -e 'any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length > 0))' ||
+            { echo "::error::Configure production with required reviewers before releasing."; exit 1; }
+      - name: Summarize verified candidate
+        env:
+          TAG: ${{ needs.metadata.outputs.tag }}
+          IMAGE_ID: ${{ needs.image.outputs.image_id }}
+        run: |
+          test -n "$IMAGE_ID"
+          echo "Verified $TAG ($IMAGE_ID)" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo "Preview complete. Publishing disabled." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'liddletech/nimbora-community'
+    needs: [metadata, image, verify]
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: nimbora-production
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-image
+          path: ${{ runner.temp }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: image-reports
+          path: reports
+      - name: Publish the verified image and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          IMAGE_ID: ${{ needs.image.outputs.image_id }}
+          PRERELEASE: ${{ needs.metadata.outputs.prerelease }}
+        run: bash scripts/publish_release.sh

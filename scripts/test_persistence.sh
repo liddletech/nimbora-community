@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.16.0-alpha.4}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.16.0-beta.1}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -51,7 +51,7 @@ offline() {
 }
 
 exercise() {
-    docker exec -i "$container" "$python" - "$1" "${SEED_ENCRYPTED:-0}" "$image" <<'PY'
+    docker exec -i "$container" "$python" - "$1" "${SEED_ENCRYPTED:-0}" "$image" "${EXPECTED_RUNTIME_VERSION:-}" <<'PY'
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -62,11 +62,12 @@ import boto3
 
 phase = sys.argv[1]
 endpoint = "http://localhost:4566"
-if phase == "upgrade" and sys.argv[3] == "nimbora-community:4.16.0-alpha.4":
+expected_version = sys.argv[4] or ("4.16.0b1" if sys.argv[3] == "nimbora-community:4.16.0-beta.1" else "")
+if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
-    if version != "4.16.0a4":
-        raise RuntimeError(f"Expected 4.16.0a4, got {version}")
+    if version != expected_version:
+        raise RuntimeError(f"Expected {expected_version}, got {version}")
     with urllib.request.urlopen(endpoint + "/_localstack/info", timeout=5) as response:
         info = json.load(response)
     assert info["distribution"] == "Nimbora-Community"

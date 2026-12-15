@@ -28,18 +28,19 @@ The local image size is separate from compressed registry transfer size.
 
 For `main` pushes, scheduled builds and manual runs on `main`, a separate
 job uploads SARIF to GitHub code scanning. PR jobs have read-only repository
-permissions. A finding does not fail the build during alpha.3. Installation,
-scan, report or upload errors fail the corresponding job. Review findings
-and record remediation decisions before setting any release threshold.
+permissions. Routine builds report all severities. [Release previews and
+tag runs](RELEASING.md) block on any critical finding, including those
+without a reported fix. Other severities remain visible for review.
+Scan, report or upload errors fail the corresponding job.
 
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the alpha](../README.md#test-4160-alpha4-locally). Then run:
+[build the beta](../README.md#test-4160-beta1-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.16.0-alpha.4
+export LOCALSTACK_IMAGE=nimbora-community:4.16.0-beta.1
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```

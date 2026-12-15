@@ -6,8 +6,15 @@ on:
     branches: [main, 'release/*']
   push:
     branches: [main, 'release/*']
-    tags: ['v*']
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      candidate_tag:
+        type: string
+        required: true
+    outputs:
+      image_id:
+        value: ${{ jobs.persistence.outputs.image_id }}
   schedule:
     - cron: "17 6 * * 1"
 
@@ -15,21 +22,27 @@ permissions:
   contents: read
 
 concurrency:
-  group: docker-${{ github.event.pull_request.number || github.ref }}
+  group: docker-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   persistence:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      image_id: ${{ steps.package.outputs.image_id }}
     env:
-      LOCALSTACK_IMAGE: nimbora-community:4.16.0-alpha.4
+      LOCALSTACK_IMAGE: nimbora-community:4.16.0-beta.1
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Build the local test image
-        run: docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0a4 -t "$LOCALSTACK_IMAGE" .
+        run: |
+          python3 scripts/release_metadata.py "v${LOCALSTACK_IMAGE##*:}" --dockerfile Dockerfile > "$RUNNER_TEMP/version"
+          expected=$(sed -n 's/^runtime=//p' "$RUNNER_TEMP/version")
+          echo "EXPECTED_RUNTIME_VERSION=$expected" >> "$GITHUB_ENV"
+          docker build -t "$LOCALSTACK_IMAGE" .
       - name: Check Python dependencies and Kinesis client classpath
         run: bash scripts/test_runtime_dependencies.sh
       - name: Test persistence, backup rotation and crash recovery
@@ -60,9 +73,31 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Enforce release threshold and export the tested image
+        id: package
+        if: inputs.candidate_tag != ''
+        env:
+          TAG: ${{ inputs.candidate_tag }}
+        run: |
+          python3 scripts/release_metadata.py "$TAG" --dockerfile Dockerfile --report target/security/trivy.json
+          test "$LOCALSTACK_IMAGE" = "nimbora-community:${TAG#v}"
+          id=$(docker image inspect --format '{{.Id}}' "$LOCALSTACK_IMAGE")
+          test "$id" = "$(jq -er '.Metadata.ImageID' target/security/trivy.json)"
+          echo "image_id=$id" >> "$GITHUB_OUTPUT"
+          docker save "$LOCALSTACK_IMAGE" | gzip -1 > "$RUNNER_TEMP/image.tar.gz"
+      - name: Transfer the verified image
+        if: inputs.candidate_tag != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-image
+          path: ${{ runner.temp }}/image.tar.gz
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+
   code-scanning:
     needs: persistence
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: inputs.candidate_tag == '' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -1,0 +1,77 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPT = ROOT / "scripts/release_metadata.py"
+
+
+@pytest.mark.parametrize(
+    "tag,runtime,prerelease",
+    [
+        ("v4.16.0-alpha.4", "4.16.0a4", True),
+        ("v4.16.0-beta.1", "4.16.0b1", True),
+        ("v4.16.0-rc.12", "4.16.0rc12", True),
+        ("v4.16.0", "4.16.0", False),
+    ],
+)
+def test_release_version(tag, runtime, prerelease):
+    output = subprocess.check_output([sys.executable, SCRIPT, tag], text=True)
+    assert dict(line.split("=", 1) for line in output.splitlines()) == {
+        "version": tag[1:],
+        "runtime": runtime,
+        "prerelease": str(prerelease).lower(),
+    }
+
+
+@pytest.mark.parametrize(
+    "tag",
+    ["4.16.0", "v4.16", "v04.16.0", "v4.16.0-beta.0", "v4.16.0-rc.01", "v4.16.0\nlatest"],
+)
+def test_invalid_tag(tag):
+    assert subprocess.run([sys.executable, SCRIPT, tag]).returncode == 1
+
+
+@pytest.mark.parametrize(
+    "results,allowed",
+    [
+        ([{"Packages": [{}]}], True),
+        ([{"Packages": [{}], "Vulnerabilities": [{"Severity": "HIGH"}]}], True),
+        ([{"Packages": [{}]}, {"Vulnerabilities": [{"Severity": "CRITICAL"}]}], False),
+        ([], False),
+        ([{}], False),
+    ],
+)
+def test_release_gate(tmp_path, results, allowed):
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({"Results": results}))
+    result = subprocess.run([sys.executable, SCRIPT, "v4.16.0-beta.1", "--report", report])
+    assert result.returncode == (0 if allowed else 1)
+
+
+def test_tag_must_match_image_build_version(tmp_path):
+    dockerfile = tmp_path / "Dockerfile"
+    dockerfile.write_text("ARG LOCALSTACK_BUILD_VERSION=4.16.0b1\n")
+    for tag, status in [("v4.16.0-beta.1", 0), ("v4.16.0", 1), ("v4.16.0-beta.2", 1)]:
+        result = subprocess.run([sys.executable, SCRIPT, tag, "--dockerfile", dockerfile])
+        assert result.returncode == status
+
+
+def test_release_workflow_requires_tag_approval_and_checks():
+    import yaml
+
+    workflow = yaml.load(
+        (ROOT / ".github/workflows/release.yml").read_text(), Loader=yaml.BaseLoader
+    )
+    jobs = workflow["jobs"]
+    publish = jobs["publish"]
+    assert publish["environment"] == "production"
+    assert "github.event_name == 'push'" in publish["if"]
+    assert "github.ref_type == 'tag'" in publish["if"]
+    assert "verify" in publish["needs"]
+    assert set(jobs["verify"]["needs"]) == {"metadata", "ci", "helpers", "image"}
+    assert "required_reviewers" in jobs["verify"]["steps"][0]["run"]
+    assert workflow["permissions"] == {"contents": "read"}

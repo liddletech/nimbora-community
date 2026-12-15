@@ -1,10 +1,14 @@
 name: Helper Script Tests
 on:
   workflow_dispatch:
+  workflow_call:
   pull_request:
     paths:
       - 'bin/docker-helper.sh'
       - 'scripts/scan_image.sh'
+      - 'scripts/publish_release.sh'
+      - 'scripts/release_metadata.py'
+      - '.github/workflows/release.yml'
       - 'scripts/install_trivy.sh'
       - 'bin/release-helper.sh'
       - '.github/workflows/tests-bin.yml'
@@ -13,6 +17,9 @@ on:
     paths:
       - 'bin/docker-helper.sh'
       - 'scripts/scan_image.sh'
+      - 'scripts/publish_release.sh'
+      - 'scripts/release_metadata.py'
+      - '.github/workflows/release.yml'
       - 'scripts/install_trivy.sh'
       - 'bin/release-helper.sh'
       - '.github/workflows/tests-bin.yml'

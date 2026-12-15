@@ -1,16 +1,80 @@
 # Releasing Nimbora-Community
 
-## Finish 4.16.0
+## Preview beta.1
 
-Continue the existing development process on `main` through 4.16.0.
-Keep the [branch policy](BRANCHING.md) advisory until the stable release.
-The [roadmap](../ROADMAP.md) lists outstanding release work.
+Continue development on `main` until 4.16.0 ships. Leave the
+[branch policy](BRANCHING.md) advisory during this transition.
 
-Review the [image reports](IMAGE-REPORTS.md) for each candidate.
-For each milestone, align the Dockerfile build version, Docker workflow,
-persistence and runtime dependency tests, scan script, changelog and build examples. Docker tags use
-`4.16.0-alpha.4` and the Python package uses `4.16.0a4`. Use the same
-stable version in both places at release time.
+After the workflow is on the default branch, select **Actions → Nimbora
+release → Run workflow** and enter `v4.16.0-beta.1`. A manual run is
+always a preview. It does not require a tag, production secrets or approval.
+It runs the release checks and exports the image without pushing it or
+creating a GitHub release.
+
+For a local check, [build the image](../README.md#test-4160-beta1-locally)
+and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
+
+```bash
+export LOCALSTACK_IMAGE=nimbora-community:4.16.0-beta.1
+bash scripts/test_runtime_dependencies.sh
+bash scripts/test_persistence.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-beta1
+python3 scripts/release_metadata.py v4.16.0-beta.1 --dockerfile Dockerfile --report target/security-beta1/trivy.json
+```
+
+## Configure publishing before pushing a tag
+
+1. Create [the GitHub environment](https://github.com/liddletech/nimbora-community/settings/environments)
+   named `production`. Add at least one required reviewer and restrict
+   deployment to tags matching `v*`. A solo maintainer who approves their
+   own runs must allow self-review. Disable administrator bypass.
+2. Add `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` as environment secrets.
+   Use a Docker Hub identity with read and write access to
+   `liddletech/nimbora-community`. The token does not need delete access.
+   GitHub release creation uses the job's built-in token.
+3. Review the preview and the [image reports](IMAGE-REPORTS.md). Confirm
+   that the image architecture is Linux amd64. Multi-architecture
+   publication is scheduled for beta.2.
+
+## Publish a candidate
+
+Only a new version tag pushed to `liddletech/nimbora-community` triggers
+publication. Tag a reviewed commit on `main` or, for prereleases, the
+matching `release/X.Y.Z` branch. The tag must match the Dockerfile
+version. Update the workflow image name, preview default, local helper
+defaults, changelog and build examples for each milestone.
+
+| Tag | Docker Hub version | Runtime | Eligible for latest |
+| --- | --- | --- | --- |
+| `v4.16.0-alpha.4` | `4.16.0-alpha.4` | `4.16.0a4` | No |
+| `v4.16.0-beta.1` | `4.16.0-beta.1` | `4.16.0b1` | No |
+| `v4.16.0-rc.1` | `4.16.0-rc.1` | `4.16.0rc1` | No |
+| `v4.16.0` | `4.16.0` | `4.16.0` | Yes |
+
+The release workflow runs lint, unit and helper tests, Kinesis TLS,
+fresh persistence, encrypted upgrade and rollback, and Trivy. Any critical
+finding or missing inventory blocks image transfer. The four reports
+remain available even when the critical threshold fails.
+
+Review the exact commit, image ID, findings and test results before
+approving the pending deployment. Approve within three days while the
+image artifact is available. The production job loads the tested archive,
+checks the image ID, pushes the version, pulls it back and compares the ID.
+It creates a GitHub release with generated notes, the image digest,
+CycloneDX SBOM, package inventory, SARIF and scan summary. Only the highest
+stable version tag at the current `main` tip may advance GitHub and Docker
+Hub `latest`. Prereleases always use a version tag only.
+
+## Interrupted runs
+
+- If setup is missing, configure the environment and rerun failed jobs.
+- If the Docker version exists, a retry can reuse it only when its image
+  ID matches the tested artifact. Stop and investigate a mismatch.
+- If GitHub release creation already succeeded, inspect the published
+  assets and registry digest before repairing any missing alias. The
+  workflow does not overwrite an existing GitHub release.
+- For an expired archive or code correction, prepare a new candidate.
+  Keep previously published tags intact.
 
 ## Subsequent cycles
 
@@ -35,9 +99,8 @@ stable version in both places at release time.
    previous stable image and that the release checklist is complete.
    Merge with a merge commit to retain milestone ancestry.
 5. Wait for CI on the merged commit, tag that commit with the stable
-   version, and publish the matching GitHub release and Docker image.
-   Verify the published image before advancing `latest`. The current
-   workflows only build and test. Publishing remains manual.
+   version, and approve the verified production deployment. Confirm
+   the published digest and release assets after completion.
 6. Start the next release branch, verify the Dependabot targets and
    retire the old branch after verifying its tags.
 

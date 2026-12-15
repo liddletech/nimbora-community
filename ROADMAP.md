@@ -3,7 +3,7 @@
 ## 4.16.0 — Rebranding phase
 
 [4.15.0](CHANGELOG.md#4150) is the stable release on GitHub and Docker Hub.
-[4.16.0-alpha.4](README.md#test-4160-alpha4-locally) is a local development build.
+[4.16.0-beta.1](README.md#test-4160-beta1-locally) is a local development build.
 
 ### Alpha.1
 
@@ -31,7 +31,14 @@
 - [x] Refresh dependency pins and migrate local certificate generation.
 - [x] Test the Kinesis Java client and Netty TLS in the Docker image.
 - [x] Rescan the patched main image and compare with the alpha.3 baseline.
-- [ ] Review remaining high-severity findings before the beta.
+- [ ] Review remaining high-severity findings before stable release.
+
+### Beta.1
+
+- [x] Implement [tag-based publishing and manual previews](docs/RELEASING.md).
+- [x] Require zero critical findings and deployment approval for publication.
+- [ ] Configure the production environment and verify a hosted preview.
+- [ ] Confirm the first prerelease image digest and GitHub assets.
 
 ### Before the stable release
 
@@ -39,7 +46,6 @@
 - [ ] Audit bundled dependencies, redistribution terms and modified-file notices.
 - [ ] Review remaining telemetry, update checks and external integrations.
 - [ ] Test multi-architecture images.
-- [ ] Gate Docker Hub publishing on release checks and approval.
 - [ ] Update Compose to the published 4.16.0 image after upgrade and rollback checks.
 
 Preserve existing Python imports, the Compose service name, AWS endpoints,

@@ -1,0 +1,101 @@
+#!/usr/bin/env bats
+
+setup() {
+  cd "$BATS_TEST_TMPDIR"
+  mkdir scripts reports
+  cp "$BATS_TEST_DIRNAME"/../../scripts/{release_metadata.py,publish_release.sh} scripts/
+  export GITHUB_EVENT_NAME=push GITHUB_REF_TYPE=tag GH_REPO=liddletech/nimbora-community
+  export GITHUB_SHA=commit IMAGE_ID=sha256:tested RUNNER_TEMP="$PWD"
+  export DOCKERHUB_USERNAME=example DOCKERHUB_TOKEN=placeholder
+  export GITHUB_REF_NAME=v4.16.0-beta.1 PRERELEASE=true
+  echo 'ARG LOCALSTACK_BUILD_VERSION=4.16.0b1' > Dockerfile
+  for file in reports/{summary.md,packages.json,sbom.cdx.json,trivy.sarif}; do
+    echo "$IMAGE_ID" > "$file"
+  done
+
+  function gh() {
+    case "$1" in
+      api) echo "${remote_sha:-commit}" ;;
+      release) echo "release $*" >> calls ;;
+      *) return 1 ;;
+    esac
+  }
+
+  function git() {
+    case "$1" in
+      rev-parse) echo commit ;;
+      tag) printf '%s\n' v4.15.0 "$GITHUB_REF_NAME" "${newer:-}" ;;
+      *) return 1 ;;
+    esac
+  }
+
+  function docker() {
+    echo "docker $*" >> calls
+    case "$1" in
+      login) cat >/dev/null ;;
+      image)
+        if [[ "$*" == *RepoDigests* ]]; then
+          echo liddletech/nimbora-community@sha256:manifest
+        else
+          echo "${loaded:-sha256:tested}"
+        fi ;;
+      pull)
+        if [[ ! -f pushed ]]; then echo 'manifest unknown' >&2; return 1; fi ;;
+      push) touch pushed ;;
+      tag|load|logout) ;;
+      *) return 1 ;;
+    esac
+  }
+  export -f docker gh git
+}
+
+stable() {
+  export GITHUB_REF_NAME=v4.16.0 PRERELEASE=false
+  echo 'ARG LOCALSTACK_BUILD_VERSION=4.16.0' > Dockerfile
+}
+
+@test "beta publishes versioned image and attaches reports without moving latest" {
+  run bash scripts/publish_release.sh
+  [ "$status" -eq 0 ]
+  grep -q 'docker push liddletech/nimbora-community:4.16.0-beta.1' calls
+  grep -q 'release create v4.16.0-beta.1 .*--latest=false --prerelease .*sbom.cdx.json .*trivy.sarif' calls
+  ! grep -q ':latest' calls
+}
+
+@test "newest stable release advances both stable aliases" {
+  stable
+  run bash scripts/publish_release.sh
+  [ "$status" -eq 0 ]
+  grep -q -- '--latest=true' calls
+  grep -q 'docker push liddletech/nimbora-community:latest' calls
+}
+
+@test "older stable release cannot move latest backwards" {
+  stable
+  export newer=v4.20.0
+  run bash scripts/publish_release.sh
+  [ "$status" -eq 0 ]
+  grep -q -- '--latest=false' calls
+  ! grep -q ':latest' calls
+}
+
+@test "manual dispatch cannot publish" {
+  export GITHUB_EVENT_NAME=workflow_dispatch
+  run bash scripts/publish_release.sh
+  [ "$status" -ne 0 ]
+  [ ! -e calls ]
+}
+
+@test "moved tag fails before login" {
+  export remote_sha=other
+  run bash scripts/publish_release.sh
+  [ "$status" -ne 0 ]
+  [ ! -e calls ]
+}
+
+@test "unexpected image fails before login" {
+  export loaded=sha256:other
+  run bash scripts/publish_release.sh
+  [ "$status" -ne 0 ]
+  ! grep -q 'docker login' calls
+}
