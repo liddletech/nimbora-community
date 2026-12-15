@@ -49,7 +49,7 @@ The basic steps include:
 Build the local alpha image from the repository root.
 
 ```bash
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0a1 -t nimbora-community:4.16.0-alpha.1 .
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0a2 -t nimbora-community:4.16.0-alpha.2 .
 ```
 
 ### Additional Dependencies for running LocalStack in Host Mode

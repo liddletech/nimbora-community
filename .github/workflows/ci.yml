@@ -2,8 +2,10 @@ name: Nimbora CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+    branches: [main, 'release/*']
   push:
-    branches: [main]
+    branches: [main, 'release/*']
     tags: ['v*']
   workflow_dispatch:
 

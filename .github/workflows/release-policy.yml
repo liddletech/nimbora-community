@@ -1,0 +1,38 @@
+name: Nimbora release policy
+
+on:
+  pull_request:
+    branches: [main, 'release/*']
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+
+jobs:
+  release-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+      - name: Check source and destination
+        env:
+          ENFORCE: ${{ vars.ENFORCE_RELEASE_POLICY }}
+          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+        run: |
+          # The first PR introducing this workflow has no policy on its base.
+          if [[ ! -f scripts/release_policy.py && "$ENFORCE" != true ]]; then
+            echo "::warning::Release policy pending installation on the base branch."
+            exit 0
+          fi
+          python3 scripts/release_policy.py "$GITHUB_BASE_REF" "$GITHUB_HEAD_REF" \
+            "$GITHUB_REPOSITORY" "$SOURCE_REPO" "$AUTHOR" || {
+            status=$?
+            if [[ "$status" != 3 || "$ENFORCE" == true ]]; then
+              echo "::error::Release policy failed. See docs/BRANCHING.md."
+              exit "$status"
+            fi
+            echo "::warning::This branch route will be blocked after 4.16.0. See docs/BRANCHING.md."
+          }

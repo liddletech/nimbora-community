@@ -4,7 +4,15 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
-## 4.16.0-alpha.1 (unreleased)
+## 4.16.0-alpha.2 (unreleased)
+
+- Run unit, lint, Docker persistence and CODEOWNERS checks on every PR
+  targeting `main` or `release/*`. Test encrypted upgrades on PRs to `main`.
+- Add an advisory release policy and disabled branch rulesets for use after
+  4.16.0. See [branching](docs/BRANCHING.md) and [releasing](docs/RELEASING.md).
+- Use Python 3.13.18 in both Dockerfiles. The alpha runtime reports `4.16.0a2`.
+
+## 4.16.0-alpha.1 (development milestone)
 
 - Check the internal gateway directly so Docker health works without external DNS.
 - Identify Nimbora-Community in the startup banner, image labels and

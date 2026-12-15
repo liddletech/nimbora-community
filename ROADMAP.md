@@ -3,7 +3,7 @@
 ## 4.16.0 — Rebranding phase
 
 [4.15.0](CHANGELOG.md#4150) is the stable release on GitHub and Docker Hub.
-[4.16.0-alpha.1](README.md#test-4160-alpha1-locally) is a local development build.
+[4.16.0-alpha.2](README.md#test-4160-alpha2-locally) is a local development build.
 
 ### Alpha.1
 
@@ -11,7 +11,14 @@
 - [x] Replace upstream CI with fork-specific checks and test upgrades from 4.15.0.
 - [x] Update Docker metadata, the Compose defaults and the startup banner.
 - [x] Expose distribution details at `/_localstack/info` and disable event reporting by default.
-- [ ] Verify the new workflows on GitHub-hosted runners.
+- [x] Verify the new workflows on GitHub-hosted runners.
+
+### Alpha.2
+
+- [x] Add [branch policy](docs/BRANCHING.md) in advisory mode and disabled ruleset templates.
+- [x] Run the five planned required checks on PRs to main and release branches.
+- [ ] Verify alpha.2 checks on GitHub with a docs-only PR and a runtime PR.
+- [ ] After 4.16.0 ships, activate the rulesets and start the first release branch.
 
 ### Before the stable release
 

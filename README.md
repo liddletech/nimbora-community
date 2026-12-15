@@ -54,18 +54,18 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.15.0`. Exported shell variables override values in `.env`.
 
-### Test 4.16.0-alpha.1 locally
+### Test 4.16.0-alpha.2 locally
 
 From the repository root, build the development image and select it for this shell.
 Use a separate data directory for testing.
 
 ```bash
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0a1 -t nimbora-community:4.16.0-alpha.1 .
-export LOCALSTACK_IMAGE=nimbora-community:4.16.0-alpha.1
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0a2 -t nimbora-community:4.16.0-alpha.2 .
+export LOCALSTACK_IMAGE=nimbora-community:4.16.0-alpha.2
 export LOCALSTACK_VOLUME_DIR=./volume-alpha
 ```
 
-Follow the quickstart below. The alpha reports the Python package version `4.16.0a1`
+Follow the quickstart below. The alpha reports the Python package version `4.16.0a2`
 at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [alpha checks](docs/CONTRIBUTING.md#alpha-checks).

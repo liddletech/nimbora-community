@@ -2,11 +2,10 @@ name: Nimbora CODEOWNERS
 
 on:
   push:
-    branches:
-      - main
+    branches: [main, 'release/*']
   pull_request:
-    branches:
-      - main
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+    branches: [main, 'release/*']
 
 permissions:
   contents: read
