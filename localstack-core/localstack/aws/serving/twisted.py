@@ -5,6 +5,7 @@ Bindings to serve LocalStack using twisted.
 import logging
 import time
 
+from OpenSSL.SSL import Connection
 from rolo.gateway import Gateway
 from rolo.serving.twisted import TwistedGateway
 from twisted.internet import endpoints, interfaces, reactor, ssl
@@ -84,7 +85,7 @@ class TLSMultiplexer(ProtocolWrapper):
 class TLSMultiplexerFactory(TLSMemoryBIOFactory):
     protocol = TLSMultiplexer
 
-    def _applyProtocolNegotiation(self, connection) -> None:
+    def _applyProtocolNegotiation(self, connection: Connection) -> None:
         # pyOpenSSL freezes the context at first use. ALPN is set once at startup.
         return
 
