@@ -25,12 +25,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Setup BATS
-        uses: actions/checkout@v6
+        uses: actions/checkout@v7
         with:
           repository: bats-core/bats-core
           ref: b640ec3cf2c7c9cfc9e6351479261186f76eeec8 # v1.11.1
@@ -38,7 +38,7 @@ jobs:
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v6
+        uses: actions/setup-python@v7
         with:
           python-version-file: '.python-version'
 
