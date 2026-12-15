@@ -1,0 +1,55 @@
+name: Nimbora CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-tests-env
+      - name: Run unit tests
+        run: make test TEST_PATH=tests/unit JUNIT_REPORTS_FILE=target/reports/unit.xml
+        env:
+          GITHUB_API_TOKEN: ${{ github.token }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+      - name: Archive test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unit-results
+          path: target/reports/unit.xml
+          retention-days: 14
+
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: ./.github/actions/setup-tests-env
+      - run: make lint
+      - run: make entrypoints && git diff --exit-code plux.ini
+      - run: make check-aws-markers

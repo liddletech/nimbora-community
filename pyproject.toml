@@ -8,7 +8,7 @@ name = "localstack-core"
 authors = [
     { name = "LocalStack Contributors", email = "info@localstack.cloud" }
 ]
-description = "The core library and runtime of LocalStack"
+description = "Nimbora-Community runtime based on LocalStack Community Edition"
 license = "Apache-2.0"
 requires-python = ">=3.10"
 dependencies = [
@@ -42,10 +42,10 @@ version_file = "localstack-core/localstack/version.py"
 local_scheme = "no-local-version"
 
 [project.urls]
-Homepage = "https://localstack.cloud"
-Documentation = "https://docs.localstack.cloud"
-Repository = "https://github.com/localstack/localstack.git"
-Issues = "https://github.com/localstack/localstack/issues"
+Homepage = "https://github.com/liddletech/nimbora-community"
+Documentation = "https://github.com/liddletech/nimbora-community/tree/main/docs"
+Repository = "https://github.com/liddletech/nimbora-community.git"
+Issues = "https://github.com/liddletech/nimbora-community/issues"
 
 [project.optional-dependencies]
 # minimal required to actually run localstack on the host for services natively implemented in python

@@ -14,7 +14,7 @@ LiddleTech maintains this fork independently of the upstream LocalStack project.
 
 Nimbora-Community can preserve [SSM parameters](docs/ssm-persistence.md), [DynamoDB tables](docs/dynamodb-persistence.md), [S3 buckets and objects](docs/s3-persistence.md), [Secrets Manager secrets](docs/secretsmanager-persistence.md), and [SQS queues and SNS topics](docs/messaging-persistence.md) across container restarts.
 
-Build the fork locally, set `LOCALSTACK_IMAGE` to your image tag and enable
+Select the published image or a local build, then enable
 `PERSISTENCE=1` in Docker Compose. Keep the same
 volume mounted at `/var/lib/localstack` when recreating the container.
 
@@ -30,15 +30,15 @@ Nimbora-Community runs in Docker. Install Git and [Docker](https://docs.docker.c
 with Compose v2. The image includes `awslocal`, so you can run the examples
 without installing a separate CLI.
 
-For a fresh installation, clone the fork and build the 4.15.0 image locally.
-If you already have a checkout, run the build from its root. If you have
-existing data, [back up your volume](docs/persistence.md#build-and-upgrade)
+For a fresh installation, clone the fork and pull the stable image from
+[Docker Hub](https://hub.docker.com/r/liddletech/nimbora-community).
+If you have existing data, [back up your volume](docs/persistence.md#build-and-upgrade)
 before starting the new image.
 
 ```bash
-git clone https://github.com/liddletech/localstack.git
-cd localstack
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0 -t nimbora-community:4.15.0 .
+git clone https://github.com/liddletech/nimbora-community.git
+cd nimbora-community
+docker pull liddletech/nimbora-community:4.15.0
 ```
 
 Create a `.env` file in the repository root with the following settings.
@@ -46,13 +46,29 @@ If the file already exists, update the matching entries and keep your
 existing volume path.
 
 ```dotenv
-LOCALSTACK_IMAGE=nimbora-community:4.15.0
+LOCALSTACK_IMAGE=liddletech/nimbora-community:4.15.0
 PERSISTENCE=1
 LOCALSTACK_VOLUME_DIR=./volume
 ```
 
 Run `docker compose config --images` and confirm it prints
-`nimbora-community:4.15.0`. Exported shell variables override values in `.env`.
+`liddletech/nimbora-community:4.15.0`. Exported shell variables override values in `.env`.
+
+### Test 4.16.0-alpha.1 locally
+
+From the repository root, build the development image and select it for this shell.
+Use a separate data directory for testing.
+
+```bash
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0a1 -t nimbora-community:4.16.0-alpha.1 .
+export LOCALSTACK_IMAGE=nimbora-community:4.16.0-alpha.1
+export LOCALSTACK_VOLUME_DIR=./volume-alpha
+```
+
+Follow the quickstart below. The alpha reports the Python package version `4.16.0a1`
+at `/_localstack/health` and distribution details at `/_localstack/info`.
+The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
+if scripts depend on the previous container name. See the [alpha checks](docs/CONTRIBUTING.md#alpha-checks).
 
 ## Quickstart
 
@@ -102,7 +118,7 @@ Upstream LocalStack UI clients include the following.
 
 ## Releases
 
-See the [4.15.0 release notes](CHANGELOG.md#4150), [GitHub releases](https://github.com/liddletech/localstack/releases) and [next release roadmap](ROADMAP.md).
+See the [4.15.0 release notes](CHANGELOG.md#4150), [GitHub releases](https://github.com/liddletech/nimbora-community/releases) and [next release roadmap](ROADMAP.md).
 
 ## Contributing
 
@@ -110,7 +126,7 @@ If you are interested in contributing to Nimbora-Community, here are a few ways 
 
 - Start by reading our [contributing guide](docs/CONTRIBUTING.md).
 - Check out our [development environment setup guide](docs/development-environment-setup/README.md).
-- Navigate our codebase and [open issues](https://github.com/liddletech/localstack/issues).
+- Navigate our codebase and [open issues](https://github.com/liddletech/nimbora-community/issues).
 
 We are thankful for all the contributions and feedback we receive.
 
@@ -120,4 +136,4 @@ Copyright (c) 2017-2026 LocalStack maintainers and contributors.
 
 Copyright (c) 2016 Atlassian and others.
 
-This version of LocalStack is released under the Apache License, Version 2.0 (see [LICENSE](LICENSE.txt)). By downloading and using this software you agree to the [End-User License Agreement (EULA)](docs/end_user_license_agreement).
+See the [original license notice](LICENSE.txt), [Apache License 2.0](LICENSES/Apache-2.0) and [fork attribution](NOTICE). By downloading and using this software you agree to the [End-User License Agreement (EULA)](docs/end_user_license_agreement).

@@ -16,17 +16,19 @@ def print_runtime_information(in_docker: bool = False):
     from localstack.utils.docker_utils import DOCKER_CLIENT
 
     print()
-    print(f"LocalStack version: {constants.VERSION}")
+    print(f"{constants.DISTRIBUTION_NAME} version: {constants.VERSION}")
+    print(f"Based on LocalStack Community {constants.UPSTREAM_VERSION}")
+    print(constants.DISTRIBUTION_REPOSITORY)
     if in_docker:
         try:
             container_name = get_main_container_name()
-            print(f"LocalStack Docker container name: {container_name}")
+            print(f"{constants.DISTRIBUTION_NAME} Docker container name: {container_name}")
             inspect_result = DOCKER_CLIENT.inspect_container(container_name)
             container_id = inspect_result["Id"]
-            print(f"LocalStack Docker container id: {container_id[:12]}")
+            print(f"{constants.DISTRIBUTION_NAME} Docker container id: {container_id[:12]}")
             image_details = DOCKER_CLIENT.inspect_image(inspect_result["Image"])
             digests = image_details.get("RepoDigests") or ["Unavailable"]
-            print(f"LocalStack Docker image sha: {digests[0]}")
+            print(f"{constants.DISTRIBUTION_NAME} Docker image sha: {digests[0]}")
         except ContainerException:
             print(
                 "LocalStack Docker container info: Failed to inspect the LocalStack docker container. "
@@ -44,10 +46,10 @@ def print_runtime_information(in_docker: bool = False):
                 )
 
     if config.LOCALSTACK_BUILD_DATE:
-        print(f"LocalStack build date: {config.LOCALSTACK_BUILD_DATE}")
+        print(f"{constants.DISTRIBUTION_NAME} build date: {config.LOCALSTACK_BUILD_DATE}")
 
     if config.LOCALSTACK_BUILD_GIT_HASH:
-        print(f"LocalStack build git hash: {config.LOCALSTACK_BUILD_GIT_HASH}")
+        print(f"{constants.DISTRIBUTION_NAME} build git hash: {config.LOCALSTACK_BUILD_GIT_HASH}")
 
     print()
 

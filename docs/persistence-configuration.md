@@ -4,7 +4,7 @@
 
 ## Configure Compose
 
-Build the [4.15.0 image](../README.md#install) first. From the
+Pull the [4.15.0 image](../README.md#install) first. From the
 repository root, copy the example once for a fresh installation.
 
 ```sh
@@ -13,7 +13,7 @@ docker compose config --images
 docker compose config --format json | jq '.services.localstack.environment | {PERSISTENCE, SNAPSHOT_SAVE_STRATEGY, SNAPSHOT_FLUSH_INTERVAL, PERSISTENCE_BACKUP_INTERVAL, PERSISTENCE_BACKUP_RETENTION}'
 ```
 
-The example enables persistence and selects `nimbora-community:4.15.0`.
+The example enables persistence and selects `liddletech/nimbora-community:4.15.0`.
 If a file already exists, merge the values you need. Exported shell
 variables override `.env`. Keep the file local. Inspect the resolved image
 and volume before recreating an existing instance.
@@ -24,9 +24,10 @@ The defaults below apply without the example file or shell overrides.
 
 | Variable | Default | How it works |
 | --- | --- | --- |
-| `LOCALSTACK_IMAGE` | `localstack/localstack` | Compose image. Select a locally built fork image to use these features. |
+| `LOCALSTACK_IMAGE` | `liddletech/nimbora-community:4.15.0` | Override to test a local image. |
 | `LOCALSTACK_VOLUME_DIR` | `./volume` | Host directory mounted at `/var/lib/localstack`. Keep it across recreations. |
-| `LOCALSTACK_DOCKER_NAME` | `localstack-main` | Compose container name. Changing it leaves the port mappings unchanged. |
+| `LOCALSTACK_DOCKER_NAME` | `nimbora-community` | Compose container name. Changing it leaves the port mappings unchanged. |
+| `DISABLE_EVENTS` | `1` | Disable built-in event reporting. Other network requests can still occur. |
 | `PERSISTENCE` | `0` | Set to `1` to load and save state. Disabling it leaves existing files in place. |
 | `SNAPSHOT_SAVE_STRATEGY` | `ON_REQUEST` | Selects when four services write pending JSON snapshots. |
 | `SNAPSHOT_FLUSH_INTERVAL` | `15` | Positive whole seconds from the first pending change in SCHEDULED mode. |

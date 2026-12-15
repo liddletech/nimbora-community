@@ -174,6 +174,9 @@ class InfoResource:
 
         return {
             "version": client_metadata.version,
+            "distribution": constants.DISTRIBUTION_NAME,
+            "repository": constants.DISTRIBUTION_REPOSITORY,
+            "upstream_version": constants.UPSTREAM_VERSION,
             "edition": get_localstack_edition(),
             "is_license_activated": is_license_activated(),
             "session_id": client_metadata.session_id,

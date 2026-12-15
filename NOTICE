@@ -1,0 +1,9 @@
+Nimbora-Community
+https://github.com/liddletech/nimbora-community
+
+LiddleTech modified LocalStack Community Edition 4.14.0 to add persistence,
+backup and recovery tools, independent CI and distribution branding.
+Upstream source: https://github.com/localstack/localstack
+
+Copyright (c) 2017+ LocalStack contributors
+Copyright (c) 2016 Atlassian Pty Ltd

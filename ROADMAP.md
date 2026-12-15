@@ -1,23 +1,26 @@
 # Nimbora-Community roadmap
 
-## Next release — Rebranding Phase
+## 4.16.0 — Rebranding phase
 
-[4.15.0](CHANGELOG.md#4150) delivers persistence under the Nimbora-Community
-name with a locally built image. The next release will focus on distribution
-and project identity. Its version and publication date are still open.
+[4.15.0](CHANGELOG.md#4150) is the stable release on GitHub and Docker Hub.
+[4.16.0-alpha.1](README.md#test-4160-alpha1-locally) is a local development build.
 
-- [ ] Review name and trademark availability before public distribution.
-- [ ] Audit bundled dependencies, redistribution terms, license copies,
-      modified-file notices and upstream attribution.
-- [ ] Review upstream telemetry, update checks and external integrations.
-- [ ] Update Dockerfile metadata and Compose image and container defaults.
-- [ ] Update the startup banner and expose distribution metadata while
-      preserving the existing health and information endpoints.
-- [ ] Coordinate the GitHub repository rename and update links, workflows
-      and release automation.
-- [ ] Set up a container registry, publish verified images and document
-      installation and upgrades from the locally built 4.15.0 image.
+### Alpha.1
 
-Keep existing Python imports, the Compose service name, AWS endpoints,
-port 4566, environment variables, volume paths and saved data compatible.
-Test upgrade and rollback from 4.15.0 before changing distribution defaults.
+- [x] Point installation and issue links to LiddleTech.
+- [x] Replace upstream CI with fork-specific checks and test upgrades from 4.15.0.
+- [x] Update Docker metadata, the Compose defaults and the startup banner.
+- [x] Expose distribution details at `/_localstack/info` and disable event reporting by default.
+- [ ] Verify the new workflows on GitHub-hosted runners.
+
+### Before the stable release
+
+- [ ] Review name and trademark availability, contributor terms and upstream notices.
+- [ ] Audit bundled dependencies, redistribution terms and modified-file notices.
+- [ ] Review remaining telemetry, update checks and external integrations.
+- [ ] Add image scanning, a software bill of materials and multi-architecture tests.
+- [ ] Gate Docker Hub publishing on release checks and approval.
+- [ ] Update Compose to the published 4.16.0 image after upgrade and rollback checks.
+
+Preserve existing Python imports, the Compose service name, AWS endpoints,
+port 4566, environment variables, volume paths and saved data.

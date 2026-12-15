@@ -30,8 +30,8 @@ and curl. The monitoring examples use jq. Keep your existing
 `LOCALSTACK_VOLUME_DIR` setting (default `./volume`) when upgrading.
 
 ```sh
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.15.0 -t nimbora-community:4.15.0 .
-export LOCALSTACK_IMAGE=nimbora-community:4.15.0 PERSISTENCE=1
+docker pull liddletech/nimbora-community:4.15.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.15.0 PERSISTENCE=1
 ```
 
 4.15.0 keeps the snapshot and backup formats used by beta.2 and RC.1. Keep your existing
@@ -281,10 +281,10 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run the following from the repository root after building the 4.15.0 image.
+Run the following from the repository root after pulling the 4.15.0 image.
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.15.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.15.0
 bash scripts/test_persistence.sh
 ```
 

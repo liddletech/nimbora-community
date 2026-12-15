@@ -1,11 +1,8 @@
 blank_issues_enabled: true
 contact_links:
   - name: 📖 Contributing Guidelines
-    url: https://github.com/localstack/localstack/blob/main/docs/CONTRIBUTING.md
+    url: https://github.com/liddletech/nimbora-community/blob/main/docs/CONTRIBUTING.md
     about: Please read before contributing
-  - name: 📖 LocalStack Documentation
-    url: https://localstack.cloud/docs/getting-started/overview/
-    about: The LocalStack documentation may answer your questions!
-  - name: 💬 LocalStack Community Support (Slack)
-    url: https://localstack.cloud/slack
-    about: Please ask and answer questions here.
+  - name: Nimbora-Community persistence guide
+    url: https://github.com/liddletech/nimbora-community/blob/main/docs/persistence.md
+    about: Check configuration, upgrades and recovery.

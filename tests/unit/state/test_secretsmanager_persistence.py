@@ -8,7 +8,7 @@ from localstack.utils.strings import long_uid
 
 
 @pytest.fixture
-def secret(account_id, region_name):
+def secret(state_account_id, state_region_name):
     version_id = long_uid()
     version = {
         "version_id": version_id,
@@ -17,7 +17,7 @@ def secret(account_id, region_name):
         "createdate": 123,
     }
     secret = FakeSecret(
-        account_id, region_name, "example", version, version_id, secret_binary="AP8="
+        state_account_id, state_region_name, "example", version, version_id, secret_binary="AP8="
     )
     secret.last_accessed_date = 456
     return secret

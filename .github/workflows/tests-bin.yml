@@ -4,16 +4,21 @@ on:
   pull_request:
     paths:
       - 'bin/docker-helper.sh'
+      - 'bin/release-helper.sh'
       - '.github/workflows/tests-bin.yml'
       - 'tests/bin/*.bats'
   push:
     paths:
       - 'bin/docker-helper.sh'
+      - 'bin/release-helper.sh'
       - '.github/workflows/tests-bin.yml'
       - 'tests/bin/*.bats'
     branches:
       - main
       - release/*
+
+permissions:
+  contents: read
 
 jobs:
   script-tests:
@@ -21,12 +26,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Setup BATS
-        run: |
-          git clone https://github.com/bats-core/bats-core.git "$HOME"/bats-core
-          cd "$HOME"/bats-core
-          sudo ./install.sh /usr/local
+        uses: actions/checkout@v6
+        with:
+          repository: bats-core/bats-core
+          ref: b640ec3cf2c7c9cfc9e6351479261186f76eeec8 # v1.11.1
+          path: .ci/bats
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -39,7 +48,7 @@ jobs:
 
       - name: Run bats tests
         run: |
-          bats --report-formatter junit -r tests/bin/ --output .
+          .ci/bats/bin/bats --report-formatter junit -r tests/bin/ --output .
           mv report.xml tests-junit-base.xml
 
       - name: Archive Test Results
@@ -49,11 +58,3 @@ jobs:
           name: test-results-tests-bin
           path: tests-junit-*.xml
           retention-days: 30
-
-      - name: Publish Test Results
-        uses: EnricoMi/publish-unit-test-result-action@v2
-        if: success() || failure()
-        with:
-          files: tests-junit-*.xml
-          check_name: "Helper Script Tests"
-          action_fail_on_inconclusive: true

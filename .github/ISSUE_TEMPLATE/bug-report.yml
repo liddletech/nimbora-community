@@ -6,7 +6,7 @@ body:
 - type: markdown
   attributes:
     value: |
-      Thanks for taking the time to fill out this bug! If you need real-time help, join us in the [community Slack](https://localstack-community.slack.com).
+      Please remove secrets and private data from logs and examples.
 - type: checkboxes
   attributes:
     label: Is there an existing issue for this?
@@ -28,7 +28,7 @@ body:
     required: false
 - type: dropdown
   attributes:
-    label: How are you starting LocalStack?
+    label: How are you starting Nimbora-Community?
     options:
       - With a docker-compose file
       - With a `docker run` command
@@ -41,9 +41,9 @@ body:
     label: Steps To Reproduce
     description: Steps to reproduce the behavior.
     value: |
-      #### How are you starting localstack (e.g., `bin/localstack` command, arguments, or `docker-compose.yml`)
+      #### How are you starting Nimbora-Community (e.g., `bin/localstack` command, arguments, or `docker-compose.yml`)
 
-          docker run localstack/localstack
+          docker run --rm -p 127.0.0.1:4566:4566 liddletech/nimbora-community:4.15.0
 
       #### Client commands (e.g., AWS SDK code snippet, or sequence of "awslocal" commands)
 
@@ -54,24 +54,11 @@ body:
 - type: textarea
   attributes:
     label: Environment
-    description: |
-      examples:
-        - **OS**: Ubuntu 20.04
-        - **LocalStack**:
-          You can find this information in the logs when starting localstack
-
-          LocalStack version: 3.4.1.dev
-          LocalStack Docker image sha: sha256:f02ab8ef73f66b0ab26bb3d24a165e1066a714355f79a42bf8aa1a336d5722e7
-          LocalStack build date: 2024-05-14
-          LocalStack build git hash: ecd7dc879
-
+    description: Include the image tag and version from /_localstack/health.
     value: |
         - OS:
-        - LocalStack:
-          LocalStack version:
-          LocalStack Docker image sha:
-          LocalStack build date:
-          LocalStack build git hash:
+        - Nimbora-Community image:
+        - Runtime version:
     render: markdown
   validations:
     required: false

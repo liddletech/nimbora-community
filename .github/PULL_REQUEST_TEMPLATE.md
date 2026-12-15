@@ -1,6 +1,6 @@
 <!--
 Please refer to the contribution guidelines before raising a PR.
-https://github.com/localstack/localstack/blob/main/docs/CONTRIBUTING.md
+https://github.com/liddletech/nimbora-community/blob/main/docs/CONTRIBUTING.md
 -->
 
 ## Motivation

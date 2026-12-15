@@ -64,6 +64,7 @@ api_states
 tmp/
 
 volume/
+volume-alpha/
 
 # ANTLR4 ID plugin.
 gen/

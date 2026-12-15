@@ -1,4 +1,4 @@
-name: LocalStack - Validate Codeowners
+name: Nimbora CODEOWNERS
 
 on:
   push:
@@ -8,12 +8,17 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   validate-codeowners:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repo
         uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Validate codeowners
         uses: mszostok/codeowners-validator@v0.7.4

@@ -1,0 +1,53 @@
+name: Nimbora Docker and persistence
+
+on:
+  pull_request:
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'LICENSE.txt'
+      - 'LICENSES/**'
+      - 'NOTICE'
+      - 'docker-compose*.yml'
+      - 'localstack-core/**'
+      - 'tests/unit/state/**'
+      - 'scripts/test_persistence*.sh'
+      - 'bin/**'
+      - 'requirements-*.txt'
+      - 'pyproject.toml'
+      - 'plux.ini'
+      - '.github/workflows/docker-build.yml'
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  persistence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LOCALSTACK_IMAGE: nimbora-community:4.16.0-alpha.1
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build the local test image
+        run: docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0a1 -t "$LOCALSTACK_IMAGE" .
+      - name: Test persistence, backup rotation and crash recovery
+        run: bash scripts/test_persistence.sh
+      - name: Test encrypted upgrade and rollback
+        if: github.event_name != 'pull_request'
+        env:
+          SEED_IMAGE: liddletech/nimbora-community:4.15.0
+          SEED_ENCRYPTED: '1'
+        run: |
+          docker pull "$SEED_IMAGE"
+          bash scripts/test_persistence.sh

@@ -10,3 +10,8 @@ tests/aws/**/.terraform
 target/
 htmlcov/
 .coverage
+
+# Local Compose state and overrides
+volume/
+volume-alpha/
+.env

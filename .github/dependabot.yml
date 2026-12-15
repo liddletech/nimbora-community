@@ -7,11 +7,6 @@ updates:
     ignore:
       - dependency-name: "python"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
-    labels:
-      - "area: dependencies"
-      - "semver: patch"
-      - "docs: skip"
-      - "notes: skip"
     groups:
       docker-base-images:
         patterns:
@@ -20,11 +15,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    labels:
-      - "area: dependencies"
-      - "semver: patch"
-      - "docs: skip"
-      - "notes: skip"
     groups:
       github-actions:
         patterns:

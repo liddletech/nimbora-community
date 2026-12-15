@@ -126,7 +126,7 @@ RUN --mount=type=cache,target=/root/.cache\
 FROM base
 COPY --from=builder /opt/code/localstack/.venv /opt/code/localstack/.venv
 # The build version is set in the docker-helper.sh script to be the output of setuptools_scm
-ARG LOCALSTACK_BUILD_VERSION
+ARG LOCALSTACK_BUILD_VERSION=4.16.0a1
 
 # add project files necessary to install all dependencies
 ADD Makefile pyproject.toml plux.ini ./
@@ -170,7 +170,10 @@ RUN echo /usr/lib/localstack/python-packages/lib/python3.13/site-packages > loca
 # expose edge service, external service ports, and debugpy
 EXPOSE 4566 4510-4559 5678
 
-HEALTHCHECK --interval=10s --start-period=15s --retries=5 --timeout=10s CMD /opt/code/localstack/.venv/bin/localstack status services --format=json
+# Probe the internal gateway even when external DNS is unavailable.
+HEALTHCHECK --interval=10s --start-period=15s --retries=5 --timeout=10s \
+    CMD gateway=$(/opt/code/localstack/.venv/bin/python -c 'from localstack.config import internal_service_url; print(internal_service_url(protocol="http"))') && \
+        curl --noproxy '*' -fsS "$gateway/_localstack/health" >/dev/null
 
 # default volume directory
 VOLUME /var/lib/localstack
@@ -178,15 +181,21 @@ VOLUME /var/lib/localstack
 # mark the image version
 RUN touch /usr/lib/localstack/.community-version
 
+COPY LICENSE.txt NOTICE LICENSES/Apache-2.0 /usr/share/doc/nimbora-community/
+
 LABEL authors="LocalStack Contributors"
-LABEL maintainer="LocalStack Team (info@localstack.cloud)"
-LABEL description="LocalStack Docker image"
+LABEL maintainer="LiddleTech"
+LABEL org.opencontainers.image.title="Nimbora-Community"
+LABEL org.opencontainers.image.source="https://github.com/liddletech/nimbora-community"
+LABEL org.opencontainers.image.version="${LOCALSTACK_BUILD_VERSION}"
+LABEL description="Nimbora-Community local AWS emulator with optional persistence"
 
 # Add the build date and git hash at last (changes everytime)
 ARG LOCALSTACK_BUILD_DATE
 ARG LOCALSTACK_BUILD_GIT_HASH
 ENV LOCALSTACK_BUILD_DATE=${LOCALSTACK_BUILD_DATE}
 ENV LOCALSTACK_BUILD_GIT_HASH=${LOCALSTACK_BUILD_GIT_HASH}
+ENV DISABLE_EVENTS=1
 ENV LOCALSTACK_BUILD_VERSION=${LOCALSTACK_BUILD_VERSION}
 
 # define command at startup

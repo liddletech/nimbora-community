@@ -4,8 +4,7 @@ import itertools
 import os
 import time
 import zipfile
-from datetime import UTC, date, datetime, timedelta
-from zoneinfo import ZoneInfo
+from datetime import UTC, date, datetime, timedelta, timezone
 
 import pytest
 import yaml
@@ -125,7 +124,7 @@ class TestCommon:
         dt = datetime(2001, 9, 9, 1, 46, 40, 0, tzinfo=UTC)
         assert int(common.mktime(dt)) == 1000000000
 
-        dt = datetime(2001, 9, 9, 1, 46, 40, 0, tzinfo=ZoneInfo("EST"))
+        dt = datetime(2001, 9, 9, 1, 46, 40, 0, tzinfo=timezone(timedelta(hours=-5)))
         assert int(common.mktime(dt)) == 1000000000 + (5 * 60 * 60)  # EST is UTC-5
 
     def test_mktime_millis_with_tz(self):
@@ -133,7 +132,7 @@ class TestCommon:
         dt = datetime(2001, 9, 9, 1, 46, 40, 0, tzinfo=UTC)
         assert int(common.mktime(dt, millis=True) / 1000) == 1000000000
 
-        dt = datetime(2001, 9, 9, 1, 46, 40, 0, tzinfo=ZoneInfo("EST"))
+        dt = datetime(2001, 9, 9, 1, 46, 40, 0, tzinfo=timezone(timedelta(hours=-5)))
         assert int(common.mktime(dt, millis=True)) / 1000 == 1000000000 + (
             5 * 60 * 60
         )  # EST is UTC-5

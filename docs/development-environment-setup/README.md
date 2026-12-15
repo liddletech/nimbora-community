@@ -24,8 +24,8 @@ We have a basic tutorial to cover how you can do that.
 
 The basic steps include:
 
-1. Fork the localstack repository on GitHub [https://github.com/localstack/localstack/](https://github.com/localstack/localstack/)
-2. Clone the forked localstack repository `git clone git@github.com:<GITHUB_USERNAME>/localstack.git`
+1. Fork [Nimbora-Community](https://github.com/liddletech/nimbora-community) on GitHub.
+2. Clone your fork with `git clone git@github.com:<GITHUB_USERNAME>/nimbora-community.git` and run `cd nimbora-community`.
 3. Ensure you have `python`, `pip`, `node`, and `npm` installed.
 > [!NOTE]
 > You might also need `java` for some emulated services.
@@ -36,7 +36,7 @@ The basic steps include:
 
 > [!NOTE]
 > Consider running `make install-dev-types` to enable type hinting for efficient [integration tests](../testing/integration-tests/README.md) development.
-5. Start localstack in host mode using `make start`
+5. Start Nimbora-Community in host mode using `make start`
 
 <div align="left">
       <a href="https://youtu.be/XHLBy6VKuCM">
@@ -46,17 +46,17 @@ The basic steps include:
 
 ### Building the Docker image for Development
 
-We generally recommend using this command to build the `localstack/localstack` Docker image locally (works on Linux/macOS):
+Build the local alpha image from the repository root.
 
 ```bash
-IMAGE_NAME="localstack/localstack" ./bin/docker-helper.sh build
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0a1 -t nimbora-community:4.16.0-alpha.1 .
 ```
 
 ### Additional Dependencies for running LocalStack in Host Mode
 
 In host mode, additional dependencies (e.g., Java) are required for developing certain AWS-emulated services (e.g., DynamoDB).
 The required dependencies vary depending on the service, [Configuration](https://docs.localstack.cloud/references/configuration/), operating system, and system architecture (i.e., x86 vs ARM).
-Refer to our official [Dockerfile](https://github.com/localstack/localstack/blob/main/Dockerfile) and our [package installer LPM](Concepts/index.md#packages-and-installers) for more details.
+Refer to the [Dockerfile](../../Dockerfile) and our [package installer LPM](Concepts/index.md#packages-and-installers) for more details.
 
 #### Root Permissions
 

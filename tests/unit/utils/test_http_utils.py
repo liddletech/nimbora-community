@@ -97,7 +97,8 @@ def test_download_progress(httpserver, caplog, total_size_known):
     # wait 200 ms to make sure the server is ready
     time.sleep(0.1)
 
-    download(http_endpoint, tmp_file)
+    with caplog.at_level("DEBUG", logger="localstack.utils.http"):
+        download(http_endpoint, tmp_file)
 
     with open(tmp_file, mode="rb") as opened_tmp_file:
         downloaded_content = opened_tmp_file.read()

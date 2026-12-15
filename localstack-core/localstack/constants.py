@@ -3,6 +3,9 @@ import os
 from localstack.version import __version__
 
 VERSION = __version__
+DISTRIBUTION_NAME = "Nimbora-Community"
+DISTRIBUTION_REPOSITORY = "https://github.com/liddletech/nimbora-community"
+UPSTREAM_VERSION = "4.14.0"
 
 # HTTP headers used to forward proxy request URLs
 HEADER_LOCALSTACK_EDGE_URL = "x-localstack-edge"

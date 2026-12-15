@@ -10,10 +10,10 @@ from localstack.services.stores import AccountRegionBundle
 
 
 @pytest.fixture
-def saved_bucket(tmp_path, monkeypatch, account_id, region_name):
+def saved_bucket(tmp_path, monkeypatch, state_account_id, state_region_name):
     stores = AccountRegionBundle("s3", S3Store)
     monkeypatch.setattr(persistence, "s3_stores", stores)
-    bucket = S3Bucket("example-bucket", account_id, region_name, {})
+    bucket = S3Bucket("example-bucket", state_account_id, state_region_name, {})
     storage = EphemeralS3ObjectStore(str(tmp_path / "runtime"))
     storage.create_bucket(bucket.name)
     snapshot = BucketSnapshot(tmp_path / "state" / bucket.name, storage)

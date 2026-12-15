@@ -4,6 +4,17 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.16.0-alpha.1 (unreleased)
+
+- Check the internal gateway directly so Docker health works without external DNS.
+- Identify Nimbora-Community in the startup banner, image labels and
+  `/_localstack/info`. The runtime reports `4.16.0a1`.
+- Default Compose to the published 4.15.0 image and container name
+  `nimbora-community`. Preserve the service name, volume layout and API paths.
+- Disable event reporting by default in Compose and the alpha image.
+- Replace upstream automation with fork-specific CI, helper tests, ownership
+  validation and Docker persistence checks. No workflow publishes images.
+
 ## 4.15.0
 
 Nimbora-Community 4.15.0 adds opt-in persistence for SSM Parameter Store,
@@ -35,7 +46,7 @@ The [next release](ROADMAP.md) will focus on the Rebranding Phase.
 - Added a [Compose example](.env.example), configuration reference,
   troubleshooting guide and contributor documentation.
 
-## [4.15.0-beta.2](https://github.com/liddletech/localstack/tree/v4.15.0-beta.2)
+## [4.15.0-beta.2](https://github.com/liddletech/nimbora-community/tree/v4.15.0-beta.2)
 
 - Added scheduled, shutdown and manual flush options for SSM, Secrets
   Manager, SQS and SNS. Synchronous writes remain the default.
@@ -43,7 +54,7 @@ The [next release](ROADMAP.md) will focus on the Rebranding Phase.
 - Added automatic backups, retention, per-service metrics, a flush
   endpoint and process-termination tests.
 
-## [4.15.0-beta.1](https://github.com/liddletech/localstack/tree/v4.15.0-beta.1)
+## [4.15.0-beta.1](https://github.com/liddletech/nimbora-community/tree/v4.15.0-beta.1)
 
 - Added snapshot checksums, mirror recovery, optional AES-256-GCM JSON
   encryption, offline backup and restore, and aggregate monitoring.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.15.0}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.16.0-alpha.1}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -57,12 +57,16 @@ import boto3
 
 phase = sys.argv[1]
 endpoint = "http://localhost:4566"
-if phase == "upgrade" and sys.argv[3] == "nimbora-community:4.15.0":
+if phase == "upgrade" and sys.argv[3] == "nimbora-community:4.16.0-alpha.1":
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
-    if version != "4.15.0":
-        raise RuntimeError(f"Expected 4.15.0, got {version}")
-    print("PASS runtime version", version)
+    if version != "4.16.0a1":
+        raise RuntimeError(f"Expected 4.16.0a1, got {version}")
+    with urllib.request.urlopen(endpoint + "/_localstack/info", timeout=5) as response:
+        info = json.load(response)
+    assert info["distribution"] == "Nimbora-Community"
+    assert info["upstream_version"] == "4.14.0"
+    print("PASS distribution and runtime version", version)
 session = boto3.Session(aws_access_key_id="test", aws_secret_access_key="test")
 region = next(r for r in session.get_available_regions("s3") if r.startswith("eu-"))
 ssm, s3, db, secrets, sqs, sns = [
