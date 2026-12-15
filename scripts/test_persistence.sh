@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.16.0-alpha.3}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.16.0-alpha.4}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -26,6 +26,11 @@ start() {
         "${@:2}" "$1")
     for ((i=0; i<90; i++)); do
         if docker exec "$container" curl -fsS http://localhost:4566/_localstack/health >/dev/null 2>&1; then
+            if [[ $1 == "$image" ]]; then
+                # The offline gateway generates a self-signed certificate.
+                docker exec "$container" curl -kfsS --max-time 10 \
+                    https://localhost:4566/_localstack/health >/dev/null
+            fi
             return
         fi
         sleep 1
@@ -57,11 +62,11 @@ import boto3
 
 phase = sys.argv[1]
 endpoint = "http://localhost:4566"
-if phase == "upgrade" and sys.argv[3] == "nimbora-community:4.16.0-alpha.3":
+if phase == "upgrade" and sys.argv[3] == "nimbora-community:4.16.0-alpha.4":
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
-    if version != "4.16.0a3":
-        raise RuntimeError(f"Expected 4.16.0a3, got {version}")
+    if version != "4.16.0a4":
+        raise RuntimeError(f"Expected 4.16.0a4, got {version}")
     with urllib.request.urlopen(endpoint + "/_localstack/info", timeout=5) as response:
         info = json.load(response)
     assert info["distribution"] == "Nimbora-Community"

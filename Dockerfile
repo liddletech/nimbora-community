@@ -10,7 +10,7 @@ RUN --mount=type=cache,target=/var/cache/apt \
         # Install dependencies to add additional repos
         apt-get install -y --no-install-recommends \
             # Runtime packages (groff-base is necessary for AWS CLI help)
-            ca-certificates curl gnupg git make openssl tar pixz zip unzip groff-base iputils-ping nss-passwords procps iproute2 xz-utils libatomic1 binutils && \
+            ca-certificates curl gnupg git make openssl tar zip unzip groff-base iputils-ping nss-passwords procps iproute2 xz-utils libatomic1 binutils && \
         # patch for CVE-2024-45490, CVE-2024-45491, CVE-2024-45492
         apt-get install --only-upgrade libexpat1
 
@@ -119,6 +119,21 @@ ADD bin/localstack-supervisor bin/
 RUN --mount=type=cache,target=/root/.cache\
     . .venv/bin/activate && pip3 install -r requirements-runtime.txt
 
+# kclpy-ext 3.1.3.post4 bundles Netty 4.2.16. Keep the complete module set aligned
+# until the upstream wheel includes the patch. Only the final jars reach the image.
+COPY scripts/kcl-netty.sha256 /tmp/kcl-netty.sha256
+RUN set -euo pipefail; \
+    cd .venv/lib/python*/site-packages/amazon_kclpy/jars; \
+    while read -r digest jar; do \
+        module="${jar%-4.2.22.Final.jar}"; \
+        old="$module-4.2.16.Final.jar"; \
+        test -f "$old"; \
+        curl -fsSL --retry 3 "https://repo.maven.apache.org/maven2/io/netty/$module/4.2.22.Final/$jar" -o "$jar"; \
+        echo "$digest  $jar" | sha256sum --check -; \
+        rm "$old"; \
+    done < /tmp/kcl-netty.sha256; \
+    ! ls netty-*-4.2.16.Final.jar 2>/dev/null
+
 
 #
 # final stage: Builds upon base stage and copies resources from builder stages
@@ -126,7 +141,7 @@ RUN --mount=type=cache,target=/root/.cache\
 FROM base
 COPY --from=builder /opt/code/localstack/.venv /opt/code/localstack/.venv
 # The build version is set in the docker-helper.sh script to be the output of setuptools_scm
-ARG LOCALSTACK_BUILD_VERSION=4.16.0a3
+ARG LOCALSTACK_BUILD_VERSION=4.16.0a4
 
 # add project files necessary to install all dependencies
 ADD Makefile pyproject.toml plux.ini ./

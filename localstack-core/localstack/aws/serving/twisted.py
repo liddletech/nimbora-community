@@ -8,6 +8,7 @@ import time
 from rolo.gateway import Gateway
 from rolo.serving.twisted import TwistedGateway
 from twisted.internet import endpoints, interfaces, reactor, ssl
+from twisted.internet._sslverify import _setAcceptableProtocols
 from twisted.protocols.policies import ProtocolWrapper, WrappingFactory
 from twisted.protocols.tls import BufferingTLSTransport, TLSMemoryBIOFactory
 from twisted.python.threadpool import ThreadPool
@@ -83,6 +84,10 @@ class TLSMultiplexer(ProtocolWrapper):
 class TLSMultiplexerFactory(TLSMemoryBIOFactory):
     protocol = TLSMultiplexer
 
+    def _applyProtocolNegotiation(self, connection) -> None:
+        # pyOpenSSL freezes the context at first use. ALPN is set once at startup.
+        return
+
 
 def stop_thread_pool(self: ThreadPool, stop, timeout: float = None):
     """
@@ -156,6 +161,7 @@ def serve_gateway(
         _, cert_file_name, key_file_name = create_ssl_cert(serial_number=serial_number)
         context_factory = ssl.DefaultOpenSSLContextFactory(key_file_name, cert_file_name)
         context_factory.getContext().use_certificate_chain_file(cert_file_name)
+        _setAcceptableProtocols(context_factory.getContext(), site.acceptableProtocols())
         protocol_factory = TLSMultiplexerFactory(context_factory, False, site)
     else:
         protocol_factory = site

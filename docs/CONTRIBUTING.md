@@ -39,12 +39,12 @@ These workflows do not publish images or require Docker Hub credentials.
 
 See [image reports](IMAGE-REPORTS.md) for local scans and CI artifacts.
 
-After [building the alpha](../README.md#test-4160-alpha3-locally), run
+After [building the alpha](../README.md#test-4160-alpha4-locally), run
 the same Docker checks from the repository root. The script uses disposable
 volumes and does not mount your Compose data directory.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.16.0-alpha.3
+export LOCALSTACK_IMAGE=nimbora-community:4.16.0-alpha.4
 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.15.0
 SEED_IMAGE=liddletech/nimbora-community:4.15.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh

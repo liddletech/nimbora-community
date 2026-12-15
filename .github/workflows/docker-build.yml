@@ -23,13 +23,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      LOCALSTACK_IMAGE: nimbora-community:4.16.0-alpha.3
+      LOCALSTACK_IMAGE: nimbora-community:4.16.0-alpha.4
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Build the local test image
-        run: docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0a3 -t "$LOCALSTACK_IMAGE" .
+        run: docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0a4 -t "$LOCALSTACK_IMAGE" .
+      - name: Check Python dependencies and Kinesis client classpath
+        run: bash scripts/test_runtime_dependencies.sh
       - name: Test persistence, backup rotation and crash recovery
         run: bash scripts/test_persistence.sh
       - name: Test encrypted upgrade and rollback

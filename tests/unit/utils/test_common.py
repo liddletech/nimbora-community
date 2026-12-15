@@ -173,3 +173,26 @@ def test_generate_ssl_cert():
     # clean up
     rm_rf(cert_file_name)
     rm_rf(key_file_name)
+
+
+def test_generated_gateway_certificate(tmp_path, monkeypatch):
+    import ssl
+    from ipaddress import ip_address
+    from types import SimpleNamespace
+
+    from cryptography import x509
+
+    monkeypatch.setattr(
+        "localstack.utils.crypto.localstack_host", lambda: SimpleNamespace(host="gateway.test")
+    )
+    path = str(tmp_path / "gateway.pem")
+    _, cert_path, key_path = generate_ssl_cert(path, serial_number=1234)
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(cert_path, key_path)
+    cert = x509.load_pem_x509_certificate(load_file(cert_path, mode="rb"))
+    names = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    assert {"localhost", "gateway.test"} <= set(names.get_values_for_type(x509.DNSName))
+    assert ip_address("127.0.0.1") in names.get_values_for_type(x509.IPAddress)
+    assert cert.serial_number == 1234
+    assert generate_ssl_cert(path) == (path, cert_path, key_path)
+    context.load_cert_chain(path)

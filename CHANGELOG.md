@@ -4,7 +4,23 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
-## 4.16.0-alpha.3 (unreleased)
+## 4.16.0-alpha.4 (unreleased)
+
+The local Linux amd64 image scan recorded zero critical findings, down
+from three in alpha.3. High findings fell from 202 to 152.
+
+- Refresh Python runtime and test pins, including Certifi, cryptography,
+  pyOpenSSL and the Kinesis client. Generate local TLS certificates with
+  cryptography and include the gateway hostname and loopback IP separately.
+- Configure TLS protocol negotiation before accepting connections and
+  verify HTTPS alongside HTTP on gateway startup in persistence tests.
+- Align the Docker image's bundled Kinesis Netty modules to 4.2.22.Final.
+  Validate their checksums, client loading and TLS initialization offline.
+- Remove the unused `pixz` utility and its transitive libraries from the
+  main image. Standard `xz` remains available.
+- The runtime reports `4.16.0a4`. See the [remediation notes](docs/IMAGE-REPORTS.md#alpha4-remediation).
+
+## 4.16.0-alpha.3 (development milestone)
 
 - Add [Trivy image reporting](docs/IMAGE-REPORTS.md), weekly dependency
   checks, a CycloneDX SBOM, package inventory and GitHub SARIF uploads.

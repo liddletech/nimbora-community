@@ -8,8 +8,8 @@ The [roadmap](../ROADMAP.md) lists outstanding release work.
 
 Review the [image reports](IMAGE-REPORTS.md) for each candidate.
 For each milestone, align the Dockerfile build version, Docker workflow,
-persistence smoke test, scan script, changelog and build examples. Docker tags use
-`4.16.0-alpha.3` and the Python package uses `4.16.0a3`. Use the same
+persistence and runtime dependency tests, scan script, changelog and build examples. Docker tags use
+`4.16.0-alpha.4` and the Python package uses `4.16.0a4`. Use the same
 stable version in both places at release time.
 
 ## Subsequent cycles

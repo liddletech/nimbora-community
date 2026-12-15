@@ -35,11 +35,11 @@ and record remediation decisions before setting any release threshold.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the alpha](../README.md#test-4160-alpha3-locally). Then run:
+[build the alpha](../README.md#test-4160-alpha4-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.16.0-alpha.3
+export LOCALSTACK_IMAGE=nimbora-community:4.16.0-alpha.4
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -54,3 +54,48 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## Alpha.4 remediation
+
+The alpha.3 scan reported three critical package occurrences. Alpha.4
+updates Certifi, replaces the bundled Kinesis Netty modules in the main
+Docker image and omits the unused `pixz` utility that brought in
+`libarchive` and `libxml2`. Use `xz` for XZ compression in this image.
+
+The local Linux amd64 comparison on 2026-12-15 used Trivy 0.77.0 with the
+same cached advisory databases and no finding exclusions.
+
+| Finding severity | Alpha.3 | Alpha.4 | Alpha.4 with a reported fix |
+| --- | ---: | ---: | ---: |
+| Critical | 3 | 0 | 0 |
+| High | 202 | 152 | 78 |
+| Medium | 273 | 235 | 71 |
+| Low | 833 | 822 | 14 |
+| Unknown | 80 | 80 | 8 |
+
+Prioritize the remaining high findings with reported fixes. The scan
+attributes 35 to Go binaries, 22 to Node packages, 13 to Java archives,
+five to Python packages and three to Debian packages. Check the component
+that ships each dependency before choosing a replacement. These results
+describe the tested builds. Rebuilding with updated upstream artifacts or
+advisories can change the counts.
+
+The pinned `kclpy-ext` wheel contains Netty 4.2.16.Final. During the
+Docker build, each of its 11 matching modules is replaced with the same
+module at 4.2.22.Final from Maven Central, verified against
+[`scripts/kcl-netty.sha256`](../scripts/kcl-netty.sha256). The build stops
+if the expected input modules change. Source installations outside Docker
+still use the wheel's bundled Java libraries. Retire this override once
+a reviewed upstream wheel includes the fixes. When updating the wheel,
+review all bundled modules and run the offline client check.
+
+```bash
+export LOCALSTACK_IMAGE=nimbora-community:4.16.0-alpha.4
+bash scripts/test_runtime_dependencies.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-alpha4
+```
+
+Use separate output directories when comparing images. Rescan both
+images with the same scanner and advisory databases for a fair comparison.
+The scan covers the main Docker image. The host environment and separate
+S3-only image have different inventories.

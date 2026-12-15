@@ -1,4 +1,3 @@
-import io
 import logging
 import os
 import re
@@ -14,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric.rsa import RSAPublicKey
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 
 from .files import TMP_FILES, file_exists_not_empty, load_file, new_tmp_file, save_file
-from .strings import short_uid, to_bytes, to_str
+from .strings import short_uid, to_bytes
 from .sync import synchronized
 from .urls import localstack_host
 
@@ -46,9 +45,12 @@ def generate_ssl_cert(
     return_content=False,
     serial_number=None,
 ):
-    # Note: Do NOT import "OpenSSL" at the root scope
-    # (Our test Lambdas are importing this file but don't have the module installed)
-    from OpenSSL import crypto
+    from datetime import datetime, timedelta, timezone
+    from ipaddress import ip_address
+
+    from cryptography import x509
+    from cryptography.hazmat.primitives import serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
 
     def all_exist(*files):
         return all(os.path.exists(f) for f in files)
@@ -89,51 +91,69 @@ def generate_ssl_cert(
         else:
             target_file = f"{target_file}.{short_uid()}"
 
-    # create a key pair
-    k = crypto.PKey()
-    k.generate_key(crypto.TYPE_RSA, 2048)
-
-    host_definition = localstack_host()
-
-    # create a self-signed cert
-    cert = crypto.X509()
-    subj = cert.get_subject()
-    subj.C = "AU"
-    subj.ST = "Some-State"
-    subj.L = "Some-Locality"
-    subj.O = "LocalStack Org"  # noqa
-    subj.OU = "Testing"
-    subj.CN = "localhost"
-    # Note: new requirements for recent OSX versions: https://support.apple.com/en-us/HT210176
-    # More details: https://www.iol.unh.edu/blog/2019/10/10/macos-catalina-and-chrome-trust
-    serial_number = serial_number or 1001
-    cert.set_version(2)
-    cert.set_serial_number(serial_number)
-    cert.gmtime_adj_notBefore(0)
-    cert.gmtime_adj_notAfter(2 * 365 * 24 * 60 * 60)
-    cert.set_issuer(cert.get_subject())
-    cert.set_pubkey(k)
-    alt_names = (
-        f"DNS:localhost,DNS:test.localhost.atlassian.io,DNS:localhost.localstack.cloud,DNS:{host_definition.host}IP:127.0.0.1"
-    ).encode()
-    cert.add_extensions(
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    subject = x509.Name(
         [
-            crypto.X509Extension(b"subjectAltName", False, alt_names),
-            crypto.X509Extension(b"basicConstraints", True, b"CA:false"),
-            crypto.X509Extension(
-                b"keyUsage", True, b"nonRepudiation,digitalSignature,keyEncipherment"
-            ),
-            crypto.X509Extension(b"extendedKeyUsage", True, b"serverAuth"),
+            x509.NameAttribute(x509.NameOID.COUNTRY_NAME, "AU"),
+            x509.NameAttribute(x509.NameOID.STATE_OR_PROVINCE_NAME, "Some-State"),
+            x509.NameAttribute(x509.NameOID.LOCALITY_NAME, "Some-Locality"),
+            x509.NameAttribute(x509.NameOID.ORGANIZATION_NAME, "LocalStack Org"),
+            x509.NameAttribute(x509.NameOID.ORGANIZATIONAL_UNIT_NAME, "Testing"),
+            x509.NameAttribute(x509.NameOID.COMMON_NAME, "localhost"),
         ]
     )
-    cert.sign(k, "SHA256")
+    names: list[x509.GeneralName] = [
+        x509.DNSName("localhost"),
+        x509.DNSName("test.localhost.atlassian.io"),
+        x509.DNSName("localhost.localstack.cloud"),
+        x509.IPAddress(ip_address("127.0.0.1")),
+    ]
+    host = localstack_host().host
+    try:
+        extra: x509.GeneralName = x509.IPAddress(ip_address(host))
+    except ValueError:
+        extra = x509.DNSName(host.encode("idna").decode("ascii"))
+    if extra not in names:
+        names.append(extra)
 
-    cert_file = io.StringIO()
-    key_file = io.StringIO()
-    cert_file.write(to_str(crypto.dump_certificate(crypto.FILETYPE_PEM, cert)))
-    key_file.write(to_str(crypto.dump_privatekey(crypto.FILETYPE_PEM, k)))
-    cert_file_content = cert_file.getvalue().strip()
-    key_file_content = key_file.getvalue().strip()
+    now = datetime.now(timezone.utc)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(subject)
+        .issuer_name(subject)
+        .public_key(key.public_key())
+        .serial_number(serial_number or 1001)
+        .not_valid_before(now)
+        .not_valid_after(now + timedelta(days=730))
+        .add_extension(x509.SubjectAlternativeName(names), critical=False)
+        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+        .add_extension(
+            x509.KeyUsage(
+                digital_signature=True,
+                content_commitment=True,
+                key_encipherment=True,
+                data_encipherment=False,
+                key_agreement=False,
+                key_cert_sign=False,
+                crl_sign=False,
+                encipher_only=False,
+                decipher_only=False,
+            ),
+            critical=True,
+        )
+        .add_extension(x509.ExtendedKeyUsage([x509.ExtendedKeyUsageOID.SERVER_AUTH]), critical=True)
+        .sign(key, hashes.SHA256())
+    )
+    cert_file_content = cert.public_bytes(serialization.Encoding.PEM).decode().strip()
+    key_file_content = (
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+        .decode()
+        .strip()
+    )
     file_content = f"{key_file_content}\n{cert_file_content}"
     if target_file:
         key_file_name = f"{target_file}.key"

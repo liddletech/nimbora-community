@@ -3,7 +3,7 @@
 ## 4.16.0 — Rebranding phase
 
 [4.15.0](CHANGELOG.md#4150) is the stable release on GitHub and Docker Hub.
-[4.16.0-alpha.3](README.md#test-4160-alpha3-locally) is a local development build.
+[4.16.0-alpha.4](README.md#test-4160-alpha4-locally) is a local development build.
 
 ### Alpha.1
 
@@ -25,6 +25,13 @@
 - [x] Add [image reports](docs/IMAGE-REPORTS.md), SBOM generation and weekly dependency checks.
 - [ ] Verify GitHub SARIF ingestion and review the initial findings.
 - [ ] Agree on release thresholds and remediation priorities.
+
+### Alpha.4
+
+- [x] Refresh dependency pins and migrate local certificate generation.
+- [x] Test the Kinesis Java client and Netty TLS in the Docker image.
+- [x] Rescan the patched main image and compare with the alpha.3 baseline.
+- [ ] Review remaining high-severity findings before the beta.
 
 ### Before the stable release
 
