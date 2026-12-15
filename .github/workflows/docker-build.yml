@@ -36,7 +36,7 @@ jobs:
     env:
       LOCALSTACK_IMAGE: nimbora-community:4.16.0-alpha.1
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Build the local test image
