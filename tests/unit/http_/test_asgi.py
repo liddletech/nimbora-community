@@ -169,17 +169,21 @@ def test_chunked_transfer_encoding_request(serve_asgi_adapter):
 
 
 def test_close_iterable_response(serve_asgi_adapter):
+    finish_stream = threading.Event()
+
     class IterableResponse:
         def __init__(self, data: list[bytes]):
             self.data = data
-            self.closed = False
+            self.closed = threading.Event()
 
         def __iter__(self):
             yield from self.data
+            # The client can still be reading buffered chunks after the server finishes.
+            finish_stream.wait(timeout=10)
 
         def close(self):
             # should be called through the werkzeug layers
-            self.closed = True
+            self.closed.set()
 
     iterable = IterableResponse([b"foo", b"bar"])
 
@@ -189,17 +193,19 @@ def test_close_iterable_response(serve_asgi_adapter):
 
     server = serve_asgi_adapter(app)
 
-    response = requests.get(server.url, stream=True)
+    with requests.get(server.url, stream=True, timeout=10) as response:
+        gen = response.iter_content(chunk_size=3)
+        try:
+            assert next(gen) == b"foo"
+            assert next(gen) == b"bar"
+            assert not iterable.closed.is_set()
+        finally:
+            finish_stream.set()
 
-    gen = response.iter_content(chunk_size=3)
-    assert next(gen) == b"foo"
-    assert next(gen) == b"bar"
-    assert not iterable.closed
+        with pytest.raises(StopIteration):
+            next(gen)
 
-    with pytest.raises(StopIteration):
-        next(gen)
-
-    assert iterable.closed
+        assert iterable.closed.wait(timeout=10)
 
 
 def test_input_stream_methods(serve_asgi_adapter):
