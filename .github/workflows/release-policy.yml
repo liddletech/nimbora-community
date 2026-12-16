@@ -34,5 +34,5 @@ jobs:
               echo "::error::Release policy failed. See docs/BRANCHING.md."
               exit "$status"
             fi
-            echo "::warning::This branch route will be blocked after 4.16.0. See docs/BRANCHING.md."
+            echo "::warning::This route violates the release policy. Enforcement is currently advisory. See docs/BRANCHING.md."
           }
