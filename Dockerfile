@@ -12,7 +12,7 @@ RUN --mount=type=cache,target=/var/cache/apt \
             # Runtime packages (groff-base is necessary for AWS CLI help)
             ca-certificates curl gnupg git make openssl tar zip unzip groff-base iputils-ping nss-passwords procps iproute2 xz-utils libatomic1 binutils && \
         # patch for CVE-2024-45490, CVE-2024-45491, CVE-2024-45492
-        apt-get install --only-upgrade libexpat1
+        apt-get install -y --only-upgrade libexpat1 libc6 libc-bin libzstd1 login.defs passwd
 
 # Install nodejs package from the dist release server. Note: we're installing from dist binaries, and not via
 #  `apt-get`, to avoid installing `python3.11` into the image (which otherwise comes as a dependency of nodejs).
@@ -48,8 +48,12 @@ RUN ARCH= && dpkgArch="$(dpkg --print-architecture)" \
   && tar -xJf "$LATEST_VERSION_FILENAME.tar.xz" -C /usr/local --strip-components=1 --no-same-owner \
   && rm "$LATEST_VERSION_FILENAME.tar.xz" SHASUMS256.txt.asc SHASUMS256.txt \
   && ln -s /usr/local/bin/node /usr/local/bin/nodejs \
-  # upgrade npm to the latest version
-  && npm install -g npm@latest \
+  # Keep npm on its compatible tar 7 line and verify the patched tarball.
+  && npm install -g npm@12.2.3 \
+  && curl -fsSL --retry 3 https://registry.npmjs.org/tar/-/tar-7.5.24.tgz -o /tmp/tar.tgz \
+  && echo "c6720e7bb10839d1bc01261741b12ec0e5f46d16f15f5e5691ce6bae561d85f6  /tmp/tar.tgz" | sha256sum -c - \
+  && tar -xzf /tmp/tar.tgz --strip-components=1 -C /usr/local/lib/node_modules/npm/node_modules/tar \
+  && rm /tmp/tar.tgz \
   # smoke tests
   && node --version \
   && npm --version \
@@ -119,21 +123,9 @@ ADD bin/localstack-supervisor bin/
 RUN --mount=type=cache,target=/root/.cache\
     . .venv/bin/activate && pip3 install -r requirements-runtime.txt
 
-# kclpy-ext 3.1.3.post4 bundles Netty 4.2.16. Keep the complete module set aligned
-# until the upstream wheel includes the patch. Only the final jars reach the image.
-COPY scripts/kcl-netty.sha256 /tmp/kcl-netty.sha256
-RUN set -euo pipefail; \
-    cd .venv/lib/python*/site-packages/amazon_kclpy/jars; \
-    while read -r digest jar; do \
-        module="${jar%-4.2.22.Final.jar}"; \
-        old="$module-4.2.16.Final.jar"; \
-        test -f "$old"; \
-        curl -fsSL --retry 3 "https://repo.maven.apache.org/maven2/io/netty/$module/4.2.22.Final/$jar" -o "$jar"; \
-        echo "$digest  $jar" | sha256sum --check -; \
-        rm "$old"; \
-    done < /tmp/kcl-netty.sha256; \
-    ! ls netty-*-4.2.16.Final.jar 2>/dev/null
-
+# Patch the Netty and Jackson modules bundled in kclpy-ext.
+COPY scripts/patch_kcl.sh scripts/kcl-netty.sha256 scripts/kcl-jackson.sha256 /tmp/
+RUN cat /tmp/kcl-netty.sha256 /tmp/kcl-jackson.sha256 | bash /tmp/patch_kcl.sh
 
 #
 # final stage: Builds upon base stage and copies resources from builder stages
@@ -141,7 +133,7 @@ RUN set -euo pipefail; \
 FROM base
 COPY --from=builder /opt/code/localstack/.venv /opt/code/localstack/.venv
 # The build version is set in the docker-helper.sh script to be the output of setuptools_scm
-ARG LOCALSTACK_BUILD_VERSION=4.17.0a1
+ARG LOCALSTACK_BUILD_VERSION=4.17.0a2
 
 # add project files necessary to install all dependencies
 ADD Makefile pyproject.toml plux.ini ./
@@ -165,7 +157,7 @@ RUN --mount=type=cache,target=/root/.cache \
 # Generate service catalog cache in static libs dir
 RUN . .venv/bin/activate && python3 -m localstack.aws.spec
 
-# Install packages which should be shipped by default
+COPY scripts/lambda-init.sha256 /tmp/
 RUN --mount=type=cache,target=/root/.cache \
     --mount=type=cache,target=/var/lib/localstack/cache \
     source .venv/bin/activate && \
@@ -173,6 +165,7 @@ RUN --mount=type=cache,target=/root/.cache \
       lambda-runtime \
       jpype-jsonata \
       dynamodb-local && \
+    sha256sum -c /tmp/lambda-init.sha256 && \
     chown -R localstack:localstack /usr/lib/localstack && \
     chmod -R 777 /usr/lib/localstack
 
@@ -192,6 +185,9 @@ HEALTHCHECK --interval=10s --start-period=15s --retries=5 --timeout=10s \
 
 # default volume directory
 VOLUME /var/lib/localstack
+
+# Update the vendored libraries used by system pip outside the application venv.
+RUN --mount=type=cache,target=/root/.cache /usr/local/bin/python -m pip install --upgrade pip==26.3.1
 
 # mark the image version
 RUN touch /usr/lib/localstack/.community-version

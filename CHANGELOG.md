@@ -4,6 +4,12 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.17.0-alpha.2
+
+- Refresh Debian packages, npm tar, the Lambda runtime and Jackson for Kinesis and JSONata.
+- Retry Maven downloads through a second mirror and verify every replacement JAR.
+- Extend offline image checks for npm, Lambda runtime integrity and JSON processing.
+
 ## 4.17.0-alpha.1
 
 - Start the milestone branch workflow for 4.17.0 and prepare Dependabot
