@@ -6,6 +6,8 @@ on:
     paths:
       - 'bin/docker-helper.sh'
       - 'scripts/scan_image.sh'
+      - 'scripts/patch_kcl.sh'
+      - 'scripts/kcl-*.sha256'
       - 'scripts/publish_release.sh'
       - 'scripts/release_metadata.py'
       - '.github/workflows/release.yml'
@@ -17,6 +19,8 @@ on:
     paths:
       - 'bin/docker-helper.sh'
       - 'scripts/scan_image.sh'
+      - 'scripts/patch_kcl.sh'
+      - 'scripts/kcl-*.sha256'
       - 'scripts/publish_release.sh'
       - 'scripts/release_metadata.py'
       - '.github/workflows/release.yml'

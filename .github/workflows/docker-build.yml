@@ -32,7 +32,7 @@ jobs:
     outputs:
       image_id: ${{ steps.package.outputs.image_id }}
     env:
-      LOCALSTACK_IMAGE: nimbora-community:4.17.0-alpha.1
+      LOCALSTACK_IMAGE: nimbora-community:4.17.0-alpha.2
     steps:
       - uses: actions/checkout@v7
         with:
@@ -43,7 +43,7 @@ jobs:
           expected=$(sed -n 's/^runtime=//p' "$RUNNER_TEMP/version")
           echo "EXPECTED_RUNTIME_VERSION=$expected" >> "$GITHUB_ENV"
           docker build -t "$LOCALSTACK_IMAGE" .
-      - name: Check Python dependencies and Kinesis client classpath
+      - name: Check Lambda runtime, npm, JSONata, Python and Kinesis TLS
         run: bash scripts/test_runtime_dependencies.sh
       - name: Test persistence, backup rotation and crash recovery
         run: bash scripts/test_persistence.sh

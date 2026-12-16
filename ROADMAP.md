@@ -19,6 +19,13 @@ before each milestone tag.
 | RC.1 | Freeze features, verify recovery and rollback, review documentation and run a release preview. |
 | Stable | Promote the reviewed release, confirm image digest and assets, and verify the Docker Hub overview. |
 
+### Alpha.2 security follow-up
+
+- [x] Compare the published alpha.1 image with the local alpha.2 build.
+  See [image reports](docs/IMAGE-REPORTS.md#4170-alpha2-dependency-changes).
+- [ ] Review the hosted scan before publishing and track the remaining
+  npm, Guava and vendored setuptools findings.
+
 ### CloudFormation persistence acceptance criteria
 
 - [ ] Define supported stack states and resource types. Preserve stack IDs, templates,
