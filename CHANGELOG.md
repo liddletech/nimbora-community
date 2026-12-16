@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.17.0-alpha.3
+
+- Persist IAM identities, policies, memberships, roles and instance profiles by account and partition.
+- Restore long-lived IAM user access keys only with snapshot encryption enabled.
+
 ## 4.17.0-alpha.2
 
 - Refresh Debian packages, npm tar, the Lambda runtime and Jackson for Kinesis and JSONata.
