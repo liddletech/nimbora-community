@@ -1,30 +1,26 @@
 # Releasing Nimbora-Community
 
-## Preview 4.16.0
+## Preview 4.17.0-alpha.1
 
-Limit changes to release blockers,
-regression fixes and documentation on `main` until 4.16.0 ships. Leave the
-[branch policy](BRANCHING.md) advisory during this transition.
-
-After the workflow is on the default branch, select **Actions → Nimbora
-release → Run workflow** and enter `v4.16.0`. A manual run is
+Use the [branch policy](BRANCHING.md) to merge the milestone into
+`release/4.17.0`. After confirming 4.16.0 publication, select **Actions →
+Nimbora release → Run workflow**. Select **release/4.17.0** in the branch
+picker and enter `v4.17.0-alpha.1`. A manual run is
 always a preview. It does not require a tag, production secrets or approval.
 It runs the release checks and exports the image without pushing it or
 creating a GitHub release.
 
-For a local check, [build the image](../README.md#test-4160-locally)
+For a local check, [build the image](../README.md#test-4170-alpha1-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.16.0
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.1
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
-for version in 4.15.0 4.16.0-rc.1; do
-  docker pull "liddletech/nimbora-community:$version"
-  SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-done
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4160
-python3 scripts/release_metadata.py v4.16.0 --dockerfile Dockerfile --report target/security-4160/trivy.json
+docker pull liddletech/nimbora-community:4.16.0
+SEED_IMAGE=liddletech/nimbora-community:4.16.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4170-alpha1
+python3 scripts/release_metadata.py v4.17.0-alpha.1 --dockerfile Dockerfile --report target/security-4170-alpha1/trivy.json
 ```
 
 ## Configure publishing before pushing a tag
@@ -41,6 +37,36 @@ python3 scripts/release_metadata.py v4.16.0 --dockerfile Dockerfile --report tar
    that the image architecture is Linux AMD64. Multi-architecture
    publishing is in the [backlog](../ROADMAP.md#backlog).
 
+## Documentation review before every tag
+
+The unit suite compares candidate image references, the preview heading,
+the newest changelog entry and the Docker Hub image name. Review the
+content and examples manually as well.
+
+For each alpha, beta, RC, stable release and patch, complete this checklist
+in the release PR before tagging. Record the reviewed commit and test results.
+If a document needs no change, mark it reviewed. Resolve outdated instructions
+before proceeding.
+
+- [ ] Review the README, changelog, roadmap, release notes and known limitations.
+  Distinguish shipped features from planned work.
+- [ ] Review all service guides, persistence support tables, configuration,
+  backup, restore, upgrade, rollback and troubleshooting instructions. Include
+  contributor, branching, security report and release instructions in the review.
+- [ ] Check version references against the Dockerfile, Compose defaults,
+  `.env.example`, workflow inputs and helper scripts. Keep stable installation
+  examples on the published stable image during prerelease development.
+- [ ] Check links and run changed examples with disposable volumes. Confirm the
+  documented runtime version and persistence behavior.
+- [ ] Review [DOCKER.md](../DOCKER.md) against the stable image. Preview its
+  Markdown and verify that links work outside GitHub. Prepare any stable update
+  before tagging and publish it when the corresponding image is available.
+
+For the initial rollout, copy the reviewed `DOCKER.md` into the repository
+overview for [liddletech/nimbora-community](https://hub.docker.com/r/liddletech/nimbora-community).
+After publication, verify the public overview, links and example image tag.
+The archived upstream workflow targets another repository and must stay disabled.
+
 ## Publish a candidate
 
 Only a new version tag pushed to `liddletech/nimbora-community` triggers
@@ -51,6 +77,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.17.0-alpha.1` | `4.17.0-alpha.1` | `4.17.0a1` | No |
 | `v4.16.0-alpha.4` | `4.16.0-alpha.4` | `4.16.0a4` | No |
 | `v4.16.0-beta.1` | `4.16.0-beta.1` | `4.16.0b1` | No |
 | `v4.16.0-rc.1` | `4.16.0-rc.1` | `4.16.0rc1` | No |

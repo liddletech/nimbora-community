@@ -4,6 +4,15 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.17.0-alpha.1
+
+- Start the milestone branch workflow for 4.17.0 and prepare Dependabot
+  routing for Docker and GitHub Actions version updates.
+- Replace the upstream Docker Hub overview with a Nimbora-Community
+  quickstart. Check release documentation in CI and review it before tagging.
+- Test encrypted upgrades and rollback from 4.16.0. Compose stays on
+  4.16.0 and the prerelease remains Linux AMD64 only.
+
 ## 4.16.0
 
 - Use `liddletech/nimbora-community:4.16.0` by default in Compose on Linux AMD64.

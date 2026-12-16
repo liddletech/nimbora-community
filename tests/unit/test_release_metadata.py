@@ -102,3 +102,48 @@ def test_stable_preview_matches_compose_default():
     assert compose["services"]["localstack"]["image"] == (
         f"${{LOCALSTACK_IMAGE:-liddletech/nimbora-community:{tag}}}"
     )
+
+
+def test_prerelease_uses_stable_upgrade_source_and_matching_dependency_branch():
+    import yaml
+
+    github = ROOT / ".github"
+    docker = yaml.safe_load((github / "workflows/docker-build.yml").read_text())
+    job = docker["jobs"]["persistence"]
+    candidate = job["env"]["LOCALSTACK_IMAGE"].split(":")[-1]
+    if "-" not in candidate:
+        pytest.skip("Stable promotion prepares the next dependency branch")
+    expected = "release/" + candidate.split("-")[0]
+    updates = yaml.safe_load((github / "dependabot.yml").read_text())["updates"]
+    assert {update["package-ecosystem"] for update in updates} >= {"docker", "github-actions"}
+    assert all(update.get("target-branch") == expected for update in updates)
+
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
+    image = compose["services"]["localstack"]["image"].split(":-")[1].removesuffix("}")
+    assert "-" not in image.split(":")[-1]
+    assert any(step.get("env", {}).get("SEED_IMAGE") == image for step in job["steps"])
+
+
+def test_candidate_documentation_matches_release():
+    import yaml
+
+    workflow = yaml.load(
+        (ROOT / ".github/workflows/release.yml").read_text(), Loader=yaml.BaseLoader
+    )
+    tag = workflow["on"]["workflow_dispatch"]["inputs"]["tag"]["default"]
+    version = tag.removeprefix("v")
+    image = f"nimbora-community:{version}"
+    for path in (
+        "README.md",
+        "docs/CONTRIBUTING.md",
+        "docs/IMAGE-REPORTS.md",
+        "docs/RELEASING.md",
+        "docs/development-environment-setup/README.md",
+    ):
+        assert image in (ROOT / path).read_text(), path
+    assert f"## Preview {version}\n" in (ROOT / "docs/RELEASING.md").read_text()
+    first_entry = (ROOT / "CHANGELOG.md").read_text().split("\n## ", 1)[1].splitlines()[0]
+    assert first_entry == version or first_entry.startswith(f"[{version}](")
+    overview = (ROOT / "DOCKER.md").read_text()
+    assert "liddletech/nimbora-community:latest" in overview
+    assert "localstack/localstack:latest" not in overview
