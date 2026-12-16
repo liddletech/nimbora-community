@@ -2,9 +2,8 @@
 
 ## 4.16.0 — Rebranding phase
 
-[4.15.0](CHANGELOG.md#4150) is the stable release on GitHub and Docker Hub.
-[4.16.0-rc.1](README.md#test-4160-rc1-locally) is the Linux AMD64 release
-candidate. The feature freeze is in effect through 4.16.0.
+[4.16.0](CHANGELOG.md#4160) targets Linux AMD64. See the
+[release checklist](docs/RELEASING.md) for validation and publication.
 
 ### Alpha.1
 
@@ -47,6 +46,7 @@ candidate. The feature freeze is in effect through 4.16.0.
 - [x] Complete the full local unit suite and the stable upgrade and rollback checks.
 - [x] Verify the encrypted upgrade and rollback from the published beta.1 image.
 - [ ] Run the hosted RC.1 release preview.
+- [x] Publish the RC.1 prerelease.
 - [ ] Verify the published RC image digest and release assets.
 
 ### Before the stable release
@@ -54,7 +54,8 @@ candidate. The feature freeze is in effect through 4.16.0.
 - [ ] Review name and trademark availability, contributor terms and upstream notices.
 - [ ] Audit bundled dependencies, redistribution terms and modified-file notices.
 - [ ] Review remaining telemetry, update checks and external integrations.
-- [ ] Update Compose to the published 4.16.0 image after upgrade and rollback checks.
+- [x] Set the Compose default to 4.16.0.
+- [ ] Confirm the stable image digest, release assets and `latest` after publication.
 
 Preserve existing Python imports, the Compose service name, AWS endpoints,
 port 4566, environment variables, volume paths and saved data.

@@ -17,7 +17,7 @@ curl -fsS http://localhost:4566/_localstack/persistence | jq .
 ```
 
 The first command shows the configured image. The second shows the
-container actually created. The health endpoint should report `4.15.0`.
+container actually created. The health endpoint should report `4.16.0`.
 The persistence endpoint reports runtime counters. It does not verify
 the entire volume.
 

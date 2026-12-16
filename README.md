@@ -10,7 +10,7 @@ you reuse test data across container restarts.
 
 LiddleTech maintains this fork independently of the upstream LocalStack project.
 
-## Persistence in 4.15.0
+## Persistence in 4.16.0
 
 Nimbora-Community can preserve [SSM parameters](docs/ssm-persistence.md), [DynamoDB tables](docs/dynamodb-persistence.md), [S3 buckets and objects](docs/s3-persistence.md), [Secrets Manager secrets](docs/secretsmanager-persistence.md), and [SQS queues and SNS topics](docs/messaging-persistence.md) across container restarts.
 
@@ -38,7 +38,7 @@ before starting the new image.
 ```bash
 git clone https://github.com/liddletech/nimbora-community.git
 cd nimbora-community
-docker pull liddletech/nimbora-community:4.15.0
+docker pull liddletech/nimbora-community:4.16.0
 ```
 
 Create a `.env` file in the repository root with the following settings.
@@ -46,31 +46,31 @@ If the file already exists, update the matching entries and keep your
 existing volume path.
 
 ```dotenv
-LOCALSTACK_IMAGE=liddletech/nimbora-community:4.15.0
+LOCALSTACK_IMAGE=liddletech/nimbora-community:4.16.0
 PERSISTENCE=1
 LOCALSTACK_VOLUME_DIR=./volume
 ```
 
 Run `docker compose config --images` and confirm it prints
-`liddletech/nimbora-community:4.15.0`. Exported shell variables override values in `.env`.
+`liddletech/nimbora-community:4.16.0`. Exported shell variables override values in `.env`.
 
-### Test 4.16.0-rc.1 locally
+### Test 4.16.0 locally
 
-The release candidate targets Linux AMD64. Build it from the repository root
+The image targets Linux AMD64. Build it from the repository root
 and select a separate data directory for testing.
 
 ```bash
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0rc1 -t nimbora-community:4.16.0-rc.1 .
-export LOCALSTACK_IMAGE=nimbora-community:4.16.0-rc.1
-export LOCALSTACK_VOLUME_DIR=./volume-rc
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0 -t nimbora-community:4.16.0 .
+export LOCALSTACK_IMAGE=nimbora-community:4.16.0
+export LOCALSTACK_VOLUME_DIR=./volume-test PERSISTENCE=1
 ```
 
-Follow the quickstart below. The release candidate reports the Python package version `4.16.0rc1`
+Follow the quickstart below. The image reports the Python package version `4.16.0`
 at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
-if scripts depend on the previous container name. See the [release candidate checks](docs/CONTRIBUTING.md#release-candidate-checks) and [release preview](docs/RELEASING.md).
+if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).
 
-RC.1 uses the first eligible system DNS resolver without a startup probe.
+4.16.0 uses the first eligible system DNS resolver without a startup probe.
 Set `DNS_SERVER` to choose a specific upstream, or `DNS_VERIFICATION_DOMAIN`
 to check discovered resolvers against a domain you control. With no upstream,
 the built-in DNS server can still resolve `localhost.localstack.cloud` and its
@@ -124,7 +124,7 @@ Upstream LocalStack UI clients include the following.
 
 ## Releases
 
-See the [4.15.0 release notes](CHANGELOG.md#4150), [GitHub releases](https://github.com/liddletech/nimbora-community/releases) and [next release roadmap](ROADMAP.md).
+See the [4.16.0 release notes](CHANGELOG.md#4160), [GitHub releases](https://github.com/liddletech/nimbora-community/releases) and [next release roadmap](ROADMAP.md).
 
 ## Contributing
 

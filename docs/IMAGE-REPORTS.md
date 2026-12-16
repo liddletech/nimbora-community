@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release candidate](../README.md#test-4160-rc1-locally). Then run:
+[build the release image](../README.md#test-4160-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.16.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.16.0
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,16 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.16.0 local scan
+
+The December 16, 2026 Linux AMD64 build passed the zero-critical release
+check. Trivy 0.77.0 found 152 high-severity package occurrences across
+91 distinct advisory IDs. Of these occurrences, 78 had a reported fix.
+The largest groups with fixes were Go binaries (35), Node packages (22)
+and Java archives (13). Review the reports for the actual release workflow
+before approving publication. Its image and advisory database may differ
+from this local build.
 
 ## Alpha.4 remediation
 

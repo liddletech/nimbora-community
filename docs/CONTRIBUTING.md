@@ -29,7 +29,7 @@ For pull requests (PRs), please stick to the following guidelines:
 
 Please note that by contributing any code or documentation to this repository (by raising PRs, or otherwise) you explicitly agree to the [**Contributor License Agreement**](../.github/CLA.md).
 
-## Release candidate checks
+## Release checks
 
 Pull requests to `main` and `release/*` run lint, unit tests, CODEOWNERS,
 release policy and Docker persistence checks. Helper tests depend on changed
@@ -40,13 +40,15 @@ PR checks and manual previews require no publishing credentials. Only
 
 See [image reports](IMAGE-REPORTS.md) for local scans and CI artifacts.
 
-After [building the release candidate](../README.md#test-4160-rc1-locally), run
+After [building the release image](../README.md#test-4160-locally), run
 the same Docker checks from the repository root. The script uses disposable
 volumes and does not mount your Compose data directory.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.16.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.16.0
 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.15.0
-SEED_IMAGE=liddletech/nimbora-community:4.15.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+for version in 4.15.0 4.16.0-rc.1; do
+  docker pull "liddletech/nimbora-community:$version"
+  SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+done
 ```

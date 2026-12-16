@@ -1,4 +1,4 @@
-# Nimbora-Community persistence in 4.15.0
+# Nimbora-Community persistence in 4.16.0
 
 Start with the [quickstart](../README.md#quickstart) for a new installation.
 For an existing volume, follow [Build and upgrade](#build-and-upgrade).
@@ -30,13 +30,13 @@ and curl. The monitoring examples use jq. Keep your existing
 `LOCALSTACK_VOLUME_DIR` setting (default `./volume`) when upgrading.
 
 ```sh
-docker pull liddletech/nimbora-community:4.15.0
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.15.0 PERSISTENCE=1
+docker pull liddletech/nimbora-community:4.16.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.16.0 PERSISTENCE=1
 ```
 
-4.15.0 keeps the snapshot and backup formats used by beta.2 and RC.1. Keep your existing
+4.16.0 keeps the snapshot and backup formats used by 4.15.0 and 4.16.0-rc.1. Keep your existing
 save strategy, backup settings and encryption key when upgrading.
-The build creates a local image. Your running container keeps its current
+Your running container keeps its current
 image until you recreate it.
 
 **For a fresh volume**, skip to [optional encryption](#optional-json-encryption)
@@ -51,7 +51,7 @@ curl -fsS -X POST http://localhost:4566/_localstack/persistence/flush
 curl -fsS http://localhost:4566/_localstack/persistence | jq .pending
 ```
 
-Stop the current container and take an offline backup before starting 4.15.0.
+Stop the current container and take an offline backup before starting 4.16.0.
 The helper runs the selected image without starting the emulator.
 
 ```sh
@@ -60,8 +60,8 @@ state_tool() {
   docker compose run --rm --no-deps -T --entrypoint /opt/code/localstack/.venv/bin/python \
     localstack -m localstack.state.backup "$@"
 }
-state_tool backup /var/lib/localstack/state /var/lib/localstack/backups/before-4.15.0
-state_tool verify /var/lib/localstack/backups/before-4.15.0
+state_tool backup /var/lib/localstack/state /var/lib/localstack/backups/before-4.16.0
+state_tool verify /var/lib/localstack/backups/before-4.16.0
 ```
 
 Check that both commands succeed before continuing. Use a fresh backup
@@ -99,7 +99,7 @@ Set them before recreating the container. Leave PERSISTENCE=1 enabled.
 
 | SNAPSHOT_SAVE_STRATEGY | When pending changes reach disk |
 | --- | --- |
-| ON_REQUEST (default) | Before each successful mutation returns, as in beta.1 |
+| ON_REQUEST (default) | Before each successful mutation returns |
 | SCHEDULED | After SNAPSHOT_FLUSH_INTERVAL seconds from the first pending change, and on graceful shutdown |
 | ON_SHUTDOWN | On graceful shutdown |
 | MANUAL | Only on an explicit flush |
@@ -142,7 +142,7 @@ curl -fsS http://localhost:4566/_localstack/health | jq .version
 curl -fsS http://localhost:4566/_localstack/persistence
 ```
 
-Check that the health endpoint reports `4.15.0`. The persistence
+Check that the health endpoint reports `4.16.0`. The persistence
 endpoint reports whether persistence is enabled and a key path is
 configured. Snapshot counters reset at process start and appear after the
 first event. Services normally load on first use. Check recoveries,
@@ -194,7 +194,7 @@ the endpoint skips the scan and reports zero bytes.
 
 Automatic backups are disabled by default. To take a full copy every hour
 and keep the five most recent automatic copies, set these values before
-starting Compose with the 4.15.0 image.
+starting Compose with the 4.16.0 image.
 
 ```sh
 export PERSISTENCE=1
@@ -236,14 +236,14 @@ services. For a coordinated backup, pause writes, flush pending state, stop
 the container and use the offline backup command above.
 
 To restore, stop the container and use the fresh-volume instructions below,
-replacing `/var/lib/localstack/backups/before-4.15.0` with the full path of
+replacing `/var/lib/localstack/backups/before-4.16.0` with the full path of
 the chosen scheduled directory. Keep the same key for encrypted snapshots.
 
 ## Restore to a fresh volume
 
 Stop LocalStack first. Select a new, unused destination directory and
 retain the original volume until you have checked the restored resources.
-The restore command verifies the backup before copying it. Use 4.15.0 for
+The restore command verifies the backup before copying it. Use 4.16.0 for
 the restore command even if the previous image lacks a backup tool. For
 rollback, switch to the original image and encryption settings **after**
 restoring the files and **before** starting the container. Writes made
@@ -254,10 +254,10 @@ docker compose stop localstack
 mkdir -m 700 restored-volume
 docker compose run --rm --no-deps -T -v "$PWD/restored-volume:/restore" \
   --entrypoint /opt/code/localstack/.venv/bin/python localstack \
-  -m localstack.state.backup restore /var/lib/localstack/backups/before-4.15.0 /restore/state
+  -m localstack.state.backup restore /var/lib/localstack/backups/before-4.16.0 /restore/state
 export LOCALSTACK_VOLUME_DIR="$PWD/restored-volume"
-# For a rollback to beta.2, uncomment the next line before starting.
-# export LOCALSTACK_IMAGE=localstack:4.15.0-beta.2
+# For a rollback to 4.15.0, uncomment the next line before starting.
+# export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.15.0
 docker compose up -d --wait --force-recreate
 ```
 
@@ -281,10 +281,10 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run the following from the repository root after pulling the 4.15.0 image.
+Run the following from the repository root after pulling the 4.16.0 image.
 
 ```sh
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.15.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.16.0
 bash scripts/test_persistence.sh
 ```
 
@@ -293,10 +293,10 @@ locally. Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-SEED_IMAGE=localstack-messaging:dev bash scripts/test_persistence.sh
-SEED_IMAGE=localstack:4.15.0-beta.1 bash scripts/test_persistence.sh
-SEED_IMAGE=localstack:4.15.0-beta.2 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-SEED_IMAGE=localstack:4.15.0-rc.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+for version in 4.15.0 4.16.0-rc.1; do
+  docker pull "liddletech/nimbora-community:$version"
+  SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+done
 ```
 
 The script uses disposable Docker volumes and publishes no ports. It tests

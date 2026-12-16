@@ -32,7 +32,7 @@ jobs:
     outputs:
       image_id: ${{ steps.package.outputs.image_id }}
     env:
-      LOCALSTACK_IMAGE: nimbora-community:4.16.0-rc.1
+      LOCALSTACK_IMAGE: nimbora-community:4.16.0
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,10 +55,10 @@ jobs:
         run: |
           docker pull "$SEED_IMAGE"
           bash scripts/test_persistence.sh
-      - name: Verify encrypted beta.1 upgrade and rollback for the 4.16.0 candidate
-        if: startsWith(inputs.candidate_tag, 'v4.16.0-rc.')
+      - name: Verify encrypted RC.1 upgrade and rollback for 4.16.0
+        if: inputs.candidate_tag == 'v4.16.0'
         env:
-          SEED_IMAGE: liddletech/nimbora-community:4.16.0-beta.1
+          SEED_IMAGE: liddletech/nimbora-community:4.16.0-rc.1
           SEED_ENCRYPTED: '1'
         run: |
           docker pull "$SEED_IMAGE"

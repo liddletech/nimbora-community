@@ -46,10 +46,10 @@ The basic steps include:
 
 ### Building the Docker image for Development
 
-Build the local release candidate image from the repository root.
+Build the local release image from the repository root.
 
 ```bash
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0rc1 -t nimbora-community:4.16.0-rc.1 .
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.16.0 -t nimbora-community:4.16.0 .
 ```
 
 ### Additional Dependencies for running LocalStack in Host Mode

@@ -4,6 +4,17 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.16.0
+
+- Use `liddletech/nimbora-community:4.16.0` by default in Compose on Linux AMD64.
+  Update `LOCALSTACK_IMAGE` if your shell or `.env` still pins an older tag.
+- Review distribution details at `/_localstack/info`. Startup keeps local DNS
+  available offline and no longer probes an external verification domain by default.
+- Keep the existing persistence formats and service name. Follow the
+  [upgrade guide](docs/persistence.md#build-and-upgrade) before upgrading an existing volume.
+- Check encrypted upgrades and rollback from 4.15.0 and 4.16.0-rc.1 in the
+  release workflow. Stable releases include image inventory and security reports.
+
 ## [4.16.0-rc.1](https://github.com/liddletech/nimbora-community/releases/tag/v4.16.0-rc.1)
 
 - Start the 4.16.0 feature freeze. The release candidate targets Linux AMD64

@@ -1,11 +1,11 @@
 # SQS and SNS persistence
 
 Follow the [build and upgrade guide](persistence.md#build-and-upgrade) first.
-These examples use the published `liddletech/nimbora-community:4.15.0` image and ON_REQUEST.
+These examples use the published `liddletech/nimbora-community:4.16.0` image and ON_REQUEST.
 Keep the same volume and encryption settings throughout the test.
 
 ```sh
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.15.0 PERSISTENCE=1
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.16.0 PERSISTENCE=1
 export SNAPSHOT_SAVE_STRATEGY=ON_REQUEST
 docker compose up -d --wait localstack
 docker compose exec -T localstack curl -fsS --max-time 10 http://localhost:4566/_localstack/health

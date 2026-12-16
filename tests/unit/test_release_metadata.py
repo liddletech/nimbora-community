@@ -87,3 +87,18 @@ def test_preview_tag_matches_docker_workflow_and_runtime():
     image = docker["jobs"]["persistence"]["env"]["LOCALSTACK_IMAGE"]
     assert image == f"nimbora-community:{tag.removeprefix('v')}"
     subprocess.run([sys.executable, SCRIPT, tag, "--dockerfile", ROOT / "Dockerfile"], check=True)
+
+
+def test_stable_preview_matches_compose_default():
+    import yaml
+
+    release = yaml.load(
+        (ROOT / ".github/workflows/release.yml").read_text(), Loader=yaml.BaseLoader
+    )
+    tag = release["on"]["workflow_dispatch"]["inputs"]["tag"]["default"].removeprefix("v")
+    if "-" in tag:
+        pytest.skip("Compose tracks stable releases during prerelease development")
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
+    assert compose["services"]["localstack"]["image"] == (
+        f"${{LOCALSTACK_IMAGE:-liddletech/nimbora-community:{tag}}}"
+    )
