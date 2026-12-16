@@ -29,7 +29,7 @@ The defaults below apply without the example file or shell overrides.
 | `LOCALSTACK_DOCKER_NAME` | `nimbora-community` | Compose container name. Changing it leaves the port mappings unchanged. |
 | `DISABLE_EVENTS` | `1` | Disable built-in event reporting. Other network requests can still occur. |
 | `PERSISTENCE` | `0` | Set to `1` to load and save state. Disabling it leaves existing files in place. |
-| `SNAPSHOT_SAVE_STRATEGY` | `ON_REQUEST` | Selects when four services write pending JSON snapshots. |
+| `SNAPSHOT_SAVE_STRATEGY` | `ON_REQUEST` | Selects when configurable services write pending JSON snapshots. |
 | `SNAPSHOT_FLUSH_INTERVAL` | `15` | Positive whole seconds from the first pending change in SCHEDULED mode. |
 | `PERSISTENCE_BACKUP_INTERVAL` | `0` | Whole seconds between full backup attempts. Zero disables scheduling. Requires persistence. |
 | `PERSISTENCE_BACKUP_RETENTION` | `5` | Positive number of automatic copies to retain. Rotation follows a successful backup. |
@@ -53,7 +53,7 @@ still need protected storage.
 | `ON_SHUTDOWN` | During graceful shutdown | A forced stop can lose every change since the last flush. |
 | `MANUAL` | Only on an explicit flush | A normal stop also discards unflushed changes. |
 
-These options apply to SSM, Secrets Manager, SQS and SNS. S3 saves
+These options apply to SSM, Secrets Manager, SQS and SNS, plus [IAM](iam-persistence.md) in alpha.3. S3 saves
 synchronously. DynamoDB Local manages its own database and normally writes
 metadata synchronously. Avoid MANUAL when relying on DynamoDB persistence.
 It uses a temporary database location and skips automatic metadata storage.

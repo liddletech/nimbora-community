@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.17.0-alpha.2}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.17.0-alpha.3}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -22,7 +22,7 @@ python=/opt/code/localstack/.venv/bin/python
 
 start() {
     container=$(docker run --pull never -d --network none -v "$volume:/var/lib/localstack" \
-        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns \
+        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns,iam \
         "${@:2}" "$1")
     for ((i=0; i<90; i++)); do
         if docker exec "$container" curl -fsS http://localhost:4566/_localstack/health >/dev/null 2>&1; then
@@ -62,7 +62,7 @@ import boto3
 
 phase = sys.argv[1]
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.17.0a2" if sys.argv[3] == "nimbora-community:4.17.0-alpha.2" else "")
+expected_version = sys.argv[4] or ("4.17.0a3" if sys.argv[3] == "nimbora-community:4.17.0-alpha.3" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
@@ -108,22 +108,51 @@ else:
     if phase == "rollback":
         print("PASS rollback to original image")
         sys.exit(0)
+    # Stable seeds predate IAM snapshots. Create IAM resources on the upgraded image.
+    iam = session.client("iam", region_name=region, endpoint_url=endpoint)
+    if phase == "upgrade":
+        iam.create_user(UserName="demo", Tags=[{"Key": "env", "Value": "test"}])
+        iam.create_group(GroupName="team")
+        iam.add_user_to_group(GroupName="team", UserName="demo")
+        trust = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow",
+                 "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"}]}
+        iam.create_role(RoleName="worker", AssumeRolePolicyDocument=json.dumps(trust))
+        iam.create_instance_profile(InstanceProfileName="profile")
+        iam.add_role_to_instance_profile(InstanceProfileName="profile", RoleName="worker")
+        document = json.dumps({"Version": "2012-10-17", "Statement": [
+            {"Effect": "Allow", "Action": "s3:ListAllMyBuckets", "Resource": "*"}]})
+        arn = iam.create_policy(PolicyName="reader", PolicyDocument=document)["Policy"]["Arn"]
+        iam.create_policy_version(PolicyArn=arn, PolicyDocument=document, SetAsDefault=True)
+        iam.attach_group_policy(GroupName="team", PolicyArn=arn)
+        iam.attach_role_policy(RoleName="worker", PolicyArn=arn)
+        iam.put_user_policy(UserName="demo", PolicyName="inline", PolicyDocument=document)
+        access = iam.create_access_key(UserName="demo")["AccessKey"]
+        iam.update_access_key(UserName="demo", AccessKeyId=access["AccessKeyId"], Status="Inactive")
+    assert iam.get_group(GroupName="team")["Users"][0]["UserName"] == "demo"
+    assert iam.list_user_tags(UserName="demo")["Tags"][0]["Value"] == "test"
+    assert iam.list_user_policies(UserName="demo")["PolicyNames"] == ["inline"]
+    profile = iam.get_instance_profile(InstanceProfileName="profile")["InstanceProfile"]
+    assert profile["Roles"][0]["RoleId"] == iam.get_role(RoleName="worker")["Role"]["RoleId"]
+    arn = iam.list_attached_role_policies(RoleName="worker")["AttachedPolicies"][0]["PolicyArn"]
+    policy = iam.get_policy(PolicyArn=arn)["Policy"]
+    assert policy["DefaultVersionId"] == "v2" and policy["AttachmentCount"] == 2
+    assert iam.list_access_keys(UserName="demo")["AccessKeyMetadata"][0]["Status"] == "Inactive"
     with urllib.request.urlopen(endpoint + "/_localstack/persistence") as response:
         status = json.load(response)
     print("Snapshot totals", status["snapshots"])
     services = status["services"]
-    assert set(services) == {"ssm", "dynamodb", "s3", "secretsmanager", "sns", "sqs"}
+    assert set(services) == {"ssm", "dynamodb", "s3", "secretsmanager", "sns", "sqs", "iam"}
     for name, metrics in services.items():
         assert metrics["disk_bytes"] > 0, name
-        assert metrics["loads"] == 1, name
+        assert metrics["loads"] == (0 if name == "iam" and phase == "upgrade" else 1), name
         assert metrics["recoveries"] == (1 if phase == "recover" else 0), name
         assert metrics["pending"] == (name in status["pending"])
     for event in ("loads", "saves", "recoveries"):
         assert sum(m[event] for m in services.values()) == status["snapshots"].get(event, 0)
     assert status["enabled"] and status["key_configured"]
-    assert status["snapshots"].get("recoveries", 0) == (6 if phase == "recover" else 0)
+    assert status["snapshots"].get("recoveries", 0) == (7 if phase == "recover" else 0)
     mirrors = list(Path("/var/lib/localstack/state").rglob("*.json.mirror"))
-    assert len(mirrors) == 6
+    assert len(mirrors) == 7
     for mirror in mirrors:
         assert "encrypted" in json.loads(mirror.read_bytes())
         assert mirror.read_bytes() == mirror.with_suffix("").read_bytes()
@@ -261,4 +290,4 @@ volume=$rollback
 start "$seed" "${seed_options[@]}"
 exercise rollback
 stop
-echo "PASS all six services"
+echo "PASS all seven services"

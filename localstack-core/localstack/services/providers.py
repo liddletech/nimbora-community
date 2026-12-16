@@ -164,11 +164,17 @@ def firehose():
 
 @aws_provider()
 def iam():
+    from localstack import config
     from localstack.services.iam.provider import IamProvider
     from localstack.services.moto import MotoFallbackDispatcher
 
     provider = IamProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.iam.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()

@@ -41,6 +41,7 @@ JSON primary has a sibling with the suffix `.mirror`.
 
 | Provider adapter | State path | Save boundary |
 | --- | --- | --- |
+| [IAM (alpha.3)](../localstack-core/localstack/services/iam/persistence.py) | `iam/state.json` | Identities and policy relationships by account and partition. User access keys require encryption. |
 | [SSM](../localstack-core/localstack/services/ssm/persistence.py) | `ssm/parameters.json` | Parameter history and tags across account and region backends |
 | [Secrets Manager](../localstack-core/localstack/services/secretsmanager/persistence.py) | `secretsmanager/secrets.json` | Secret records and versions, including rotation updates |
 | [SNS](../localstack-core/localstack/services/sns/persistence.py) | `sns/topics.json` | Topics and subscriptions across regional stores |

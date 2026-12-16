@@ -54,18 +54,21 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.16.0`. Exported shell variables override values in `.env`.
 
-### Test 4.17.0-alpha.2 locally
+### Test 4.17.0-alpha.3 locally
+
+This prerelease adds [IAM persistence](docs/iam-persistence.md). User access
+keys require encrypted snapshots to survive a restart.
 
 The image targets Linux AMD64. Build it from the repository root
 and select a separate data directory for testing.
 
 ```bash
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.17.0a2 -t nimbora-community:4.17.0-alpha.2 .
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.2
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.17.0a3 -t nimbora-community:4.17.0-alpha.3 .
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.3
 export LOCALSTACK_VOLUME_DIR=./volume-alpha PERSISTENCE=1
 ```
 
-Follow the quickstart below. The image reports the Python package version `4.17.0a2`
+Follow the quickstart below. The image reports the Python package version `4.17.0a3`
 at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).

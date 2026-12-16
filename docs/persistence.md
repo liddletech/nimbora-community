@@ -1,4 +1,4 @@
-# Nimbora-Community persistence in 4.16.0
+# Nimbora-Community persistence
 
 Start with the [quickstart](../README.md#quickstart) for a new installation.
 For an existing volume, follow [Build and upgrade](#build-and-upgrade).
@@ -9,6 +9,8 @@ Persistence defaults to off.
 
 ## Persistence support
 
+The stable examples use 4.16.0. IAM requires the alpha.3 image.
+
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
 | --- | --- | --- | --- | --- |
 | [SSM Parameter Store](ssm-persistence.md) | Parameters, versions, labels and tags | Entire snapshot | Configurable | Yes |
@@ -16,9 +18,10 @@ Persistence defaults to off.
 | [S3](s3-persistence.md) | Buckets, objects, versions and multipart uploads | Metadata only | Synchronous | Yes |
 | [Secrets Manager](secretsmanager-persistence.md) | Secret values, versions, stages and tags | Entire snapshot | Configurable | Yes |
 | [SQS](messaging-persistence.md) | Queues, messages, visibility and FIFO state | Entire snapshot | Configurable | Yes |
+| [IAM (4.17.0-alpha.3)](iam-persistence.md) | Users, groups, roles, profiles and policies | Entire snapshot, required for user access keys | Configurable | Yes |
 | [SNS](messaging-persistence.md) | Topics, subscriptions and filters | Entire snapshot | Configurable | Yes |
 
-**Use ON_REQUEST for the six-service default.** MANUAL disables automatic
+**Use ON_REQUEST for immediate saves.** MANUAL disables automatic
 DynamoDB metadata persistence. Backups include only data already on disk.
 Protect S3 object bodies, DynamoDB files and backups with encrypted storage.
 Use synthetic development data and one running instance per volume.
@@ -94,7 +97,7 @@ pre-upgrade backup. Keep the original encryption settings.
 The example below changes the default save policy for the current shell.
 Skip it to keep synchronous writes.
 
-The following options apply to SSM, Secrets Manager, SQS and SNS.
+The following options apply to SSM, Secrets Manager, SQS and SNS, plus IAM in alpha.3.
 Set them before recreating the container. Leave PERSISTENCE=1 enabled.
 
 | SNAPSHOT_SAVE_STRATEGY | When pending changes reach disk |
@@ -130,7 +133,7 @@ Scheduled mode retries on the next interval. Check logs for shutdown errors.
 S3 continues to save synchronously. DynamoDB keeps its existing database
 behavior. **Avoid MANUAL when relying on DynamoDB persistence** because it
 disables automatic DynamoDB metadata persistence. The flush endpoint only
-covers the four services above.
+covers the configurable services above.
 
 ## Start and monitor
 
@@ -169,7 +172,7 @@ curl -fsS http://localhost:4566/_localstack/persistence |
 ```
 
 The `services` section always includes SSM, Secrets Manager, DynamoDB, S3,
-SQS and SNS. The existing `snapshots` section still reports aggregate activity.
+SQS and SNS. Alpha.3 also includes IAM. The existing `snapshots` section still reports aggregate activity.
 
 | Field | Meaning |
 | --- | --- |
@@ -281,10 +284,10 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run the following from the repository root after pulling the 4.16.0 image.
+Run from the repository root after [building alpha.3](../README.md#test-4170-alpha3-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.16.0
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.3
 bash scripts/test_persistence.sh
 ```
 
@@ -293,7 +296,7 @@ locally. Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.15.0 4.16.0-rc.1; do
+for version in 4.16.0 4.17.0-alpha.2; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -301,7 +304,7 @@ done
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
-recovery for all six services. It then waits for 64 concurrent SSM writes to
+recovery for seven services. IAM resources are created after upgrade. It then waits for 64 concurrent SSM writes to
 succeed and kills its own container while another parameter is being updated.
 After restart, it checks every acknowledged value and compares the active
 parameter version with the latest acknowledgement recorded outside the

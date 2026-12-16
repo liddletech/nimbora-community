@@ -14,7 +14,7 @@ from pathlib import Path
 from threading import RLock
 
 LOG = logging.getLogger(__name__)
-_SERVICES = ("ssm", "dynamodb", "s3", "secretsmanager", "sqs", "sns")
+_SERVICES = ("ssm", "dynamodb", "s3", "secretsmanager", "sqs", "sns", "iam")
 _stats: dict = {}
 _service_stats: dict[str, dict] = {}
 _stats_lock = RLock()
@@ -137,6 +137,10 @@ class JsonSnapshot:
                 raise ValueError("PERSISTENCE_KEY_FILE must contain exactly 32 raw bytes")
             self._cipher = AESGCM(key)
         self._aad = f"{version}/{path.parent.name}/{path.name}".encode()
+
+    @property
+    def encrypted(self) -> bool:
+        return self._cipher is not None
 
     def _encode(self, payload: bytes) -> bytes:
         """Wrap a frozen JSON payload once per disk write."""
