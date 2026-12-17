@@ -209,26 +209,30 @@ def kms():
 
 @aws_provider(api="lambda")
 def lambda_():
+    return _lambda_service()
+
+
+def _lambda_service():
+    from localstack import config
     from localstack.services.lambda_.provider import LambdaProvider
 
     provider = LambdaProvider()
-    return Service.for_provider(provider)
+    service = Service.for_provider(provider)
+    if config.PERSISTENCE:
+        from localstack.services.lambda_.persistence import enable_persistence
+
+        enable_persistence(service, provider.lambda_service)
+    return service
 
 
 @aws_provider(api="lambda", name="asf")
 def lambda_asf():
-    from localstack.services.lambda_.provider import LambdaProvider
-
-    provider = LambdaProvider()
-    return Service.for_provider(provider)
+    return _lambda_service()
 
 
 @aws_provider(api="lambda", name="v2")
 def lambda_v2():
-    from localstack.services.lambda_.provider import LambdaProvider
-
-    provider = LambdaProvider()
-    return Service.for_provider(provider)
+    return _lambda_service()
 
 
 @aws_provider()
