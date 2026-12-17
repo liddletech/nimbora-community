@@ -4,6 +4,12 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.17.0-alpha.4
+
+- Restore Lambda functions, ZIP packages, versions, aliases, tags, permissions and IAM role references.
+- Extend backup and recovery tests to eight services and verify invocation after container recreation.
+- See [Lambda persistence](docs/lambda-persistence.md) for storage requirements and exclusions.
+
 ## 4.17.0-alpha.3
 
 - Persist IAM identities, policies, memberships, roles and instance profiles by account and partition.

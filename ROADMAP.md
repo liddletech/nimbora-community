@@ -13,8 +13,7 @@ before each milestone tag.
 | Alpha.2 | Review high-severity dependencies, prioritize available fixes and rescan the AMD64 image. |
 | Alpha.3 | Persist IAM users, roles, groups, policies and attachments. Define credential handling and encryption boundaries. |
 | Alpha.4 | Persist Lambda functions, code and configuration. Verify IAM role references after restart. |
-| Alpha.5 | Persist CloudWatch Logs groups, streams and events. Verify Lambda logging after restart. |
-| Alpha.6 | Persist CloudFormation stacks and reconcile references to resources restored by other services. |
+| Alpha.5 | Persist CloudWatch Logs groups, streams and events alongside CloudFormation stacks. Verify Lambda logging after restart and reconcile stack references to restored resources. |
 | Beta.1 | Improve backup, restore and diagnostics. Exercise all ten services together and test upgrades from 4.16.0. |
 | RC.1 | Freeze features, verify recovery and rollback, review documentation and run a release preview. |
 | Stable | Promote the reviewed release, confirm image digest and assets, and verify the Docker Hub overview. |

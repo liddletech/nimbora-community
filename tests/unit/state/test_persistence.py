@@ -277,7 +277,16 @@ def test_service_counters_and_disk_usage(tmp_path, persistence_status):
     (tmp_path / "sns").symlink_to(db.parent)
     status = persistence_status()
     services = status["services"]
-    assert set(services) == {"ssm", "secretsmanager", "sns", "sqs", "s3", "dynamodb", "iam"}
+    assert set(services) == {
+        "ssm",
+        "secretsmanager",
+        "sns",
+        "sqs",
+        "s3",
+        "dynamodb",
+        "iam",
+        "lambda",
+    }
     ssm = services["ssm"]
     assert ssm["saves"] == ssm["loads"] == ssm["recoveries"] == 1
     assert ssm["last_snapshot_bytes"] == first.path.stat().st_size
