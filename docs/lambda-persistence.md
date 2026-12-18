@@ -1,6 +1,6 @@
 # Lambda persistence in 4.17.0-alpha.4
 
-Use the [alpha.4 image](../README.md#test-4170-alpha4-locally) with
+Use the [alpha.5 image](../README.md#test-4170-alpha5-locally) with
 `PERSISTENCE=1` and the same volume each time. If you restrict services,
 enable Lambda, S3 and IAM. Keep STS and Logs available for invocation.
 Use synthetic data and a trusted Docker daemon.
@@ -10,7 +10,7 @@ Use synthetic data and a trusted Docker daemon.
 From the repository root, run the following after building the image.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.4
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.5
 bash scripts/test_lambda_persistence.sh
 ```
 
@@ -25,6 +25,7 @@ The second checks the role ARN, tags and alias policy, then invokes both
 versions. The third confirms the function stayed deleted.
 
 ```text
+PASS restored Lambda logs
 PASS invocation live ['first', 'original']
 PASS invocation $LATEST ['second', 'updated']
 PASS region isolation and version numbering
@@ -68,5 +69,6 @@ S3, IAM and Lambda.
 Host-mounted hot reload functions and capacity provider functions are
 excluded. Attached layer references are kept, but the standalone layer
 catalog, function URLs, event source mappings, signing configurations,
-provisioned concurrency, running containers, pending invocations and
-CloudWatch log history are outside this milestone.
+provisioned concurrency, running containers and pending invocations are
+outside this milestone. [CloudWatch log history](stack-and-log-persistence.md)
+persists separately starting in alpha.5.

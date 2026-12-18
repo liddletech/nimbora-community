@@ -53,7 +53,7 @@ still need protected storage.
 | `ON_SHUTDOWN` | During graceful shutdown | A forced stop can lose every change since the last flush. |
 | `MANUAL` | Only on an explicit flush | A normal stop also discards unflushed changes. |
 
-These options apply to SSM, Secrets Manager, SQS and SNS, plus [IAM](iam-persistence.md) from alpha.3 and [Lambda](lambda-persistence.md) from alpha.4. S3 saves
+These options apply to SSM, Secrets Manager, SQS and SNS, plus [IAM](iam-persistence.md) from alpha.3, [Lambda](lambda-persistence.md) from alpha.4 and [CloudFormation and Logs](stack-and-log-persistence.md) from alpha.5. S3 saves
 synchronously. DynamoDB Local manages its own database and normally writes
 metadata synchronously. Avoid MANUAL when relying on DynamoDB persistence.
 It uses a temporary database location and skips automatic metadata storage.

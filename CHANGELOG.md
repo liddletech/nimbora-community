@@ -4,6 +4,14 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.17.0-alpha.5
+
+- Persist CloudWatch Logs groups, streams, events, tags and retention settings.
+- Restore CloudFormation v2 stacks and verify SSM and SQS references before changes.
+- Mask resolved NoEcho values and mark interrupted operations failed without replay.
+- Extend backup and recovery tests to ten services and verify Lambda logs across restarts.
+- See [storage, recovery and limitations](docs/stack-and-log-persistence.md).
+
 ## 4.17.0-alpha.4
 
 - Restore Lambda functions, ZIP packages, versions, aliases, tags, permissions and IAM role references.

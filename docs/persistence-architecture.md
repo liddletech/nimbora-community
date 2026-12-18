@@ -41,6 +41,8 @@ JSON primary has a sibling with the suffix `.mirror`.
 
 | Provider adapter | State path | Save boundary |
 | --- | --- | --- |
+| [CloudFormation (alpha.5)](../localstack-core/localstack/services/cloudformation/v2/persistence.py) | `cloudformation/state.json` | v2 stack records before and after asynchronous deployments |
+| [Logs (alpha.5)](../localstack-core/localstack/services/logs/persistence.py) | `logs/state.json` | Groups and event history across accounts and regions |
 | [Lambda (alpha.4)](../localstack-core/localstack/services/lambda_/persistence.py) | `lambda/state.json` | Regional definitions, versions and alias links. ZIP archives use the S3 store. |
 | [IAM (alpha.3)](../localstack-core/localstack/services/iam/persistence.py) | `iam/state.json` | Identities and policy relationships by account and partition. User access keys require encryption. |
 | [SSM](../localstack-core/localstack/services/ssm/persistence.py) | `ssm/parameters.json` | Parameter history and tags across account and region backends |

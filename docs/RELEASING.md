@@ -1,26 +1,26 @@
 # Releasing Nimbora-Community
 
-## Preview 4.17.0-alpha.4
+## Preview 4.17.0-alpha.5
 
 Use the [branch policy](BRANCHING.md) to merge the milestone into
 `release/4.17.0`. After confirming 4.16.0 publication, select **Actions →
 Nimbora release → Run workflow**. Select **release/4.17.0** in the branch
-picker and enter `v4.17.0-alpha.4`. A manual run is
+picker and enter `v4.17.0-alpha.5`. A manual run is
 always a preview. It does not require a tag, production secrets or approval.
 It runs the release checks and exports the image without pushing it or
 creating a GitHub release.
 
-For a local check, [build the image](../README.md#test-4170-alpha4-locally)
+For a local check, [build the image](../README.md#test-4170-alpha5-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.4
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.5
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.16.0
 SEED_IMAGE=liddletech/nimbora-community:4.16.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4170-alpha4
-python3 scripts/release_metadata.py v4.17.0-alpha.4 --dockerfile Dockerfile --report target/security-4170-alpha4/trivy.json
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4170-alpha5
+python3 scripts/release_metadata.py v4.17.0-alpha.5 --dockerfile Dockerfile --report target/security-4170-alpha5/trivy.json
 ```
 
 For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)
@@ -81,6 +81,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.17.0-alpha.5` | `4.17.0-alpha.5` | `4.17.0a5` | No |
 | `v4.17.0-alpha.4` | `4.17.0-alpha.4` | `4.17.0a4` | No |
 | `v4.17.0-alpha.3` | `4.17.0-alpha.3` | `4.17.0a3` | No |
 | `v4.17.0-alpha.2` | `4.17.0-alpha.2` | `4.17.0a2` | No |
@@ -123,13 +124,13 @@ Hub `latest`. Prereleases always use a version tag only.
 
    ```bash
    git fetch origin
-   git switch -c feature/4.17.0-alpha.4 origin/release/4.17.0
+   git switch -c feature/4.17.0-alpha.5 origin/release/4.17.0
    ```
 
 2. Open the milestone PR against `release/4.17.0`. Review CI and squash
    merge. Verify the merged commit passes the encrypted upgrade and
    rollback check before tagging it as a prerelease, such as
-   `v4.17.0-alpha.4`. Repeat for beta and RC milestones.
+   `v4.17.0-alpha.5`. Repeat for beta and RC milestones.
 3. Prepare stable metadata, release notes and the next Dependabot target on the final RC
    branch before its merge, or use the next numbered RC branch for
    final adjustments. Verify the exact stable build before promotion.

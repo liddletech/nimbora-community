@@ -54,24 +54,25 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.16.0`. Exported shell variables override values in `.env`.
 
-### Test 4.17.0-alpha.4 locally
+### Test 4.17.0-alpha.5 locally
 
-This prerelease adds [Lambda persistence](docs/lambda-persistence.md) for
-functions, deployment packages, versions and aliases. It includes
-[IAM persistence](docs/iam-persistence.md) from alpha.3. Use encrypted
-storage for deployment packages and enable JSON encryption to protect
-environment variables and retain IAM access keys.
+This prerelease adds [CloudFormation and CloudWatch Logs persistence](docs/stack-and-log-persistence.md).
+It preserves stack history and resource mappings, along with log groups,
+streams and events. It also includes [Lambda](docs/lambda-persistence.md)
+and [IAM](docs/iam-persistence.md) persistence. Use encrypted storage for
+deployment packages and enable JSON encryption to protect stack parameters,
+logs and environment variables and retain IAM access keys.
 
 The image targets Linux AMD64. Build it from the repository root
 and select a separate data directory for testing.
 
 ```bash
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.17.0a4 -t nimbora-community:4.17.0-alpha.4 .
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.4
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.17.0a5 -t nimbora-community:4.17.0-alpha.5 .
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.5
 export LOCALSTACK_VOLUME_DIR=./volume-alpha PERSISTENCE=1
 ```
 
-Follow the quickstart below. The image reports the Python package version `4.17.0a4`
+Follow the quickstart below. The image reports the Python package version `4.17.0a5`
 at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).
