@@ -237,11 +237,17 @@ def lambda_v2():
 
 @aws_provider()
 def logs():
+    from localstack import config
     from localstack.services.logs.provider import LogsProvider
     from localstack.services.moto import MotoFallbackDispatcher
 
     provider = LogsProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.logs.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()

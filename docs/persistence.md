@@ -9,7 +9,7 @@ Persistence defaults to off.
 
 ## Persistence support
 
-The stable examples use 4.16.0. IAM persistence starts in alpha.3 and Lambda persistence in alpha.4.
+The stable examples use 4.16.0. The alpha.5 image supports all ten services below.
 
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
 | --- | --- | --- | --- | --- |
@@ -20,6 +20,8 @@ The stable examples use 4.16.0. IAM persistence starts in alpha.3 and Lambda per
 | [SQS](messaging-persistence.md) | Queues, messages, visibility and FIFO state | Entire snapshot | Configurable | Yes |
 | [IAM (4.17.0-alpha.3)](iam-persistence.md) | Users, groups, roles, profiles and policies | Entire snapshot, required for user access keys | Configurable | Yes |
 | [Lambda (4.17.0-alpha.4)](lambda-persistence.md) | Functions, versions, aliases, policies, tags and deployment ZIPs | Configuration only | Configurable metadata, synchronous S3 archives | Yes |
+| [CloudFormation (4.17.0-alpha.5)](stack-and-log-persistence.md#cloudformation) | v2 stack definitions, history, exports and mappings | Entire snapshot | Configurable | Yes |
+| [CloudWatch Logs (4.17.0-alpha.5)](stack-and-log-persistence.md#cloudwatch-logs) | Groups, streams, events, tags and retention | Entire snapshot | Configurable | Yes |
 | [SNS](messaging-persistence.md) | Topics, subscriptions and filters | Entire snapshot | Configurable | Yes |
 
 **Use ON_REQUEST for immediate saves.** MANUAL disables automatic
@@ -98,7 +100,7 @@ pre-upgrade backup. Keep the original encryption settings.
 The example below changes the default save policy for the current shell.
 Skip it to keep synchronous writes.
 
-The following options apply to SSM, Secrets Manager, SQS and SNS, plus IAM from alpha.3 and Lambda from alpha.4.
+The following options apply to SSM, Secrets Manager, SQS and SNS, plus IAM, Lambda, CloudFormation and Logs in alpha.5.
 Set them before recreating the container. Leave PERSISTENCE=1 enabled.
 
 | SNAPSHOT_SAVE_STRATEGY | When pending changes reach disk |
@@ -173,7 +175,7 @@ curl -fsS http://localhost:4566/_localstack/persistence |
 ```
 
 The `services` section always includes SSM, Secrets Manager, DynamoDB, S3,
-SQS and SNS. Alpha.4 also includes IAM and Lambda. The existing `snapshots` section still reports aggregate activity.
+SQS and SNS. Alpha.5 also includes IAM, Lambda, CloudFormation and Logs. The existing `snapshots` section still reports aggregate activity.
 
 | Field | Meaning |
 | --- | --- |
@@ -285,10 +287,10 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building alpha.4](../README.md#test-4170-alpha4-locally).
+Run from the repository root after [building alpha.5](../README.md#test-4170-alpha5-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.4
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.5
 bash scripts/test_persistence.sh
 ```
 
@@ -305,7 +307,9 @@ done
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
-recovery for eight services. The test creates IAM and Lambda resources after upgrade. It then waits for 64 concurrent SSM writes to
+recovery for ten services. The test adds IAM, Lambda, CloudFormation and
+Logs resources after upgrade. The [stack and log checks](stack-and-log-persistence.md)
+verify restored references and deletion. The test waits for 64 concurrent SSM writes to
 succeed and kills its own container while another parameter is being updated.
 After restart, it checks every acknowledged value and compares the active
 parameter version with the latest acknowledgement recorded outside the

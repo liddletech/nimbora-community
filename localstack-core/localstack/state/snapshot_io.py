@@ -14,7 +14,18 @@ from pathlib import Path
 from threading import RLock
 
 LOG = logging.getLogger(__name__)
-_SERVICES = ("ssm", "dynamodb", "s3", "secretsmanager", "sqs", "sns", "iam", "lambda")
+_SERVICES = (
+    "ssm",
+    "dynamodb",
+    "s3",
+    "secretsmanager",
+    "sqs",
+    "sns",
+    "iam",
+    "lambda",
+    "logs",
+    "cloudformation",
+)
 _stats: dict = {}
 _service_stats: dict[str, dict] = {}
 _stats_lock = RLock()

@@ -27,14 +27,16 @@ before each milestone tag.
 
 ### CloudFormation persistence acceptance criteria
 
-- [ ] Define supported stack states and resource types. Preserve stack IDs, templates,
+See [alpha.5 verification and recovery limits](docs/stack-and-log-persistence.md).
+
+- [x] Define supported stack states and resource types. Preserve stack IDs, templates,
   parameters, tags, outputs, exports, events and logical-to-physical resource mappings.
-- [ ] Recreate the container with an SSM parameter and SQS queue managed by one stack.
+- [x] Recreate the container with an SSM parameter and SQS queue managed by one stack.
   Verify the same stack and resource IDs, then update and delete the stack without
   duplicate or orphaned resources.
-- [ ] Test missing resources, interrupted operations and deleted stacks. Document
+- [x] Test missing resources, interrupted operations and deleted stacks. Document
   recovery behavior for unsupported resources and prevent unintended re-execution.
-- [ ] Verify account and region isolation, persistence disabled, encryption, backups,
+- [x] Verify account and region isolation, persistence disabled, encryption, backups,
   restore and rollback. Keep sensitive parameters out of diagnostics and test redaction.
 
 ## 4.16.0 — Rebranding phase
