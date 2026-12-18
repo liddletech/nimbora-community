@@ -30,3 +30,12 @@ MOCK
   [ "$status" -ne 0 ]
   [ -e "$jars/netty-buffer-4.2.16.Final.jar" ]
 }
+
+@test "Guava replacement uses the JRE artifact and preserves the version suffix" {
+  touch "$jars/guava-32.1.1-jre.jar"
+  echo "$(printf verified | sha256sum | cut -d' ' -f1)  guava-33.7.2-jre.jar" > manifest
+  run bash "$script" < manifest
+  [ "$status" -eq 0 ]
+  grep -q 'com/google/guava/guava/33.7.2-jre/guava-33.7.2-jre.jar' "$jars/calls"
+  [ ! -e "$jars/guava-32.1.1-jre.jar" ]
+}

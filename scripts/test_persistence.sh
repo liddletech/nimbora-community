@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.17.0-alpha.5}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.17.0-beta.1}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -71,7 +71,7 @@ import boto3
 
 phase = sys.argv[1]
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.17.0a5" if sys.argv[3] == "nimbora-community:4.17.0-alpha.5" else "")
+expected_version = sys.argv[4] or ("4.17.0b1" if sys.argv[3] == "nimbora-community:4.17.0-beta.1" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
@@ -184,6 +184,8 @@ else:
         loads = (0 if name in {"iam", "lambda", "logs", "cloudformation"} else 1) if phase == "upgrade" else count
         assert metrics["loads"] == loads, (name, metrics)
         assert metrics["recoveries"] == (count if phase == "recover" else 0), name
+        if phase == "recover":
+            assert metrics["last_recovery_at"], name
         assert metrics["pending"] == (name in status["pending"])
     for event in ("loads", "saves", "recoveries"):
         assert sum(m[event] for m in services.values()) == status["snapshots"].get(event, 0)
@@ -247,8 +249,10 @@ previous = status()["last_backup"]
 observed = set()
 for _ in range(60):
     time.sleep(1)
-    current = status()["last_backup"]
+    report = status()
+    current = report["last_backup"]
     if current and current != previous:
+        assert report["last_success_at"] and report["last_error"] is None, report
         observed.add(current)
     if len(observed) >= 3:
         break
@@ -264,10 +268,15 @@ if len(copies) != 2:
 print(copies[-1])
 PY
 )
-offline -m localstack.state.backup verify "$latest"
+strict() {
+    docker run --pull never --rm --network none --entrypoint "$python" \
+        -v "$original:/original:ro" -v "$restored:/restored" \
+        -e PERSISTENCE_KEY_FILE=/original/test-key "$image" -m localstack.state.backup "$@"
+}
+strict verify --strict "$latest"
 echo "PASS scheduled backup rotation"
 offline -m localstack.state.backup verify /original/before-upgrade
-offline -m localstack.state.backup restore "$latest" /restored/state
+strict restore --strict "$latest" /restored/state
 offline - <<'PY'
 import shutil
 from pathlib import Path

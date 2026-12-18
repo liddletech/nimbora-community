@@ -9,7 +9,7 @@ Persistence defaults to off.
 
 ## Persistence support
 
-The stable examples use 4.16.0. The alpha.5 image supports all ten services below.
+The stable examples use 4.16.0. The beta.1 image supports all ten services below.
 
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
 | --- | --- | --- | --- | --- |
@@ -100,7 +100,7 @@ pre-upgrade backup. Keep the original encryption settings.
 The example below changes the default save policy for the current shell.
 Skip it to keep synchronous writes.
 
-The following options apply to SSM, Secrets Manager, SQS and SNS, plus IAM, Lambda, CloudFormation and Logs in alpha.5.
+The following options apply to SSM, Secrets Manager, SQS and SNS, plus IAM, Lambda, CloudFormation and Logs in beta.1.
 Set them before recreating the container. Leave PERSISTENCE=1 enabled.
 
 | SNAPSHOT_SAVE_STRATEGY | When pending changes reach disk |
@@ -175,7 +175,7 @@ curl -fsS http://localhost:4566/_localstack/persistence |
 ```
 
 The `services` section always includes SSM, Secrets Manager, DynamoDB, S3,
-SQS and SNS. Alpha.5 also includes IAM, Lambda, CloudFormation and Logs. The existing `snapshots` section still reports aggregate activity.
+SQS and SNS. Beta.1 also includes IAM, Lambda, CloudFormation and Logs. The existing `snapshots` section still reports aggregate activity.
 
 | Field | Meaning |
 | --- | --- |
@@ -183,6 +183,8 @@ SQS and SNS. Alpha.5 also includes IAM, Lambda, CloudFormation and Logs. The exi
 | `save_errors`, `load_errors` | Failed snapshot writes and reads |
 | `recoveries`, `mirror_repairs`, `upgrades` | Restored primaries, repaired mirrors and upgraded snapshots |
 | `last_save_at`, `last_save_ms` | UTC completion time and duration of the last successful JSON write |
+| `last_error`, `last_error_at` | Beta.1 records the most recent failed operation (`load` or `save`) and UTC time, even after later success |
+| `last_recovery_at` | Beta.1 records the last successful recovery from a mirror in UTC |
 | `last_snapshot_bytes` | Size of the last primary JSON file written, excluding its mirror |
 | `pending` | A deferred revision is waiting to be flushed |
 | `disk_bytes` | Sum of regular file sizes in the service state directory, including mirrors, S3 objects and DynamoDB databases |
@@ -195,6 +197,55 @@ Each status request scans file metadata, so polling can be expensive on
 large volumes. Sizes exclude backups and symlinks, can change during a scan
 and are null if a directory cannot be read. With persistence disabled,
 the endpoint skips the scan and reports zero bytes.
+
+## Strict verification in 4.17.0-beta.1
+
+Scheduled backups automatically use strict checks before publishing a
+new copy or pruning older ones. For offline operations, opt in with
+`--strict`. Without it, the original inventory and SHA-256 checks still
+work for legacy backups and encrypted files without a key.
+
+Use the [beta.1 image](../README.md#test-4170-beta1-locally) and select
+the volume to back up. Pause writers, wait for stack operations, flush
+pending changes, then stop the service. Use a new backup name and an empty
+restore directory. For encrypted snapshots, export the original
+`LOCALSTACK_SNAPSHOT_KEY` and include the encrypted Compose override
+shown in the comment.
+
+```bash
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-beta.1
+compose_files=(-f docker-compose.yml)
+# For encrypted data, also run the following line.
+# compose_files+=(-f docker-compose.encrypted.yml)
+docker compose "${compose_files[@]}" stop localstack
+backup_path="/var/lib/localstack/backups/beta-$(date -u +%Y%m%dT%H%M%SZ)"
+restore_dir=$(mktemp -d "$PWD/restore-XXXXXXXX")
+beta_state_tool() {
+  docker compose "${compose_files[@]}" run --rm --no-deps -T \
+    -v "$restore_dir:/restore" --entrypoint /opt/code/localstack/.venv/bin/python \
+    localstack -m localstack.state.backup "$@"
+}
+beta_state_tool backup --strict /var/lib/localstack/state "$backup_path"
+beta_state_tool verify --strict "$backup_path"
+beta_state_tool restore --strict "$backup_path" /restore/state
+```
+
+The original volume remains selected. To test the restored copy, set
+`LOCALSTACK_VOLUME_DIR="$restore_dir"` in the environment before starting
+Compose with the same image and encryption settings.
+
+Strict checks require matching primary and mirror files for recognized
+service snapshots, valid checksums, and the correct key for encrypted
+records. Start the matching services to migrate old snapshots before using
+strict mode. The tool checks S3 bodies and multipart data against their
+content hashes, checks that Lambda ZIP references exist in S3 metadata,
+and runs SQLite quick checks on DynamoDB databases. A recorded CloudFormation
+operation in progress prevents strict publication or restore. Use a completed
+backup for recovery. Verification never repairs the source.
+
+A successful check cannot prove a service directory was never lost or
+guarantee a single point in time across services. Keep an independent
+backup and verify the restored application.
 
 ## Automatic backups and retention
 
@@ -221,7 +272,9 @@ docker compose exec localstack ls -lt /var/lib/localstack/backups/scheduled
 ```
 
 The status reports the latest published name and failure count for this
-process. The directory appears on the first backup attempt. Each successful
+process. Beta.1 also reports UTC `last_success_at`, `last_failure_at` and a
+[redacted error category](persistence-troubleshooting.md#backup-diagnostics-in-beta1).
+Successful publication clears the error category and retains the history. The directory appears on the first backup attempt. Each successful
 run creates a UTC timestamped directory under
 `/var/lib/localstack/backups/scheduled/` and then prunes older automatic
 copies, including those from prior runs. Manual backups are left alone.
@@ -249,7 +302,7 @@ the chosen scheduled directory. Keep the same key for encrypted snapshots.
 
 Stop LocalStack first. Select a new, unused destination directory and
 retain the original volume until you have checked the restored resources.
-The restore command verifies the backup before copying it. Use 4.16.0 for
+The restore command verifies the backup before copying it. For this stable example, use 4.16.0 for
 the restore command even if the previous image lacks a backup tool. For
 rollback, switch to the original image and encryption settings **after**
 restoring the files and **before** starting the container. Writes made
@@ -287,10 +340,10 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building alpha.5](../README.md#test-4170-alpha5-locally).
+Run from the repository root after [building beta.1](../README.md#test-4170-beta1-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.5
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-beta.1
 bash scripts/test_persistence.sh
 ```
 

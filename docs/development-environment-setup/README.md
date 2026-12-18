@@ -49,14 +49,14 @@ The basic steps include:
 Build the local release image from the repository root.
 
 ```bash
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.17.0a5 -t nimbora-community:4.17.0-alpha.5 .
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.17.0b1 -t nimbora-community:4.17.0-beta.1 .
 ```
 
 ### Additional Dependencies for running LocalStack in Host Mode
 
 In host mode, additional dependencies (e.g., Java) are required for developing certain AWS-emulated services (e.g., DynamoDB).
 The required dependencies vary depending on the service, [Configuration](https://docs.localstack.cloud/references/configuration/), operating system, and system architecture (i.e., x86 vs ARM).
-Refer to the [Dockerfile](../../Dockerfile) and our [package installer LPM](Concepts/index.md#packages-and-installers) for more details.
+Refer to the [Dockerfile](../../Dockerfile) and our [package installer LPM](../localstack-concepts/README.md#packages-and-installers) for more details.
 
 #### Root Permissions
 

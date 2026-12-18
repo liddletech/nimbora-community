@@ -4,6 +4,13 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.17.0-beta.1
+
+- Validate snapshot pairs, encryption, S3 data, Lambda archive references and DynamoDB databases before rotating scheduled backups. Skip snapshots of active CloudFormation deployments.
+- Add optional `--strict` checks to offline backup, verification and restore. Report recent failures and recovery times without exposing resource data.
+- Check restored CloudFormation log group references alongside SSM parameters and SQS queues.
+- Update Guava in the Kinesis client and refresh six existing Python dependencies. See the [image report](docs/IMAGE-REPORTS.md#4170-beta1-dependency-review).
+
 ## 4.17.0-alpha.5
 
 - Persist CloudWatch Logs groups, streams, events, tags and retention settings.

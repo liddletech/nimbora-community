@@ -27,7 +27,8 @@ before each milestone tag.
 
 ### CloudFormation persistence acceptance criteria
 
-See [alpha.5 verification and recovery limits](docs/stack-and-log-persistence.md).
+Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4170-beta1) and verifies stack-managed log groups.
+See [verification and recovery limits](docs/stack-and-log-persistence.md).
 
 - [x] Define supported stack states and resource types. Preserve stack IDs, templates,
   parameters, tags, outputs, exports, events and logical-to-physical resource mappings.

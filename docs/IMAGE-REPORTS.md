@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4170-alpha5-locally). Then run:
+[build the release image](../README.md#test-4170-beta1-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.5
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-beta.1
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,25 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.17.0-beta.1 dependency review
+
+The AMD64 build updates the Kinesis client to checksum-pinned Guava
+33.7.2-jre and refreshes Werkzeug, requests, idna, joserfc, h2 and hpack.
+Local Trivy results on December 18, 2026 include repeated package findings.
+
+| Severity | Alpha.5 | Beta.1 | Beta.1 with a fix |
+| --- | ---: | ---: | ---: |
+| Critical | 0 | 0 | 0 |
+| High | 103 | 102 | 22 |
+| Medium | 223 | 217 | 9 |
+
+Of the 22 high findings with fixes, 21 require tar 8 outside npm's declared
+tar 7 range. One affects a bundled copy of setuptools 70.3.0. Review those
+packages again before RC. The remaining medium findings with fixes include
+AWS CLI, which shares a botocore version constraint with the emulator.
+Check SDK compatibility before changing that pin. Compare the hosted scan
+with these local results before publishing.
 
 ## 4.17.0-alpha.2 dependency changes
 
