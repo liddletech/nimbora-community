@@ -2,6 +2,30 @@
 
 [Configuration](persistence-configuration.md) · [Recovery and restore](persistence.md#restore-to-a-fresh-volume)
 
+## Backup diagnostics in beta.1
+
+```bash
+curl -fsS http://localhost:4566/_localstack/persistence | jq '.backups'
+```
+
+Compare `last_failure_at` and `last_success_at` in UTC. The scheduler retries
+at the next interval. Success clears `last_error` and keeps the previous
+failure time. The category excludes resource names, paths and key material.
+
+| Last error | What to check |
+| --- | --- |
+| `snapshot_integrity` | Check the original key, snapshot mirrors, S3 bodies and Lambda deployment files. Preserve the volume before attempting recovery. |
+| `database_integrity` | Check the DynamoDB database on a copy of the stopped volume. Restore a verified backup if needed. |
+| `state_changed` | Let stack operations finish and pause writes before retrying. |
+| `filesystem` | Check mount permissions and free space. |
+| `backup_failed` | Review container logs locally and redact sensitive details before sharing. |
+
+Service diagnostics also record the most recent load or save error time
+(`last_error_at`) and mirror recovery time (`last_recovery_at`). These
+timestamps describe events during the current process. For legacy plaintext
+snapshots, complete migration with the intended key before running
+[strict verification](persistence.md#strict-verification-in-4170-beta1).
+
 ## Start with the running container
 
 Run these commands from the repository root. The examples use Docker

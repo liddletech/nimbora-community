@@ -106,6 +106,11 @@ class StackPersistence:
             try:
                 if resource["Type"] == "AWS::SSM::Parameter":
                     clients.ssm.get_parameter(Name=props["Name"], WithDecryption=False)
+                elif resource["Type"] == "AWS::Logs::LogGroup":
+                    name = props["LogGroupName"]
+                    groups = clients.logs.describe_log_groups(logGroupNamePrefix=name)["logGroups"]
+                    if not any(group["logGroupName"] == name for group in groups):
+                        raise ValidationError(f"Cannot verify restored resource {logical_id}")
                 elif resource["Type"] == "AWS::SQS::Queue":
                     url = clients.sqs.get_queue_url(QueueName=props["QueueName"])["QueueUrl"]
                     if url != props["QueueUrl"]:

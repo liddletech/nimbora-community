@@ -25,6 +25,7 @@ template = {
             "Type": "AWS::SSM::Parameter",
             "Properties": {"Type": "String", "Name": parameter, "Value": {"Ref": "Mode"}},
         },
+        "Audit": {"Type": "AWS::Logs::LogGroup", "Properties": {"LogGroupName": "stack-audit"}},
         "Queue": {"Type": "AWS::SQS::Queue", "Properties": {"QueueName": "restart-managed"}},
     },
     "Outputs": {"QueueUrl": {"Value": {"Ref": "Queue"}, "Export": {"Name": "restart-url"}}},
@@ -42,7 +43,11 @@ def identity():
     resources = cfn.list_stack_resources(StackName=name)["StackResourceSummaries"]
     body = cfn.get_template(StackName=name)["TemplateBody"]
     assert (json.loads(body) if isinstance(body, str) else body) == template
-    assert len(resources) == 2
+    assert len(resources) == 3
+    assert (
+        logs.describe_log_groups(logGroupNamePrefix="stack-audit")["logGroups"][0]["logGroupName"]
+        == "stack-audit"
+    )
     assert stack["Parameters"][0]["ParameterValue"] == "****"
     assert stack["Tags"][0]["Value"] == "demo"
     url = sqs.get_queue_url(QueueName="restart-managed")["QueueUrl"]
@@ -81,6 +86,7 @@ else:
     data = json.loads(ssm.get_parameter(Name="/restart/identity")["Parameter"]["Value"])
     if phase == "deleted":
         assert not logs.describe_log_groups(logGroupNamePrefix=group)["logGroups"]
+        assert not logs.describe_log_groups(logGroupNamePrefix="stack-audit")["logGroups"]
         assert not cfn.list_exports()["Exports"]
         assert (
             cfn.describe_stacks(StackName=data["stack"])["Stacks"][0]["StackStatus"]

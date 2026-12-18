@@ -127,3 +127,20 @@ def test_cloudformation_disabled(monkeypatch):
     cfn = provider.CloudformationProviderV2()
     cfn.on_before_start()
     assert cfn.persistence is None
+
+
+def test_missing_log_group_rejects_prefix_match(stack, tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    from localstack.services.cloudformation.v2 import persistence
+
+    stack.resolved_resources["Audit"] = {
+        "Type": "AWS::Logs::LogGroup",
+        "Properties": {"LogGroupName": "demo"},
+    }
+    reader, store = restore(stack, tmp_path)
+    clients = Mock()
+    clients.logs.describe_log_groups.return_value = {"logGroups": [{"logGroupName": "demo-other"}]}
+    monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
+    with pytest.raises(ValidationError, match="Audit"):
+        reader.validate(store.stacks_v2[stack.stack_id])

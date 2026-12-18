@@ -359,3 +359,16 @@ def test_service_status_handles_unreadable_directory(tmp_path, persistence_statu
     assert services["sns"]["load_errors"] == 1
     assert services["sns"]["disk_bytes"] is None
     assert services["ssm"]["disk_bytes"] == 0
+
+
+def test_service_last_failure_redacts_data(tmp_path, persistence_status):
+    snapshot = JsonSnapshot(tmp_path / "logs" / "state.json")
+    snapshot.save({"message": "private-value"})
+    snapshot.path.write_bytes(b"private-value")
+    snapshot.mirror.write_bytes(b"{")
+    with pytest.raises(ValueError):
+        snapshot.load()
+    status = persistence_status()
+    assert status["services"]["logs"]["last_error"] == "load"
+    assert status["services"]["logs"]["last_error_at"]
+    assert "private-value" not in json.dumps(status)

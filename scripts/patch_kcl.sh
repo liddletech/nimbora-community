@@ -4,6 +4,7 @@ set -euo pipefail
 cd .venv/lib/python*/site-packages/amazon_kclpy/jars
 while read -r digest jar; do
     case "$jar" in
+        guava-*-jre.jar) group=com/google/guava; old=32.1.1-jre ;;
         netty-*) group=io/netty; old=4.2.16.Final ;;
         jackson-dataformat-*) group=com/fasterxml/jackson/dataformat; old=2.18.8 ;;
         jackson-*) group=com/fasterxml/jackson/core; old=2.18.8 ;;

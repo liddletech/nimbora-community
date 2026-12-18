@@ -54,11 +54,12 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.16.0`. Exported shell variables override values in `.env`.
 
-### Test 4.17.0-alpha.5 locally
+### Test 4.17.0-beta.1 locally
 
-This prerelease adds [CloudFormation and CloudWatch Logs persistence](docs/stack-and-log-persistence.md).
-It preserves stack history and resource mappings, along with log groups,
-streams and events. It also includes [Lambda](docs/lambda-persistence.md)
+Beta.1 adds [strict backup verification](docs/persistence.md#strict-verification-in-4170-beta1)
+and backup diagnostics across ten services. [CloudFormation](docs/stack-and-log-persistence.md)
+checks restored log groups, SSM parameters and SQS queues before changes.
+The image also includes [Lambda](docs/lambda-persistence.md)
 and [IAM](docs/iam-persistence.md) persistence. Use encrypted storage for
 deployment packages and enable JSON encryption to protect stack parameters,
 logs and environment variables and retain IAM access keys.
@@ -67,12 +68,12 @@ The image targets Linux AMD64. Build it from the repository root
 and select a separate data directory for testing.
 
 ```bash
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.17.0a5 -t nimbora-community:4.17.0-alpha.5 .
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-alpha.5
-export LOCALSTACK_VOLUME_DIR=./volume-alpha PERSISTENCE=1
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.17.0b1 -t nimbora-community:4.17.0-beta.1 .
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-beta.1
+export LOCALSTACK_VOLUME_DIR=./volume-beta PERSISTENCE=1
 ```
 
-Follow the quickstart below. The image reports the Python package version `4.17.0a5`
+Follow the quickstart below. The image reports the Python package version `4.17.0b1`
 at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).
