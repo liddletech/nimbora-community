@@ -25,7 +25,7 @@ curl -fsS --retry 30 --retry-all-errors --retry-delay 1 --max-time 5 \
 ## Try a restart
 
 The image includes `awslocal`. Store a sample SSM parameter, restart the
-container, and read it back. In 4.16.0, `awslocal` may display a deprecation
+container, and read it back. `awslocal` may display a deprecation
 warning before continuing. The final command should print `hello`.
 
 ```bash
@@ -47,7 +47,13 @@ volume to reuse the stored data.
 Persistence is opt-in. With `PERSISTENCE=1`, supported state includes
 SSM parameters, DynamoDB tables and items, S3 buckets and objects,
 Secrets Manager secrets, SQS queues and messages, and SNS topics and
-subscriptions. Use one running container per volume and synthetic test data.
+subscriptions. Version 4.17.0 adds IAM identities and policies, Lambda
+functions and code, CloudFormation v2 stacks and CloudWatch Logs groups,
+streams and events.
+
+Use one running container per volume and synthetic test data. Enable
+snapshot encryption to retain IAM access keys. Protect Lambda deployment
+packages and backups with encrypted storage.
 Optional JSON encryption leaves S3 object bodies and DynamoDB database files
 outside its coverage.
 
@@ -58,7 +64,7 @@ for service limitations, save strategies, backups, restore and upgrade instructi
 
 - `latest` follows the current stable release.
 - Pin a [versioned tag](https://hub.docker.com/r/liddletech/nimbora-community/tags)
-  for repeatable builds. Back up your volume before upgrading.
+  such as `liddletech/nimbora-community:4.17.0` for repeatable builds. Back up your volume before upgrading.
 - Test alpha, beta and RC images with separate volumes.
 
 [Source and Compose setup](https://github.com/liddletech/nimbora-community) ·

@@ -1,6 +1,6 @@
 # CloudFormation and CloudWatch Logs persistence
 
-Nimbora-Community 4.17.0-alpha.5 introduced both services to the
+Nimbora-Community 4.17.0 adds both services to the
 [persistence framework](persistence.md). Set `PERSISTENCE=1` and keep the
 same volume across container replacements. Use one running instance per
 volume. The default CloudFormation v2 engine supports this feature.
@@ -8,11 +8,11 @@ If you set `SERVICES`, include the services that own your stack resources.
 
 ## Verify a restart
 
-After [building RC.1](../README.md#test-4170-rc1-locally), run these
+After [building 4.17.0](../README.md#test-4170-locally), run these
 commands from the repository root. Both tests use temporary volumes.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0
 unset SEED_IMAGE ALPHA_IMAGE SEED_ENCRYPTED EXPECTED_RUNTIME_VERSION
 bash scripts/test_persistence.sh
 ```
@@ -56,7 +56,7 @@ services own the actual resources. Restore the entire volume together.
   never replays the deployment. Further changes to that interrupted stack
   are blocked. Recover from a consistent backup taken before the operation.
 - Before modifying a restored stack, the provider checks SSM parameter names,
-  SQS queue URLs and, from beta.1, exact log group names against the local services. Missing resources or a changed
+  SQS queue URLs and exact log group names against the local services. Missing resources or a changed
   queue URL stop the operation. Check the service configuration and restore
   the matching backup. A replacement with the same name or URL cannot be
   distinguished from the original by these checks.

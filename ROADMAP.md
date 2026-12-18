@@ -29,12 +29,19 @@ before each milestone tag.
 
 - [x] Verify the [beta.1 release](https://github.com/liddletech/nimbora-community/releases/tag/v4.17.0-beta.1), image digest and four report assets.
 - [x] Verify fresh recovery and encrypted upgrades from 4.16.0 and beta.1, including rollback.
-- [ ] Review post-merge CI and the [RC.1 preview](docs/RELEASING.md#preview-4170-rc1) before tagging.
-- [ ] Verify the published RC.1 digest and assets before stable promotion.
+- [x] Review post-merge CI and the [RC.1 preview](https://github.com/liddletech/nimbora-community/actions/runs/50370371746) before tagging.
+- [x] Verify the published RC.1 digest and assets before stable promotion.
+
+### Stable promotion
+
+- [ ] Verify the stable preview on `release/4.17.0` and merge into `main` with a merge commit.
+- [ ] Confirm CI on the merge commit before tagging. Verify the published image digest, `latest` and all four report assets.
+- [ ] Publish the reviewed [Docker Hub overview](DOCKER.md) and check the public page.
+- [ ] Create `release/4.18.0` from the stable tag for the next Dependabot cycle.
 
 ### CloudFormation persistence acceptance criteria
 
-Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4170-beta1) and verifies stack-managed log groups.
+Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4170) and verifies stack-managed log groups.
 See [verification and recovery limits](docs/stack-and-log-persistence.md).
 
 - [x] Define supported stack states and resource types. Preserve stack IDs, templates,

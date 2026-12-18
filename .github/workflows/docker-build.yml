@@ -32,7 +32,7 @@ jobs:
     outputs:
       image_id: ${{ steps.package.outputs.image_id }}
     env:
-      LOCALSTACK_IMAGE: nimbora-community:4.17.0-rc.1
+      LOCALSTACK_IMAGE: nimbora-community:4.17.0
     steps:
       - uses: actions/checkout@v7
         with:

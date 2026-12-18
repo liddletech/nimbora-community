@@ -20,6 +20,14 @@ Dependabot updates must originate in this repository. The policy checks
 branch names and provenance. Maintainers review the version changes,
 release contents and testing evidence before merging.
 
+## Stable handoff
+
+The final adjustments on `feature/4.17.0-rc.2` build stable 4.17.0. Merge
+them into `release/4.17.0` and run the stable preview there. Promote the
+release branch to `main` with a merge commit. After publishing from that
+commit, create `release/4.18.0` from `v4.17.0` so both Dependabot version
+update entries have a target. Keep `main` as the default branch.
+
 ## First rollout after 4.16.0
 
 1. Publish `release/4.17.0` from `v4.16.0` and open the alpha.1 PR

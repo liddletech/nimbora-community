@@ -6,11 +6,11 @@ Nimbora-Community is an independently maintained fork of
 [LocalStack Community Edition](https://github.com/localstack/localstack)
 based on version 4.14.0. It runs AWS-compatible services in Docker for
 local development, integration testing and CI. Built-in persistence lets
-you reuse test data across container restarts.
+you reuse test data across container restarts. Version 4.17.0 adds [IAM](docs/iam-persistence.md), [Lambda](docs/lambda-persistence.md), [CloudFormation and CloudWatch Logs](docs/stack-and-log-persistence.md).
 
 LiddleTech maintains this fork independently of the upstream LocalStack project.
 
-## Persistence in 4.16.0
+## Persistence in 4.17.0
 
 Nimbora-Community can preserve [SSM parameters](docs/ssm-persistence.md), [DynamoDB tables](docs/dynamodb-persistence.md), [S3 buckets and objects](docs/s3-persistence.md), [Secrets Manager secrets](docs/secretsmanager-persistence.md), and [SQS queues and SNS topics](docs/messaging-persistence.md) across container restarts.
 
@@ -18,7 +18,7 @@ Select the published image or a local build, then enable
 `PERSISTENCE=1` in Docker Compose. Keep the same
 volume mounted at `/var/lib/localstack` when recreating the container.
 
-- Save changes immediately by default, or configure scheduled, shutdown or manual saves for SSM, Secrets Manager, SQS and SNS.
+- Save changes immediately by default, or configure scheduled, shutdown or manual saves for all supported services except S3 and DynamoDB.
 - Recover damaged JSON snapshots from mirrored copies and optionally encrypt snapshots with AES-256-GCM.
 - Schedule backups with configurable retention and monitor per-service statistics at `/_localstack/persistence`.
 
@@ -38,7 +38,7 @@ before starting the new image.
 ```bash
 git clone https://github.com/liddletech/nimbora-community.git
 cd nimbora-community
-docker pull liddletech/nimbora-community:4.16.0
+docker pull liddletech/nimbora-community:4.17.0
 ```
 
 Create a `.env` file in the repository root with the following settings.
@@ -46,17 +46,17 @@ If the file already exists, update the matching entries and keep your
 existing volume path.
 
 ```dotenv
-LOCALSTACK_IMAGE=liddletech/nimbora-community:4.16.0
+LOCALSTACK_IMAGE=liddletech/nimbora-community:4.17.0
 PERSISTENCE=1
 LOCALSTACK_VOLUME_DIR=./volume
 ```
 
 Run `docker compose config --images` and confirm it prints
-`liddletech/nimbora-community:4.16.0`. Exported shell variables override values in `.env`.
+`liddletech/nimbora-community:4.17.0`. Exported shell variables override values in `.env`.
 
-### Test 4.17.0-rc.1 locally
+### Test 4.17.0 locally
 
-RC.1 includes [strict backup verification](docs/persistence.md#strict-verification-in-4170-beta1)
+The image includes [strict backup verification](docs/persistence.md#strict-verification-in-4170)
 and backup diagnostics across ten services. [CloudFormation](docs/stack-and-log-persistence.md)
 checks restored log groups, SSM parameters and SQS queues before changes.
 The image also includes [Lambda](docs/lambda-persistence.md)
@@ -68,17 +68,17 @@ The image targets Linux AMD64. Build it from the repository root
 and select a separate data directory for testing.
 
 ```bash
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.17.0rc1 -t nimbora-community:4.17.0-rc.1 .
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-rc.1
-export LOCALSTACK_VOLUME_DIR=./volume-rc/4.17.0-rc.1 PERSISTENCE=1
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.17.0 -t nimbora-community:4.17.0 .
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0
+export LOCALSTACK_VOLUME_DIR=./volume-test/4.17.0 PERSISTENCE=1
 ```
 
-Follow the quickstart below. The image reports the Python package version `4.17.0rc1`
+Follow the quickstart below. The image reports the Python package version `4.17.0`
 at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).
 
-4.16.0 uses the first eligible system DNS resolver without a startup probe.
+4.17.0 uses the first eligible system DNS resolver without a startup probe.
 Set `DNS_SERVER` to choose a specific upstream, or `DNS_VERIFICATION_DOMAIN`
 to check discovered resolvers against a domain you control. With no upstream,
 the built-in DNS server can still resolve `localhost.localstack.cloud` and its
@@ -132,7 +132,7 @@ Upstream LocalStack UI clients include the following.
 
 ## Releases
 
-See the [4.16.0 release notes](CHANGELOG.md#4160), [GitHub releases](https://github.com/liddletech/nimbora-community/releases) and [next release roadmap](ROADMAP.md).
+See the [4.17.0 release notes](CHANGELOG.md#4170), [GitHub releases](https://github.com/liddletech/nimbora-community/releases) and [next release roadmap](ROADMAP.md).
 
 ## Contributing
 

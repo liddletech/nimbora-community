@@ -1,7 +1,7 @@
-# IAM persistence in 4.17.0-alpha.3
+# IAM persistence in 4.17.0
 
-Use the [local RC.1 build](../README.md#test-4170-rc1-locally) and a
-separate volume. The 4.16.0 stable image supports six other services.
+Use the [local 4.17.0 build](../README.md#test-4170-locally) and a
+separate volume. 4.16.0 predates IAM persistence.
 IAM state is shared across regions within an AWS partition and account.
 
 ## Recreate the container
@@ -9,8 +9,8 @@ IAM state is shared across regions within an AWS partition and account.
 Run these commands from the repository root in one shell with port 4566 free.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-rc.1
-export LOCALSTACK_VOLUME_DIR=./volume-rc/4.17.0-rc.1 PERSISTENCE=1
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0
+export LOCALSTACK_VOLUME_DIR=./volume-test/4.17.0 PERSISTENCE=1
 export SNAPSHOT_SAVE_STRATEGY=ON_REQUEST
 docker compose up -d --wait localstack
 iam_demo() { docker compose exec -T localstack awslocal iam "$@"; }
