@@ -251,14 +251,12 @@ def test_encrypted_burst_seals_only_latest_revision(tmp_path, monkeypatch):
 
 @pytest.fixture
 def persistence_status(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-
     from localstack import config
     from localstack.services.internal import PersistenceResource
     from localstack.state import persistence, snapshot_io
 
     monkeypatch.setattr(config, "PERSISTENCE", True)
-    monkeypatch.setattr(config, "dirs", SimpleNamespace(data=str(tmp_path)))
+    monkeypatch.setattr(config.dirs, "data", str(tmp_path))
     monkeypatch.setattr(snapshot_io, "_stats", {})
     monkeypatch.setattr(snapshot_io, "_service_stats", {})
     monkeypatch.setattr(persistence, "_deferred", {})
@@ -279,7 +277,18 @@ def test_service_counters_and_disk_usage(tmp_path, persistence_status):
     (tmp_path / "sns").symlink_to(db.parent)
     status = persistence_status()
     services = status["services"]
-    assert set(services) == {"ssm", "secretsmanager", "sns", "sqs", "s3", "dynamodb"}
+    assert set(services) == {
+        "ssm",
+        "secretsmanager",
+        "sns",
+        "sqs",
+        "s3",
+        "dynamodb",
+        "iam",
+        "lambda",
+        "logs",
+        "cloudformation",
+    }
     ssm = services["ssm"]
     assert ssm["saves"] == ssm["loads"] == ssm["recoveries"] == 1
     assert ssm["last_snapshot_bytes"] == first.path.stat().st_size
@@ -350,3 +359,16 @@ def test_service_status_handles_unreadable_directory(tmp_path, persistence_statu
     assert services["sns"]["load_errors"] == 1
     assert services["sns"]["disk_bytes"] is None
     assert services["ssm"]["disk_bytes"] == 0
+
+
+def test_service_last_failure_redacts_data(tmp_path, persistence_status):
+    snapshot = JsonSnapshot(tmp_path / "logs" / "state.json")
+    snapshot.save({"message": "private-value"})
+    snapshot.path.write_bytes(b"private-value")
+    snapshot.mirror.write_bytes(b"{")
+    with pytest.raises(ValueError):
+        snapshot.load()
+    status = persistence_status()
+    assert status["services"]["logs"]["last_error"] == "load"
+    assert status["services"]["logs"]["last_error_at"]
+    assert "private-value" not in json.dumps(status)

@@ -14,7 +14,18 @@ from pathlib import Path
 from threading import RLock
 
 LOG = logging.getLogger(__name__)
-_SERVICES = ("ssm", "dynamodb", "s3", "secretsmanager", "sqs", "sns")
+_SERVICES = (
+    "ssm",
+    "dynamodb",
+    "s3",
+    "secretsmanager",
+    "sqs",
+    "sns",
+    "iam",
+    "lambda",
+    "logs",
+    "cloudformation",
+)
 _stats: dict = {}
 _service_stats: dict[str, dict] = {}
 _stats_lock = RLock()
@@ -62,6 +73,9 @@ def snapshot_status(root: Path | None = None, pending: Collection[str] = ()) -> 
                 "last_save_ms": None,
                 "last_snapshot_bytes": None,
                 "last_save_at": None,
+                "last_error": None,
+                "last_error_at": None,
+                "last_recovery_at": None,
                 "pending": name in pending,
                 **_service_stats.get(name, {}),
             }
@@ -87,6 +101,11 @@ def _count(service: str, event: str, **measurements) -> None:
             counters.update(measurements)
             if event == "saves":
                 counters["last_save_at"] = datetime.now(UTC).isoformat()
+            elif event in {"load_errors", "save_errors"}:
+                counters["last_error"] = event.removesuffix("_errors")
+                counters["last_error_at"] = datetime.now(UTC).isoformat()
+            elif event == "recoveries":
+                counters["last_recovery_at"] = datetime.now(UTC).isoformat()
 
 
 class SnapshotCorrupt(ValueError):
@@ -138,6 +157,10 @@ class JsonSnapshot:
             self._cipher = AESGCM(key)
         self._aad = f"{version}/{path.parent.name}/{path.name}".encode()
 
+    @property
+    def encrypted(self) -> bool:
+        return self._cipher is not None
+
     def _encode(self, payload: bytes) -> bytes:
         """Wrap a frozen JSON payload once per disk write."""
         if self._cipher:
@@ -184,6 +207,13 @@ class JsonSnapshot:
             raise SnapshotCorrupt("Invalid snapshot state")
         upgrade = "sha256" not in record or (self._cipher is not None and "encrypted" not in record)
         return state, upgrade
+
+    def verify_copy(self) -> dict:
+        """Decode a staged snapshot without repairing, upgrading or counting a service load."""
+        state, upgrade = self._decode(self.path.read_bytes())
+        if upgrade:
+            raise SnapshotCorrupt("Snapshot needs migration before strict verification")
+        return state
 
     def load(self) -> dict | None:
         with self._lock:

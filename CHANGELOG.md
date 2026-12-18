@@ -4,6 +4,61 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.17.0
+
+- Add persistence for IAM, Lambda, CloudFormation v2 and CloudWatch Logs, bringing the total to ten services. Restored stacks check supported resource references before changes.
+- Verify scheduled backups before rotation. Add optional `--strict` checks for offline backup, verification and restore, plus redacted failure categories and UTC recovery times.
+- Refresh Python and Kinesis dependencies. See the [image reports](docs/IMAGE-REPORTS.md).
+- [Back up existing volumes](docs/persistence.md#build-and-upgrade) before upgrading. Keep the original encryption key. Roll back by restoring the pre-upgrade backup to a fresh volume with the previous image.
+- Review [IAM credential handling](docs/iam-persistence.md), [Lambda deployment storage](docs/lambda-persistence.md) and [stack recovery limits](docs/stack-and-log-persistence.md). Linux AMD64 remains the supported platform.
+
+## 4.17.0-rc.1
+
+- Freeze the ten-service persistence feature set from beta.1 for release testing.
+- Update the [release checklist](https://github.com/liddletech/nimbora-community/blob/v4.17.0-rc.1/docs/RELEASING.md#preview-4170-rc1) to test encrypted upgrades and rollback from both 4.16.0 and 4.17.0-beta.1.
+- Keep the stable Compose default on 4.16.0. Use a separate volume when [testing RC.1](https://github.com/liddletech/nimbora-community/blob/v4.17.0-rc.1/README.md#test-4170-rc1-locally).
+
+## 4.17.0-beta.1
+
+- Validate snapshot pairs, encryption, S3 data, Lambda archive references and DynamoDB databases before rotating scheduled backups. Skip snapshots of active CloudFormation deployments.
+- Add optional `--strict` checks to offline backup, verification and restore. Report recent failures and recovery times without exposing resource data.
+- Check restored CloudFormation log group references alongside SSM parameters and SQS queues.
+- Update Guava in the Kinesis client and refresh six existing Python dependencies. See the [image report](docs/IMAGE-REPORTS.md#4170-beta1-dependency-review).
+
+## 4.17.0-alpha.5
+
+- Persist CloudWatch Logs groups, streams, events, tags and retention settings.
+- Restore CloudFormation v2 stacks and verify SSM and SQS references before changes.
+- Mask resolved NoEcho values and mark interrupted operations failed without replay.
+- Extend backup and recovery tests to ten services and verify Lambda logs across restarts.
+- See [storage, recovery and limitations](docs/stack-and-log-persistence.md).
+
+## 4.17.0-alpha.4
+
+- Restore Lambda functions, ZIP packages, versions, aliases, tags, permissions and IAM role references.
+- Extend backup and recovery tests to eight services and verify invocation after container recreation.
+- See [Lambda persistence](docs/lambda-persistence.md) for storage requirements and exclusions.
+
+## 4.17.0-alpha.3
+
+- Persist IAM identities, policies, memberships, roles and instance profiles by account and partition.
+- Restore long-lived IAM user access keys only with snapshot encryption enabled.
+
+## 4.17.0-alpha.2
+
+- Refresh Debian packages, npm tar, the Lambda runtime and Jackson for Kinesis and JSONata.
+- Retry Maven downloads through a second mirror and verify every replacement JAR.
+- Extend offline image checks for npm, Lambda runtime integrity and JSON processing.
+
+## 4.17.0-alpha.1
+
+- Start the milestone branch workflow for 4.17.0 and prepare Dependabot
+  routing for Docker and GitHub Actions version updates.
+- Replace the upstream Docker Hub overview with a Nimbora-Community
+  quickstart. Check release documentation in CI and review it before tagging.
+- Test encrypted upgrades and rollback from 4.16.0. Compose stays on
+  4.16.0 and the prerelease remains Linux AMD64 only.
+
 ## 4.16.0
 
 - Use `liddletech/nimbora-community:4.16.0` by default in Compose on Linux AMD64.

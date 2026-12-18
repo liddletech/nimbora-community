@@ -3,7 +3,9 @@ import json
 import logging
 import re
 from collections import defaultdict
+from collections.abc import Callable
 from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import urlencode
 
 from localstack import config
@@ -115,6 +117,7 @@ from localstack.services.cloudformation.provider import (
 )
 from localstack.services.cloudformation.stores import (
     CloudFormationStore,
+    cloudformation_stores,
     get_cloudformation_store,
 )
 from localstack.services.cloudformation.v2.entities import (
@@ -123,8 +126,10 @@ from localstack.services.cloudformation.v2.entities import (
     StackInstance,
     StackSet,
 )
+from localstack.services.cloudformation.v2.persistence import StackPersistence
 from localstack.services.cloudformation.v2.types import EngineParameter, engine_parameter_value
 from localstack.services.plugins import ServiceLifecycleHook
+from localstack.state.persistence import service_snapshot
 from localstack.utils.collections import select_attributes
 from localstack.utils.numbers import is_number
 from localstack.utils.strings import short_uid
@@ -224,11 +229,34 @@ def find_stack_instance(stack_set: StackSet, account: str, region: str) -> Stack
 
 
 class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
+    persistence: StackPersistence | None = None
+
+    def _start_stack_worker(self, stack: Stack, worker: Callable) -> None:
+        persistence = self.persistence
+        if not persistence:
+            start_worker_thread(worker)
+            return
+
+        persistence.save(stack)
+
+        def run(*args):
+            try:
+                worker(*args)
+            finally:
+                persistence.save(stack)
+
+        start_worker_thread(run)
+
     def on_before_start(self):
         # TODO: make sure to bring `_validate_config` from the base class when removing it
         # as this ensures we have a valid CFN_NO_WAIT_ITERATIONS value
         super().on_before_start()
         self._log_create_issue_info()
+        if config.PERSISTENCE:
+            self.persistence = StackPersistence(
+                service_snapshot(Path(config.dirs.data) / "cloudformation" / "state.json")
+            )
+            self.persistence.load(cloudformation_stores)
 
     def _log_create_issue_info(self):
         base = "https://github.com/localstack/localstack/issues/new"
@@ -656,6 +684,8 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
         if not change_set.update_model:
             raise RuntimeError("Programming error: no update graph found for change set")
 
+        if self.persistence:
+            self.persistence.validate(change_set.stack)
         change_set.set_execution_status(ExecutionStatus.EXECUTE_IN_PROGRESS)
         # propagate the tags as this is done during execution
         change_set.stack.tags = change_set.tags
@@ -704,7 +734,7 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
                 change_set.set_execution_status(ExecutionStatus.EXECUTE_FAILED)
                 change_set.stack.deletion_time = datetime.now(tz=UTC)
 
-        start_worker_thread(_run)
+        self._start_stack_worker(change_set.stack, _run)
 
         return ExecuteChangeSetOutput()
 
@@ -719,12 +749,10 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
                 ParameterValue=resolved_parameter.get("given_value")
                 or resolved_parameter.get("default_value"),
             )
-            if resolved_value := resolved_parameter.get("resolved_value"):
-                parameter["ResolvedValue"] = resolved_value
-
-            # TODO :what happens to the resolved value?
             if resolved_parameter.get("no_echo", False):
                 parameter["ParameterValue"] = "****"
+            elif resolved_value := resolved_parameter.get("resolved_value"):
+                parameter["ResolvedValue"] = resolved_value
             result.append(parameter)
 
         return result
@@ -967,6 +995,8 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
             previous_update_model=None,
         )
         if change_set.status == ChangeSetStatus.FAILED:
+            if self.persistence:
+                self.persistence.save(stack)
             return CreateStackOutput(StackId=stack.stack_id)
 
         stack.processed_template = change_set.processed_template
@@ -1006,7 +1036,7 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
                 )
                 stack.set_stack_status(StackStatus.CREATE_FAILED)
 
-        start_worker_thread(_run)
+        self._start_stack_worker(stack, _run)
 
         return CreateStackOutput(StackId=stack.stack_id)
 
@@ -1529,6 +1559,8 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
             raise StackNotFoundError(stack_name)
 
         stack.enable_termination_protection = enable_termination_protection
+        if self.persistence:
+            self.persistence.save(stack)
         return UpdateTerminationProtectionOutput(StackId=stack.stack_id)
 
     @handler("UpdateStack", expand=False)
@@ -1599,6 +1631,8 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
                 f"Stack:{stack.stack_id} is in {stack.status} state and can not be updated."
             )
 
+        if self.persistence:
+            self.persistence.validate(stack)
         # TODO: proper status modeling
         before_parameters = stack.resolved_parameters
         # TODO: reconsider the way parameters are modelled in the update graph process.
@@ -1651,6 +1685,7 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
                 # which was just deployed
                 stack.template = change_set.template
                 stack.template_body = change_set.template_body
+                stack.processed_template = change_set.processed_template
                 stack.resolved_parameters = change_set.resolved_parameters
                 stack.resolved_exports = {}
                 for output in result.outputs:
@@ -1664,7 +1699,7 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
                 )
                 stack.set_stack_status(StackStatus.UPDATE_FAILED)
 
-        start_worker_thread(_run)
+        self._start_stack_worker(stack, _run)
 
         return UpdateStackOutput(StackId=stack.stack_id)
 
@@ -1715,6 +1750,8 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
             stack.deletion_time = datetime.now(tz=UTC)
             return
 
+        if self.persistence:
+            self.persistence.validate(stack)
         stack.set_stack_status(StackStatus.DELETE_IN_PROGRESS)
 
         # create a dummy change set
@@ -1745,7 +1782,7 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
                 )
                 stack.set_stack_status(StackStatus.DELETE_FAILED)
 
-        start_worker_thread(_run)
+        self._start_stack_worker(stack, _run)
         return ExecuteChangeSetOutput()
 
     @handler("ListExports")

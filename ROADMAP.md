@@ -1,5 +1,59 @@
 # Nimbora-Community roadmap
 
+## 4.17.0 — Persistence and release documentation
+
+Target Linux AMD64. Keep `main` on the stable tag while developing on
+`release/4.17.0`. Follow the [branch rollout](docs/BRANCHING.md) for
+prereleases and stable promotion. Complete the [documentation review](docs/RELEASING.md#documentation-review-before-every-tag)
+before each milestone tag.
+
+| Proposed milestone | Deliverable |
+| --- | --- |
+| Alpha.1 | Verify branch protection, CI routing and Dependabot. Publish the [Docker Hub overview](DOCKER.md) for the current stable image. |
+| Alpha.2 | Review high-severity dependencies, prioritize available fixes and rescan the AMD64 image. |
+| Alpha.3 | Persist IAM users, roles, groups, policies and attachments. Define credential handling and encryption boundaries. |
+| Alpha.4 | Persist Lambda functions, code and configuration. Verify IAM role references after restart. |
+| Alpha.5 | Persist CloudWatch Logs groups, streams and events alongside CloudFormation stacks. Verify Lambda logging after restart and reconcile stack references to restored resources. |
+| Beta.1 | Improve backup, restore and diagnostics. Exercise all ten services together and test upgrades from 4.16.0. |
+| RC.1 | Freeze features, verify recovery and rollback, review documentation and run a release preview. |
+| Stable | Promote the reviewed release, confirm image digest and assets, and verify the Docker Hub overview. |
+
+### Alpha.2 security follow-up
+
+- [x] Compare the published alpha.1 image with the local alpha.2 build.
+  See [image reports](docs/IMAGE-REPORTS.md#4170-alpha2-dependency-changes).
+- [x] Review the hosted beta.1 scan after the Guava update. Track the remaining
+  tar and bundled setuptools findings in the [RC.1 scan](docs/IMAGE-REPORTS.md#4170-rc1-scan).
+
+### 4.17.0 release candidate checks
+
+- [x] Verify the [beta.1 release](https://github.com/liddletech/nimbora-community/releases/tag/v4.17.0-beta.1), image digest and four report assets.
+- [x] Verify fresh recovery and encrypted upgrades from 4.16.0 and beta.1, including rollback.
+- [x] Review post-merge CI and the [RC.1 preview](https://github.com/liddletech/nimbora-community/actions/runs/50370371746) before tagging.
+- [x] Verify the published RC.1 digest and assets before stable promotion.
+
+### Stable promotion
+
+- [ ] Verify the stable preview on `release/4.17.0` and merge into `main` with a merge commit.
+- [ ] Confirm CI on the merge commit before tagging. Verify the published image digest, `latest` and all four report assets.
+- [ ] Publish the reviewed [Docker Hub overview](DOCKER.md) and check the public page.
+- [ ] Create `release/4.18.0` from the stable tag for the next Dependabot cycle.
+
+### CloudFormation persistence acceptance criteria
+
+Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4170) and verifies stack-managed log groups.
+See [verification and recovery limits](docs/stack-and-log-persistence.md).
+
+- [x] Define supported stack states and resource types. Preserve stack IDs, templates,
+  parameters, tags, outputs, exports, events and logical-to-physical resource mappings.
+- [x] Recreate the container with an SSM parameter and SQS queue managed by one stack.
+  Verify the same stack and resource IDs, then update and delete the stack without
+  duplicate or orphaned resources.
+- [x] Test missing resources, interrupted operations and deleted stacks. Document
+  recovery behavior for unsupported resources and prevent unintended re-execution.
+- [x] Verify account and region isolation, persistence disabled, encryption, backups,
+  restore and rollback. Keep sensitive parameters out of diagnostics and test redaction.
+
 ## 4.16.0 — Rebranding phase
 
 [4.16.0](CHANGELOG.md#4160) targets Linux AMD64. See the
@@ -62,5 +116,6 @@ port 4566, environment variables, volume paths and saved data.
 
 ## Backlog
 
-- [ ] Evaluate Linux ARM64 support for a future release, including native
-  builds, per-platform persistence tests, SBOMs, scans and manifest checks.
+- [ ] Defer multi-architecture builds and publishing beyond 4.17.0. Include native
+  Linux ARM64 and AMD64 builds, per-platform persistence tests, SBOMs, scans
+  and combined manifest verification when this work resumes.

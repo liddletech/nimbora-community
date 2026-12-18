@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.16.0}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.17.0}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -22,7 +22,7 @@ python=/opt/code/localstack/.venv/bin/python
 
 start() {
     container=$(docker run --pull never -d --network none -v "$volume:/var/lib/localstack" \
-        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns \
+        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns,iam,lambda,logs,cloudformation \
         "${@:2}" "$1")
     for ((i=0; i<90; i++)); do
         if docker exec "$container" curl -fsS http://localhost:4566/_localstack/health >/dev/null 2>&1; then
@@ -50,10 +50,19 @@ offline() {
         -v "$original:/original" -v "$restored:/restored" "$image" "$@"
 }
 
+check_stack() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_stack_persistence.py"
+}
+
 exercise() {
+    case "$1" in
+        upgrade|recover|restart) check_stack "$1" ;;
+    esac
     docker exec -i "$container" "$python" - "$1" "${SEED_ENCRYPTED:-0}" "$image" "${EXPECTED_RUNTIME_VERSION:-}" <<'PY'
+import io
 import json
 import sys
+import zipfile
 from concurrent.futures import ThreadPoolExecutor
 import urllib.request
 from pathlib import Path
@@ -62,7 +71,7 @@ import boto3
 
 phase = sys.argv[1]
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.16.0" if sys.argv[3] == "nimbora-community:4.16.0" else "")
+expected_version = sys.argv[4] or ("4.17.0" if sys.argv[3] == "nimbora-community:4.17.0" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
@@ -108,22 +117,82 @@ else:
     if phase == "rollback":
         print("PASS rollback to original image")
         sys.exit(0)
+    # Stable seeds predate IAM snapshots. Create IAM resources on the upgraded image.
+    iam = session.client("iam", region_name=region, endpoint_url=endpoint)
+    if phase == "upgrade":
+        iam.create_user(UserName="demo", Tags=[{"Key": "env", "Value": "test"}])
+        iam.create_group(GroupName="team")
+        iam.add_user_to_group(GroupName="team", UserName="demo")
+        trust = {"Version": "2012-10-17", "Statement": [{"Effect": "Allow",
+                 "Principal": {"Service": "lambda.amazonaws.com"}, "Action": "sts:AssumeRole"}]}
+        iam.create_role(RoleName="worker", AssumeRolePolicyDocument=json.dumps(trust))
+        iam.create_instance_profile(InstanceProfileName="profile")
+        iam.add_role_to_instance_profile(InstanceProfileName="profile", RoleName="worker")
+        document = json.dumps({"Version": "2012-10-17", "Statement": [
+            {"Effect": "Allow", "Action": "s3:ListAllMyBuckets", "Resource": "*"}]})
+        arn = iam.create_policy(PolicyName="reader", PolicyDocument=document)["Policy"]["Arn"]
+        iam.create_policy_version(PolicyArn=arn, PolicyDocument=document, SetAsDefault=True)
+        iam.attach_group_policy(GroupName="team", PolicyArn=arn)
+        iam.attach_role_policy(RoleName="worker", PolicyArn=arn)
+        iam.put_user_policy(UserName="demo", PolicyName="inline", PolicyDocument=document)
+        access = iam.create_access_key(UserName="demo")["AccessKey"]
+        iam.update_access_key(UserName="demo", AccessKeyId=access["AccessKeyId"], Status="Inactive")
+    assert iam.get_group(GroupName="team")["Users"][0]["UserName"] == "demo"
+    assert iam.list_user_tags(UserName="demo")["Tags"][0]["Value"] == "test"
+    assert iam.list_user_policies(UserName="demo")["PolicyNames"] == ["inline"]
+    profile = iam.get_instance_profile(InstanceProfileName="profile")["InstanceProfile"]
+    assert profile["Roles"][0]["RoleId"] == iam.get_role(RoleName="worker")["Role"]["RoleId"]
+    arn = iam.list_attached_role_policies(RoleName="worker")["AttachedPolicies"][0]["PolicyArn"]
+    policy = iam.get_policy(PolicyArn=arn)["Policy"]
+    assert policy["DefaultVersionId"] == "v2" and policy["AttachmentCount"] == 2
+    assert iam.list_access_keys(UserName="demo")["AccessKeyMetadata"][0]["Status"] == "Inactive"
+    functions = session.client("lambda", region_name=region, endpoint_url=endpoint)
+    role = iam.get_role(RoleName="worker")["Role"]["Arn"]
+    if phase == "upgrade":
+        package = io.BytesIO()
+        with zipfile.ZipFile(package, "w") as archive:
+            archive.writestr("index.py", "def handler(event, context): return event")
+        functions.create_function(
+            FunctionName="demo", Runtime="python3.12", Role=role, Handler="index.handler",
+            Environment={"Variables": {"MODE": "demo"}}, Tags={"env": "test"},
+            Code={"ZipFile": package.getvalue()},
+        )
+    restored = functions.get_function(FunctionName="demo")
+    assert restored["Configuration"]["Role"] == role
+    assert restored["Configuration"]["Environment"]["Variables"] == {"MODE": "demo"}
+    assert restored["Tags"] == {"env": "test"}
+    # The isolated runner has no Docker socket. Check the deployment package directly.
+    from urllib.parse import urlsplit
+    location = urlsplit(restored["Code"]["Location"])
+    with urllib.request.urlopen(endpoint + location.path + "?" + location.query, timeout=10) as response:
+        with zipfile.ZipFile(io.BytesIO(response.read())) as archive:
+            assert archive.read("index.py") == b"def handler(event, context): return event"
     with urllib.request.urlopen(endpoint + "/_localstack/persistence") as response:
         status = json.load(response)
     print("Snapshot totals", status["snapshots"])
     services = status["services"]
-    assert set(services) == {"ssm", "dynamodb", "s3", "secretsmanager", "sns", "sqs"}
+    expected = {"ssm", "dynamodb", "s3", "secretsmanager", "sns", "sqs", "iam", "lambda", "logs", "cloudformation"}
+    if set(services) != expected:
+        raise RuntimeError(
+            f"{sys.argv[3]} reported {sorted(services)}, expected {sorted(expected)}. "
+            "Check LOCALSTACK_IMAGE and rebuild the current branch."
+        )
     for name, metrics in services.items():
         assert metrics["disk_bytes"] > 0, name
-        assert metrics["loads"] == 1, name
-        assert metrics["recoveries"] == (1 if phase == "recover" else 0), name
+        # Lambda has its own metadata snapshot plus a second S3 bucket for its code.
+        count = 2 if name == "s3" else 1
+        loads = (0 if name in {"iam", "lambda", "logs", "cloudformation"} else 1) if phase == "upgrade" else count
+        assert metrics["loads"] == loads, (name, metrics)
+        assert metrics["recoveries"] == (count if phase == "recover" else 0), name
+        if phase == "recover":
+            assert metrics["last_recovery_at"], name
         assert metrics["pending"] == (name in status["pending"])
     for event in ("loads", "saves", "recoveries"):
         assert sum(m[event] for m in services.values()) == status["snapshots"].get(event, 0)
     assert status["enabled"] and status["key_configured"]
-    assert status["snapshots"].get("recoveries", 0) == (6 if phase == "recover" else 0)
+    assert status["snapshots"].get("recoveries", 0) == (11 if phase == "recover" else 0)
     mirrors = list(Path("/var/lib/localstack/state").rglob("*.json.mirror"))
-    assert len(mirrors) == 6
+    assert len(mirrors) == 11
     for mirror in mirrors:
         assert "encrypted" in json.loads(mirror.read_bytes())
         assert mirror.read_bytes() == mirror.with_suffix("").read_bytes()
@@ -180,8 +249,10 @@ previous = status()["last_backup"]
 observed = set()
 for _ in range(60):
     time.sleep(1)
-    current = status()["last_backup"]
+    report = status()
+    current = report["last_backup"]
     if current and current != previous:
+        assert report["last_success_at"] and report["last_error"] is None, report
         observed.add(current)
     if len(observed) >= 3:
         break
@@ -197,10 +268,15 @@ if len(copies) != 2:
 print(copies[-1])
 PY
 )
-offline -m localstack.state.backup verify "$latest"
+strict() {
+    docker run --pull never --rm --network none --entrypoint "$python" \
+        -v "$original:/original:ro" -v "$restored:/restored" \
+        -e PERSISTENCE_KEY_FILE=/original/test-key "$image" -m localstack.state.backup "$@"
+}
+strict verify --strict "$latest"
 echo "PASS scheduled backup rotation"
 offline -m localstack.state.backup verify /original/before-upgrade
-offline -m localstack.state.backup restore "$latest" /restored/state
+strict restore --strict "$latest" /restored/state
 offline - <<'PY'
 import shutil
 from pathlib import Path
@@ -247,6 +323,9 @@ container=
 start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
 exercise restart
 stop
+start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
+check_stack deleted
+stop
 # Restore the pre-upgrade backup on its original image without reusing upgraded state.
 rollback=$(docker volume create)
 docker run --pull never --rm --network none --entrypoint "$python" \
@@ -261,4 +340,4 @@ volume=$rollback
 start "$seed" "${seed_options[@]}"
 exercise rollback
 stop
-echo "PASS all six services"
+echo "PASS all ten services"

@@ -9,7 +9,7 @@ on:
         description: 'Preview only. Enter the candidate tag including v'
         type: string
         required: true
-        default: v4.16.0
+        default: v4.17.0
 
 permissions:
   contents: read

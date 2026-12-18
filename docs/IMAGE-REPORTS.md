@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4160-locally). Then run:
+[build the release image](../README.md#test-4170-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.16.0
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,82 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.17.0 stable build
+
+The local Linux AMD64 scan on December 18, 2026 reported zero critical,
+102 high and 217 medium findings, matching the local RC.1 counts. Of these,
+22 high and nine medium findings had a listed fix. The hosted RC.1 preview
+reported zero critical, 100 high and 205 medium findings. Use the stable
+preview report for the promotion decision and check the published report
+against the release digest.
+
+## 4.17.0-rc.1 scan
+
+On December 18, 2026, the local AMD64 RC.1 scan matched the local beta.1
+scan by vulnerability ID, package, installed version, severity, available
+fix and occurrence count. Both reported zero critical, 102 high and 217
+medium findings. Of the 22 high findings with fixes, 21 affect tar and
+one affects bundled setuptools. The [beta.1 dependency review](#4170-beta1-dependency-review)
+describes the compatibility constraints. Compare the hosted RC.1 report
+with this baseline before tagging.
+
+## 4.17.0-beta.1 dependency review
+
+The AMD64 build updates the Kinesis client to checksum-pinned Guava
+33.7.2-jre and refreshes Werkzeug, requests, idna, joserfc, h2 and hpack.
+Local Trivy results on December 18, 2026 include repeated package findings.
+
+| Severity | Alpha.5 | Beta.1 | Beta.1 with a fix |
+| --- | ---: | ---: | ---: |
+| Critical | 0 | 0 | 0 |
+| High | 103 | 102 | 22 |
+| Medium | 223 | 217 | 9 |
+
+Of the 22 high findings with fixes, 21 require tar 8 outside npm's declared
+tar 7 range. One affects a bundled copy of setuptools 70.3.0.
+The remaining medium findings with fixes include
+AWS CLI, which shares a botocore version constraint with the emulator.
+Check SDK compatibility before changing that pin. Compare the hosted scan
+with these local results before publishing.
+
+## 4.17.0-alpha.2 dependency changes
+
+- The AMD64 Lambda runtime moves from v0.1.41-pre to v0.3.7. Verify the
+  [binary digest](../scripts/lambda-init.sha256) against the
+  [upstream release](https://github.com/localstack/lambda-runtime-init/releases/tag/v0.3.7)
+  when changing the version.
+- The image pins npm 12.2.3 and updates its bundled tar to 7.5.24 within
+  npm's declared range. Review this override when updating npm.
+- JSONata and Kinesis use Jackson 2.18.11. The Kinesis patch verifies
+  [Jackson](../scripts/kcl-jackson.sha256) and [Netty](../scripts/kcl-netty.sha256)
+  checksums. If Maven Central fails after retries, the installer tries the
+  Google mirror with the same digests. A checksum mismatch fails the build.
+- System pip 26.3.1 refreshes its bundled Python libraries. The Debian
+  build also upgrades installed libc, zstd and login packages.
+
+Run `bash scripts/test_runtime_dependencies.sh` against the local image
+before comparing the reports. The script checks the Lambda binary digest,
+npm packaging, JSONata evaluation, Kinesis JSON parsing and Netty TLS.
+
+### Local comparison on December 16, 2026
+
+Trivy 0.77.0 scanned the published alpha.1 image and the local AMD64
+alpha.2 build with the same advisory database. Counts represent affected
+package occurrences. Review the hosted scan again before publication.
+
+| Severity | Alpha.1 | Alpha.2 | Alpha.2 with a reported fix |
+| --- | ---: | ---: | ---: |
+| Critical | 0 | 0 | 0 |
+| High | 163 | 99 | 23 |
+| Medium | 234 | 178 | 15 |
+| Low | 822 | 813 | 5 |
+| Unknown | 75 | 74 | 0 |
+
+Of the 23 high findings with reported fixes, 21 require tar 8 outside
+npm 12.2.3's declared range. The others concern pip's vendored setuptools
+and Kinesis's Guava JAR. Trivy lists an Android Guava fix for the JRE
+artifact. Review upstream compatibility before replacing these components.
 
 ## 4.16.0 local scan
 

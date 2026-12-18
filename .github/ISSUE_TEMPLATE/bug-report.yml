@@ -43,7 +43,7 @@ body:
     value: |
       #### How are you starting Nimbora-Community (e.g., `bin/localstack` command, arguments, or `docker-compose.yml`)
 
-          docker run --rm -p 127.0.0.1:4566:4566 liddletech/nimbora-community:4.16.0
+          docker run --rm -p 127.0.0.1:4566:4566 liddletech/nimbora-community:4.17.0
 
       #### Client commands (e.g., AWS SDK code snippet, or sequence of "awslocal" commands)
 

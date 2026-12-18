@@ -9,6 +9,14 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
+from cryptography.exceptions import InvalidTag
+
+from localstack.state.snapshot_io import JsonSnapshot, SnapshotCorrupt
+
+
+class StateChanged(ValueError):
+    """The live volume changed while it was being copied."""
+
 
 class EmptyState(ValueError):
     """No persisted data to back up yet."""
@@ -51,19 +59,103 @@ def _copy(source: Path, target: Path, expected: dict[str, str]) -> None:
         raise ValueError("Copy failed integrity verification")
 
 
-def _validate_scheduled_copy(root: Path, hashes: dict[str, str]) -> None:
+def _check_objects(metadata: dict, bucket: Path, hashes: dict[str, str]) -> None:
+    if metadata.get("deleted"):
+        return
+    objects = [obj for obj in metadata["objects"] if "marker" not in obj]
+    objects.extend(part for upload in metadata["uploads"] for part in upload["parts"])
+    for item in objects:
+        digest = item["file"]
+        if (
+            not isinstance(digest, str)
+            or len(digest) != 64
+            or hashes.get(str(bucket / digest)) != digest
+        ):
+            raise SnapshotCorrupt("Missing or damaged S3 object or multipart data")
+
+
+_SNAPSHOTS = {
+    "ssm/parameters.json",
+    "dynamodb/metadata.json",
+    "secretsmanager/secrets.json",
+    "sqs/queues.json",
+    "sns/topics.json",
+    "iam/state.json",
+    "lambda/state.json",
+    "cloudformation/state.json",
+    "logs/state.json",
+}
+
+
+def _check_stacks(state: dict) -> None:
+    for regions in state.values():
+        for stacks in regions.values():
+            if any(stack["status"].endswith("_IN_PROGRESS") for stack in stacks.values()):
+                raise StateChanged("CloudFormation operation in progress")
+
+
+def _lambda_archives(state: dict) -> set[tuple[str, str]]:
+    archives = set()
+    for regions in state.values():
+        for functions in regions.values():
+            for function in functions.values():
+                for version in function["versions"].values():
+                    for item in (version, *version.get("layers", [])):
+                        if code := item.get("code"):
+                            archives.add((code["s3_bucket"], code["s3_key"]))
+    return archives
+
+
+def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
     """Reject torn snapshot pairs and invalid DynamoDB database copies."""
-    for name, digest in hashes.items():
+    # Read Lambda first to keep only the referenced keys in memory.
+    archives = set()
+    for name in sorted(hashes, key=lambda key: key != "lambda/state.json"):
+        digest = hashes[name]
         if name.endswith(".json.mirror") and hashes.get(name.removesuffix(".mirror")) != digest:
-            raise ValueError("Snapshot and mirror differ")
+            raise SnapshotCorrupt("Snapshot and mirror differ")
+        is_bucket = name.startswith("s3/") and Path(name).match("s3/*/metadata.json")
+        if name in _SNAPSHOTS or is_bucket:
+            if hashes.get(name + ".mirror") != digest:
+                raise SnapshotCorrupt("Missing or mismatched snapshot mirror")
+            try:
+                state = JsonSnapshot(root / name).verify_copy()
+                if name == "lambda/state.json":
+                    archives = _lambda_archives(state)
+                elif name == "cloudformation/state.json":
+                    _check_stacks(state)
+                elif is_bucket:
+                    bucket = Path(name).parent
+                    _check_objects(state, bucket, hashes)
+                    if archives:
+                        for obj in state.get("objects", []):
+                            if "file" in obj:
+                                archives.discard((bucket.name, obj["fields"]["key"]))
+            except InvalidTag:
+                raise SnapshotCorrupt(
+                    "Snapshot authentication failed. Check PERSISTENCE_KEY_FILE"
+                ) from None
+            except (StateChanged, SnapshotCorrupt):
+                raise
+            except ValueError as exc:
+                raise SnapshotCorrupt(
+                    "Invalid snapshot version or encryption configuration"
+                ) from exc
+            except (TypeError, KeyError, AttributeError) as exc:
+                raise SnapshotCorrupt("Invalid snapshot metadata") from exc
         if name.startswith("dynamodb/") and name.endswith(".db"):
-            uri = (root / name).as_uri() + "?immutable=1"
+            if not (root / name).stat().st_size:
+                raise sqlite3.DatabaseError("Empty DynamoDB database")
+            uri = (root / name).resolve().as_uri() + "?immutable=1"
             with closing(sqlite3.connect(uri, uri=True)) as database:
                 if database.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-                    raise ValueError("DynamoDB database integrity check failed")
+                    raise sqlite3.DatabaseError("DynamoDB database integrity check failed")
+
+    if archives:
+        raise SnapshotCorrupt("Missing Lambda deployment package in S3")
 
 
-def backup(source: Path, target: Path, *, scheduled: bool = False) -> None:
+def backup(source: Path, target: Path, *, scheduled: bool = False, strict: bool = False) -> None:
     """Publish a verified backup into a new directory after checking the source for changes."""
     _destination(source, target)
     expected = _inventory(source)
@@ -72,28 +164,36 @@ def backup(source: Path, target: Path, *, scheduled: bool = False) -> None:
         staged.mkdir(mode=0o700)
         _copy(source, staged / "state", expected)
         if _inventory(source) != expected:
-            raise ValueError("State changed during backup")
+            raise StateChanged("State changed during backup")
         manifest = {"version": 1, "files": expected}
+        if scheduled or strict:
+            _validate_copy(staged / "state", expected)
         if scheduled:
-            _validate_scheduled_copy(staged / "state", expected)
             manifest["scheduled"] = target.name
         (staged / "manifest.json").write_text(json.dumps(manifest))
         staged.rename(target)
 
 
-def verify(source: Path) -> dict[str, str]:
-    manifest = json.loads((source / "manifest.json").read_bytes())
-    if manifest["version"] != 1:
+def verify(source: Path, *, strict: bool = False) -> dict[str, str]:
+    path = source / "manifest.json"
+    if source.is_symlink() or path.is_symlink() or not path.is_file():
+        raise ValueError("Expected a backup directory with a regular manifest")
+    manifest = json.loads(path.read_bytes())
+    if not isinstance(manifest, dict) or not isinstance(manifest.get("files"), dict):
+        raise ValueError("Invalid backup manifest")
+    if manifest.get("version") != 1:
         raise ValueError("Unsupported backup version")
     if _inventory(source / "state") != manifest["files"]:
         raise ValueError("Backup integrity verification failed")
+    if strict:
+        _validate_copy(source / "state", manifest["files"])
     return manifest["files"]
 
 
-def restore(source: Path, target: Path) -> None:
+def restore(source: Path, target: Path, *, strict: bool = False) -> None:
     """Restore into a fresh state directory, leaving any existing volume untouched."""
     _destination(source, target)
-    expected = verify(source)
+    expected = verify(source, strict=strict)
     with tempfile.TemporaryDirectory(dir=target.parent) as temp:
         staged = Path(temp) / "state"
         _copy(source / "state", staged, expected)
@@ -106,6 +206,11 @@ def main() -> None:
     for action in (backup, verify, restore):
         command = commands.add_parser(action.__name__)
         command.set_defaults(action=action)
+        command.add_argument(
+            "--strict",
+            action="store_true",
+            help="Check snapshot pairs, encryption, S3 bodies and SQLite integrity",
+        )
         command.add_argument("source", type=Path)
         if action != verify:
             command.add_argument("target", type=Path)

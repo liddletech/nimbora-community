@@ -1,9 +1,8 @@
 # Branching for Nimbora-Community
 
-During 4.16.0 development, continue targeting `main`. The release policy
-warns about future restrictions. After the [stable release](RELEASING.md),
-keep `main` at the latest stable release and integrate each milestone on
-one active release branch.
+Keep `main` at the latest stable release and integrate each milestone on
+one active release branch. Start 4.17.0 from the commit tagged `v4.16.0`.
+Confirm the stable image and release assets before publishing prereleases.
 
 | Source example | Target | Purpose |
 | --- | --- | --- |
@@ -21,15 +20,25 @@ Dependabot updates must originate in this repository. The policy checks
 branch names and provenance. Maintainers review the version changes,
 release contents and testing evidence before merging.
 
+## Stable handoff
+
+The final adjustments on `feature/4.17.0-rc.2` build stable 4.17.0. Merge
+them into `release/4.17.0` and run the stable preview there. Promote the
+release branch to `main` with a merge commit. After publishing from that
+commit, create `release/4.18.0` from `v4.17.0` so both Dependabot version
+update entries have a target. Keep `main` as the default branch.
+
 ## First rollout after 4.16.0
 
-1. During final release preparation, set `target-branch: "release/4.17.0"`
-   in both entries in `.github/dependabot.yml`. Include this change in
-   the stable commit so `main` stays at the stable tag. Keep `main` as
-   the default branch.
-2. Confirm the 4.16.0 stable tag and image. Create `release/4.17.0` from
-   that commit before the next scheduled dependency update. Use a
-   reviewed hotfix for urgent stable dependency fixes.
+1. Publish `release/4.17.0` from `v4.16.0` and open the alpha.1 PR
+   against it. Keep `main` as the default branch.
+2. Both version-update entries in the alpha.1 Dependabot config target
+   `release/4.17.0`. The default branch still holds the 4.16.0 config.
+   Until a reviewed stable change carries the configuration to `main`,
+   review routine updates on a milestone branch and close superseded PRs.
+   For urgent security fixes, use a reviewed hotfix from `main` and sync it
+   into development. Security updates continue to target the default branch.
+   See [Dependabot configuration](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference#target-branch).
 3. Verify a docs-only PR and a runtime PR. Check that `unit`, `lint`,
    `persistence`, `validate-codeowners` and `release-policy` all appear.
    The path-filtered `script-tests` check stays optional.

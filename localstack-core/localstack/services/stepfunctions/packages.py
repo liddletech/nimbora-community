@@ -3,7 +3,7 @@ from localstack.packages.core import MavenPackageInstaller
 from localstack.packages.java import JavaInstallerMixin, java_package
 
 JSONATA_DEFAULT_VERSION = "0.9.7"
-JACKSON_DEFAULT_VERSION = "2.16.2"
+JACKSON_DEFAULT_VERSION = "2.18.11"
 
 JSONATA_JACKSON_VERSION_STORE = {JSONATA_DEFAULT_VERSION: JACKSON_DEFAULT_VERSION}
 

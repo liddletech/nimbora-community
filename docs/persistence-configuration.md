@@ -4,7 +4,7 @@
 
 ## Configure Compose
 
-Pull the [4.16.0 image](../README.md#install) first. From the
+Pull the [4.17.0 image](../README.md#install) first. From the
 repository root, copy the example once for a fresh installation.
 
 ```sh
@@ -13,7 +13,7 @@ docker compose config --images
 docker compose config --format json | jq '.services.localstack.environment | {PERSISTENCE, SNAPSHOT_SAVE_STRATEGY, SNAPSHOT_FLUSH_INTERVAL, PERSISTENCE_BACKUP_INTERVAL, PERSISTENCE_BACKUP_RETENTION}'
 ```
 
-The example enables persistence and selects `liddletech/nimbora-community:4.16.0`.
+The example enables persistence and selects `liddletech/nimbora-community:4.17.0`.
 If a file already exists, merge the values you need. Exported shell
 variables override `.env`. Keep the file local. Inspect the resolved image
 and volume before recreating an existing instance.
@@ -24,12 +24,12 @@ The defaults below apply without the example file or shell overrides.
 
 | Variable | Default | How it works |
 | --- | --- | --- |
-| `LOCALSTACK_IMAGE` | `liddletech/nimbora-community:4.16.0` | Override to test a local image. |
+| `LOCALSTACK_IMAGE` | `liddletech/nimbora-community:4.17.0` | Override to test a local image. |
 | `LOCALSTACK_VOLUME_DIR` | `./volume` | Host directory mounted at `/var/lib/localstack`. Keep it across recreations. |
 | `LOCALSTACK_DOCKER_NAME` | `nimbora-community` | Compose container name. Changing it leaves the port mappings unchanged. |
 | `DISABLE_EVENTS` | `1` | Disable built-in event reporting. Other network requests can still occur. |
 | `PERSISTENCE` | `0` | Set to `1` to load and save state. Disabling it leaves existing files in place. |
-| `SNAPSHOT_SAVE_STRATEGY` | `ON_REQUEST` | Selects when four services write pending JSON snapshots. |
+| `SNAPSHOT_SAVE_STRATEGY` | `ON_REQUEST` | Selects when configurable services write pending JSON snapshots. |
 | `SNAPSHOT_FLUSH_INTERVAL` | `15` | Positive whole seconds from the first pending change in SCHEDULED mode. |
 | `PERSISTENCE_BACKUP_INTERVAL` | `0` | Whole seconds between full backup attempts. Zero disables scheduling. Requires persistence. |
 | `PERSISTENCE_BACKUP_RETENTION` | `5` | Positive number of automatic copies to retain. Rotation follows a successful backup. |
@@ -53,7 +53,7 @@ still need protected storage.
 | `ON_SHUTDOWN` | During graceful shutdown | A forced stop can lose every change since the last flush. |
 | `MANUAL` | Only on an explicit flush | A normal stop also discards unflushed changes. |
 
-These options apply to SSM, Secrets Manager, SQS and SNS. S3 saves
+These options apply to SSM, Secrets Manager, SQS and SNS, plus [IAM](iam-persistence.md), [Lambda](lambda-persistence.md) and [CloudFormation and Logs](stack-and-log-persistence.md). S3 saves
 synchronously. DynamoDB Local manages its own database and normally writes
 metadata synchronously. Avoid MANUAL when relying on DynamoDB persistence.
 It uses a temporary database location and skips automatic metadata storage.

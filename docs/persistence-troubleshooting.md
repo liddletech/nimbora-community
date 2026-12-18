@@ -2,6 +2,30 @@
 
 [Configuration](persistence-configuration.md) · [Recovery and restore](persistence.md#restore-to-a-fresh-volume)
 
+## Backup diagnostics in 4.17.0
+
+```bash
+curl -fsS http://localhost:4566/_localstack/persistence | jq '.backups'
+```
+
+Compare `last_failure_at` and `last_success_at` in UTC. The scheduler retries
+at the next interval. Success clears `last_error` and keeps the previous
+failure time. The category excludes resource names, paths and key material.
+
+| Last error | What to check |
+| --- | --- |
+| `snapshot_integrity` | Check the original key, snapshot mirrors, S3 bodies and Lambda deployment files. Preserve the volume before attempting recovery. |
+| `database_integrity` | Check the DynamoDB database on a copy of the stopped volume. Restore a verified backup if needed. |
+| `state_changed` | Let stack operations finish and pause writes before retrying. |
+| `filesystem` | Check mount permissions and free space. |
+| `backup_failed` | Review container logs locally and redact sensitive details before sharing. |
+
+Service diagnostics also record the most recent load or save error time
+(`last_error_at`) and mirror recovery time (`last_recovery_at`). These
+timestamps describe events during the current process. For legacy plaintext
+snapshots, complete migration with the intended key before running
+[strict verification](persistence.md#strict-verification-in-4170).
+
 ## Start with the running container
 
 Run these commands from the repository root. The examples use Docker
@@ -17,7 +41,7 @@ curl -fsS http://localhost:4566/_localstack/persistence | jq .
 ```
 
 The first command shows the configured image. The second shows the
-container actually created. The health endpoint should report `4.16.0`.
+container actually created. The health endpoint should report `4.17.0`.
 The persistence endpoint reports runtime counters. It does not verify
 the entire volume.
 

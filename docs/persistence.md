@@ -1,4 +1,4 @@
-# Nimbora-Community persistence in 4.16.0
+# Nimbora-Community persistence
 
 Start with the [quickstart](../README.md#quickstart) for a new installation.
 For an existing volume, follow [Build and upgrade](#build-and-upgrade).
@@ -9,6 +9,8 @@ Persistence defaults to off.
 
 ## Persistence support
 
+The 4.17.0 image supports all ten services below.
+
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
 | --- | --- | --- | --- | --- |
 | [SSM Parameter Store](ssm-persistence.md) | Parameters, versions, labels and tags | Entire snapshot | Configurable | Yes |
@@ -16,9 +18,13 @@ Persistence defaults to off.
 | [S3](s3-persistence.md) | Buckets, objects, versions and multipart uploads | Metadata only | Synchronous | Yes |
 | [Secrets Manager](secretsmanager-persistence.md) | Secret values, versions, stages and tags | Entire snapshot | Configurable | Yes |
 | [SQS](messaging-persistence.md) | Queues, messages, visibility and FIFO state | Entire snapshot | Configurable | Yes |
+| [IAM](iam-persistence.md) | Users, groups, roles, profiles and policies | Entire snapshot, required for user access keys | Configurable | Yes |
+| [Lambda](lambda-persistence.md) | Functions, versions, aliases, policies, tags and deployment ZIPs | Configuration only | Configurable metadata, synchronous S3 archives | Yes |
+| [CloudFormation](stack-and-log-persistence.md#cloudformation) | v2 stack definitions, history, exports and mappings | Entire snapshot | Configurable | Yes |
+| [CloudWatch Logs](stack-and-log-persistence.md#cloudwatch-logs) | Groups, streams, events, tags and retention | Entire snapshot | Configurable | Yes |
 | [SNS](messaging-persistence.md) | Topics, subscriptions and filters | Entire snapshot | Configurable | Yes |
 
-**Use ON_REQUEST for the six-service default.** MANUAL disables automatic
+**Use ON_REQUEST for immediate saves.** MANUAL disables automatic
 DynamoDB metadata persistence. Backups include only data already on disk.
 Protect S3 object bodies, DynamoDB files and backups with encrypted storage.
 Use synthetic development data and one running instance per volume.
@@ -30,11 +36,11 @@ and curl. The monitoring examples use jq. Keep your existing
 `LOCALSTACK_VOLUME_DIR` setting (default `./volume`) when upgrading.
 
 ```sh
-docker pull liddletech/nimbora-community:4.16.0
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.16.0 PERSISTENCE=1
+docker pull liddletech/nimbora-community:4.17.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.17.0 PERSISTENCE=1
 ```
 
-4.16.0 keeps the snapshot and backup formats used by 4.15.0 and 4.16.0-rc.1. Keep your existing
+4.17.0 reads snapshots from 4.16.0. Keep your existing
 save strategy, backup settings and encryption key when upgrading.
 Your running container keeps its current
 image until you recreate it.
@@ -51,7 +57,7 @@ curl -fsS -X POST http://localhost:4566/_localstack/persistence/flush
 curl -fsS http://localhost:4566/_localstack/persistence | jq .pending
 ```
 
-Stop the current container and take an offline backup before starting 4.16.0.
+Stop the current container and take an offline backup before starting 4.17.0.
 The helper runs the selected image without starting the emulator.
 
 ```sh
@@ -60,8 +66,8 @@ state_tool() {
   docker compose run --rm --no-deps -T --entrypoint /opt/code/localstack/.venv/bin/python \
     localstack -m localstack.state.backup "$@"
 }
-state_tool backup /var/lib/localstack/state /var/lib/localstack/backups/before-4.16.0
-state_tool verify /var/lib/localstack/backups/before-4.16.0
+state_tool backup /var/lib/localstack/state /var/lib/localstack/backups/before-4.17.0
+state_tool verify /var/lib/localstack/backups/before-4.17.0
 ```
 
 Check that both commands succeed before continuing. Use a fresh backup
@@ -94,7 +100,7 @@ pre-upgrade backup. Keep the original encryption settings.
 The example below changes the default save policy for the current shell.
 Skip it to keep synchronous writes.
 
-The following options apply to SSM, Secrets Manager, SQS and SNS.
+The following options apply to SSM, Secrets Manager, SQS and SNS, plus IAM, Lambda, CloudFormation and Logs in 4.17.0.
 Set them before recreating the container. Leave PERSISTENCE=1 enabled.
 
 | SNAPSHOT_SAVE_STRATEGY | When pending changes reach disk |
@@ -130,7 +136,7 @@ Scheduled mode retries on the next interval. Check logs for shutdown errors.
 S3 continues to save synchronously. DynamoDB keeps its existing database
 behavior. **Avoid MANUAL when relying on DynamoDB persistence** because it
 disables automatic DynamoDB metadata persistence. The flush endpoint only
-covers the four services above.
+covers the configurable services above.
 
 ## Start and monitor
 
@@ -142,7 +148,7 @@ curl -fsS http://localhost:4566/_localstack/health | jq .version
 curl -fsS http://localhost:4566/_localstack/persistence
 ```
 
-Check that the health endpoint reports `4.16.0`. The persistence
+Check that the health endpoint reports `4.17.0`. The persistence
 endpoint reports whether persistence is enabled and a key path is
 configured. Snapshot counters reset at process start and appear after the
 first event. Services normally load on first use. Check recoveries,
@@ -169,7 +175,7 @@ curl -fsS http://localhost:4566/_localstack/persistence |
 ```
 
 The `services` section always includes SSM, Secrets Manager, DynamoDB, S3,
-SQS and SNS. The existing `snapshots` section still reports aggregate activity.
+SQS and SNS. 4.17.0 also includes IAM, Lambda, CloudFormation and Logs. The existing `snapshots` section still reports aggregate activity.
 
 | Field | Meaning |
 | --- | --- |
@@ -177,6 +183,8 @@ SQS and SNS. The existing `snapshots` section still reports aggregate activity.
 | `save_errors`, `load_errors` | Failed snapshot writes and reads |
 | `recoveries`, `mirror_repairs`, `upgrades` | Restored primaries, repaired mirrors and upgraded snapshots |
 | `last_save_at`, `last_save_ms` | UTC completion time and duration of the last successful JSON write |
+| `last_error`, `last_error_at` | 4.17.0 records the most recent failed operation (`load` or `save`) and UTC time, even after later success |
+| `last_recovery_at` | 4.17.0 records the last successful recovery from a mirror in UTC |
 | `last_snapshot_bytes` | Size of the last primary JSON file written, excluding its mirror |
 | `pending` | A deferred revision is waiting to be flushed |
 | `disk_bytes` | Sum of regular file sizes in the service state directory, including mirrors, S3 objects and DynamoDB databases |
@@ -190,11 +198,60 @@ large volumes. Sizes exclude backups and symlinks, can change during a scan
 and are null if a directory cannot be read. With persistence disabled,
 the endpoint skips the scan and reports zero bytes.
 
+## Strict verification in 4.17.0
+
+Scheduled backups automatically use strict checks before publishing a
+new copy or pruning older ones. For offline operations, opt in with
+`--strict`. Without it, the original inventory and SHA-256 checks still
+work for legacy backups and encrypted files without a key.
+
+Use the [4.17.0 image](../README.md#test-4170-locally) and select
+the volume to back up. Pause writers, wait for stack operations, flush
+pending changes, then stop the service. Use a new backup name and an empty
+restore directory. For encrypted snapshots, export the original
+`LOCALSTACK_SNAPSHOT_KEY` and include the encrypted Compose override
+shown in the comment.
+
+```bash
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0
+compose_files=(-f docker-compose.yml)
+# For encrypted data, also run the following line.
+# compose_files+=(-f docker-compose.encrypted.yml)
+docker compose "${compose_files[@]}" stop localstack
+backup_path="/var/lib/localstack/backups/strict-$(date -u +%Y%m%dT%H%M%SZ)"
+restore_dir=$(mktemp -d "$PWD/restore-XXXXXXXX")
+strict_state_tool() {
+  docker compose "${compose_files[@]}" run --rm --no-deps -T \
+    -v "$restore_dir:/restore" --entrypoint /opt/code/localstack/.venv/bin/python \
+    localstack -m localstack.state.backup "$@"
+}
+strict_state_tool backup --strict /var/lib/localstack/state "$backup_path"
+strict_state_tool verify --strict "$backup_path"
+strict_state_tool restore --strict "$backup_path" /restore/state
+```
+
+The original volume remains selected. To test the restored copy, set
+`LOCALSTACK_VOLUME_DIR="$restore_dir"` in the environment before starting
+Compose with the same image and encryption settings.
+
+Strict checks require matching primary and mirror files for recognized
+service snapshots, valid checksums, and the correct key for encrypted
+records. Start the matching services to migrate old snapshots before using
+strict mode. The tool checks S3 bodies and multipart data against their
+content hashes, checks that Lambda ZIP references exist in S3 metadata,
+and runs SQLite quick checks on DynamoDB databases. A recorded CloudFormation
+operation in progress prevents strict publication or restore. Use a completed
+backup for recovery. Verification never repairs the source.
+
+A successful check cannot prove a service directory was never lost or
+guarantee a single point in time across services. Keep an independent
+backup and verify the restored application.
+
 ## Automatic backups and retention
 
 Automatic backups are disabled by default. To take a full copy every hour
 and keep the five most recent automatic copies, set these values before
-starting Compose with the 4.16.0 image.
+starting Compose with the 4.17.0 image.
 
 ```sh
 export PERSISTENCE=1
@@ -215,7 +272,9 @@ docker compose exec localstack ls -lt /var/lib/localstack/backups/scheduled
 ```
 
 The status reports the latest published name and failure count for this
-process. The directory appears on the first backup attempt. Each successful
+process. 4.17.0 also reports UTC `last_success_at`, `last_failure_at` and a
+[redacted error category](persistence-troubleshooting.md#backup-diagnostics-in-4170).
+Successful publication clears the error category and retains the history. The directory appears on the first backup attempt. Each successful
 run creates a UTC timestamped directory under
 `/var/lib/localstack/backups/scheduled/` and then prunes older automatic
 copies, including those from prior runs. Manual backups are left alone.
@@ -236,14 +295,14 @@ services. For a coordinated backup, pause writes, flush pending state, stop
 the container and use the offline backup command above.
 
 To restore, stop the container and use the fresh-volume instructions below,
-replacing `/var/lib/localstack/backups/before-4.16.0` with the full path of
+replacing `/var/lib/localstack/backups/before-4.17.0` with the full path of
 the chosen scheduled directory. Keep the same key for encrypted snapshots.
 
 ## Restore to a fresh volume
 
 Stop LocalStack first. Select a new, unused destination directory and
 retain the original volume until you have checked the restored resources.
-The restore command verifies the backup before copying it. Use 4.16.0 for
+The restore command verifies the backup before copying it. For this stable example, use 4.17.0 for
 the restore command even if the previous image lacks a backup tool. For
 rollback, switch to the original image and encryption settings **after**
 restoring the files and **before** starting the container. Writes made
@@ -254,10 +313,10 @@ docker compose stop localstack
 mkdir -m 700 restored-volume
 docker compose run --rm --no-deps -T -v "$PWD/restored-volume:/restore" \
   --entrypoint /opt/code/localstack/.venv/bin/python localstack \
-  -m localstack.state.backup restore /var/lib/localstack/backups/before-4.16.0 /restore/state
+  -m localstack.state.backup restore /var/lib/localstack/backups/before-4.17.0 /restore/state
 export LOCALSTACK_VOLUME_DIR="$PWD/restored-volume"
-# For a rollback to 4.15.0, uncomment the next line before starting.
-# export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.15.0
+# For a rollback to 4.16.0, uncomment the next line before starting.
+# export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.16.0
 docker compose up -d --wait --force-recreate
 ```
 
@@ -281,19 +340,19 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run the following from the repository root after pulling the 4.16.0 image.
+Run from the repository root after [building 4.17.0](../README.md#test-4170-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.16.0
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0
 bash scripts/test_persistence.sh
 ```
 
-To test an upgrade, choose a previous six-service image already available
-locally. Each command creates new test data. The encrypted cases use the
+Exercise both the previous stable and RC upgrade paths with six seeded services.
+Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.15.0 4.16.0-rc.1; do
+for version in 4.16.0 4.17.0-rc.1; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -301,7 +360,9 @@ done
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
-recovery for all six services. It then waits for 64 concurrent SSM writes to
+recovery for ten services. The test adds IAM, Lambda, CloudFormation and
+Logs resources after upgrade. The [stack and log checks](stack-and-log-persistence.md)
+verify restored references and deletion. The test waits for 64 concurrent SSM writes to
 succeed and kills its own container while another parameter is being updated.
 After restart, it checks every acknowledged value and compares the active
 parameter version with the latest acknowledgement recorded outside the

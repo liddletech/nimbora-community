@@ -4,11 +4,13 @@ import json
 import logging
 import re
 import shutil
+import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
 from threading import Event, Thread
 
-from localstack.state.backup import EmptyState, backup
+from localstack.state.backup import EmptyState, StateChanged, backup
+from localstack.state.snapshot_io import SnapshotCorrupt
 
 LOG = logging.getLogger(__name__)
 
@@ -23,6 +25,9 @@ class BackupScheduler:
         self.retention = retention
         self.last_backup: str | None = None
         self.failures = 0
+        self.last_error: str | None = None
+        self.last_success_at: str | None = None
+        self.last_failure_at: str | None = None
         self._stop = Event()
         self._thread = Thread(target=self._run, name="persistence-backups", daemon=True)
 
@@ -38,10 +43,29 @@ class BackupScheduler:
             try:
                 self.run_once()
             except Exception:
-                self.failures += 1
-                LOG.exception("Automatic backup failed, retrying at the next interval")
+                LOG.warning(
+                    "Automatic backup failed (%s), retrying at the next interval", self.last_error
+                )
 
     def run_once(self) -> Path | None:
+        try:
+            return self._backup()
+        except Exception as exc:
+            self.failures += 1
+            self.last_failure_at = datetime.now(UTC).isoformat()
+            if isinstance(exc, SnapshotCorrupt):
+                self.last_error = "snapshot_integrity"
+            elif isinstance(exc, sqlite3.DatabaseError):
+                self.last_error = "database_integrity"
+            elif isinstance(exc, StateChanged):
+                self.last_error = "state_changed"
+            elif isinstance(exc, OSError):
+                self.last_error = "filesystem"
+            else:
+                self.last_error = "backup_failed"
+            raise
+
+    def _backup(self) -> Path | None:
         if not self.source.exists():
             return None
         if self.root.is_symlink() or self.root.parent.is_symlink():
@@ -53,6 +77,8 @@ class BackupScheduler:
         except EmptyState:
             return None
         self.last_backup = target.name
+        self.last_success_at = datetime.now(UTC).isoformat()
+        self.last_error = None
         LOG.info("Created scheduled backup %s", target.name)
         self._prune(target)
         return target
@@ -106,4 +132,7 @@ def backup_status() -> dict:
         "retention": _scheduler.retention,
         "last_backup": _scheduler.last_backup,
         "failures": _scheduler.failures,
+        "last_error": _scheduler.last_error,
+        "last_success_at": _scheduler.last_success_at,
+        "last_failure_at": _scheduler.last_failure_at,
     }

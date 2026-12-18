@@ -22,7 +22,7 @@ dnslib==0.9.26
     # via localstack-core (pyproject.toml)
 dnspython==2.9.2
     # via localstack-core (pyproject.toml)
-idna==3.11
+idna==3.15
     # via requests
 markdown-it-py==4.0.0
     # via rich
@@ -40,7 +40,7 @@ python-dotenv==1.2.2
     # via localstack-core (pyproject.toml)
 pyyaml==6.0.3
     # via localstack-core (pyproject.toml)
-requests==2.32.5
+requests==2.34.2
     # via localstack-core (pyproject.toml)
 rich==14.3.3
     # via localstack-core (pyproject.toml)
