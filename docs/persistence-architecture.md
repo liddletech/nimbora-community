@@ -41,10 +41,10 @@ JSON primary has a sibling with the suffix `.mirror`.
 
 | Provider adapter | State path | Save boundary |
 | --- | --- | --- |
-| [CloudFormation (alpha.5)](../localstack-core/localstack/services/cloudformation/v2/persistence.py) | `cloudformation/state.json` | v2 stack records before and after asynchronous deployments |
-| [Logs (alpha.5)](../localstack-core/localstack/services/logs/persistence.py) | `logs/state.json` | Groups and event history across accounts and regions |
-| [Lambda (alpha.4)](../localstack-core/localstack/services/lambda_/persistence.py) | `lambda/state.json` | Regional definitions, versions and alias links. ZIP archives use the S3 store. |
-| [IAM (alpha.3)](../localstack-core/localstack/services/iam/persistence.py) | `iam/state.json` | Identities and policy relationships by account and partition. User access keys require encryption. |
+| [CloudFormation](../localstack-core/localstack/services/cloudformation/v2/persistence.py) | `cloudformation/state.json` | v2 stack records before and after asynchronous deployments |
+| [Logs](../localstack-core/localstack/services/logs/persistence.py) | `logs/state.json` | Groups and event history across accounts and regions |
+| [Lambda](../localstack-core/localstack/services/lambda_/persistence.py) | `lambda/state.json` | Regional definitions, versions and alias links. ZIP archives use the S3 store. |
+| [IAM](../localstack-core/localstack/services/iam/persistence.py) | `iam/state.json` | Identities and policy relationships by account and partition. User access keys require encryption. |
 | [SSM](../localstack-core/localstack/services/ssm/persistence.py) | `ssm/parameters.json` | Parameter history and tags across account and region backends |
 | [Secrets Manager](../localstack-core/localstack/services/secretsmanager/persistence.py) | `secretsmanager/secrets.json` | Secret records and versions, including rotation updates |
 | [SNS](../localstack-core/localstack/services/sns/persistence.py) | `sns/topics.json` | Topics and subscriptions across regional stores |
@@ -94,7 +94,7 @@ the [scheduler](../localstack-core/localstack/state/scheduled.py) when
 persistence and a backup interval are enabled. One worker runs at a time.
 The [backup tool](../localstack-core/localstack/state/backup.py) compares
 file inventories and SHA-256 hashes across the original and staged copy.
-Beta.1 scheduled copies and offline operations with [strict verification](persistence.md#strict-verification-in-4170-beta1)
+Scheduled copies and offline operations with [strict verification](persistence.md#strict-verification-in-4170)
 validate snapshot pairs, encrypted records, S3 bodies, Lambda package
 references and SQLite databases. Recorded in-progress stacks block publication. Publication
 precedes retention pruning. Keep offline backups for coordinated recovery

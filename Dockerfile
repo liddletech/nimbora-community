@@ -133,7 +133,7 @@ RUN cat /tmp/kcl-netty.sha256 /tmp/kcl-jackson.sha256 /tmp/kcl-guava.sha256 | ba
 FROM base
 COPY --from=builder /opt/code/localstack/.venv /opt/code/localstack/.venv
 # The build version is set in the docker-helper.sh script to be the output of setuptools_scm
-ARG LOCALSTACK_BUILD_VERSION=4.17.0rc1
+ARG LOCALSTACK_BUILD_VERSION=4.17.0
 
 # add project files necessary to install all dependencies
 ADD Makefile pyproject.toml plux.ini ./

@@ -4,11 +4,19 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.17.0
+
+- Add persistence for IAM, Lambda, CloudFormation v2 and CloudWatch Logs, bringing the total to ten services. Restored stacks check supported resource references before changes.
+- Verify scheduled backups before rotation. Add optional `--strict` checks for offline backup, verification and restore, plus redacted failure categories and UTC recovery times.
+- Refresh Python and Kinesis dependencies. See the [image reports](docs/IMAGE-REPORTS.md).
+- [Back up existing volumes](docs/persistence.md#build-and-upgrade) before upgrading. Keep the original encryption key. Roll back by restoring the pre-upgrade backup to a fresh volume with the previous image.
+- Review [IAM credential handling](docs/iam-persistence.md), [Lambda deployment storage](docs/lambda-persistence.md) and [stack recovery limits](docs/stack-and-log-persistence.md). Linux AMD64 remains the supported platform.
+
 ## 4.17.0-rc.1
 
 - Freeze the ten-service persistence feature set from beta.1 for release testing.
-- Update the [release checklist](docs/RELEASING.md#preview-4170-rc1) to test encrypted upgrades and rollback from both 4.16.0 and 4.17.0-beta.1.
-- Keep the stable Compose default on 4.16.0. Use a separate volume when [testing RC.1](README.md#test-4170-rc1-locally).
+- Update the [release checklist](https://github.com/liddletech/nimbora-community/blob/v4.17.0-rc.1/docs/RELEASING.md#preview-4170-rc1) to test encrypted upgrades and rollback from both 4.16.0 and 4.17.0-beta.1.
+- Keep the stable Compose default on 4.16.0. Use a separate volume when [testing RC.1](https://github.com/liddletech/nimbora-community/blob/v4.17.0-rc.1/README.md#test-4170-rc1-locally).
 
 ## 4.17.0-beta.1
 
