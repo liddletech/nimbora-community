@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4170-beta1-locally). Then run:
+[build the release image](../README.md#test-4170-rc1-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-rc.1
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -56,6 +56,16 @@ When updating the scanner, review the [Trivy releases](https://github.com/aquase
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
 
+## 4.17.0-rc.1 scan
+
+On December 18, 2026, the local AMD64 RC.1 scan matched the local beta.1
+scan by vulnerability ID, package, installed version, severity, available
+fix and occurrence count. Both reported zero critical, 102 high and 217
+medium findings. Of the 22 high findings with fixes, 21 affect tar and
+one affects bundled setuptools. The [beta.1 dependency review](#4170-beta1-dependency-review)
+describes the compatibility constraints. Compare the hosted RC.1 report
+with this baseline before tagging.
+
 ## 4.17.0-beta.1 dependency review
 
 The AMD64 build updates the Kinesis client to checksum-pinned Guava
@@ -69,8 +79,8 @@ Local Trivy results on December 18, 2026 include repeated package findings.
 | Medium | 223 | 217 | 9 |
 
 Of the 22 high findings with fixes, 21 require tar 8 outside npm's declared
-tar 7 range. One affects a bundled copy of setuptools 70.3.0. Review those
-packages again before RC. The remaining medium findings with fixes include
+tar 7 range. One affects a bundled copy of setuptools 70.3.0.
+The remaining medium findings with fixes include
 AWS CLI, which shares a botocore version constraint with the emulator.
 Check SDK compatibility before changing that pin. Compare the hosted scan
 with these local results before publishing.

@@ -4,6 +4,12 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.17.0-rc.1
+
+- Freeze the ten-service persistence feature set from beta.1 for release testing.
+- Update the [release checklist](docs/RELEASING.md#preview-4170-rc1) to test encrypted upgrades and rollback from both 4.16.0 and 4.17.0-beta.1.
+- Keep the stable Compose default on 4.16.0. Use a separate volume when [testing RC.1](README.md#test-4170-rc1-locally).
+
 ## 4.17.0-beta.1
 
 - Validate snapshot pairs, encryption, S3 data, Lambda archive references and DynamoDB databases before rotating scheduled backups. Skip snapshots of active CloudFormation deployments.

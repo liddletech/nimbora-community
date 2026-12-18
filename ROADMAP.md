@@ -3,8 +3,8 @@
 ## 4.17.0 — Persistence and release documentation
 
 Target Linux AMD64. Keep `main` on the stable tag while developing on
-`release/4.17.0`. Follow the [branch rollout](docs/BRANCHING.md) after
-confirming the 4.16.0 release. Complete the [documentation review](docs/RELEASING.md#documentation-review-before-every-tag)
+`release/4.17.0`. Follow the [branch rollout](docs/BRANCHING.md) for
+prereleases and stable promotion. Complete the [documentation review](docs/RELEASING.md#documentation-review-before-every-tag)
 before each milestone tag.
 
 | Proposed milestone | Deliverable |
@@ -22,8 +22,15 @@ before each milestone tag.
 
 - [x] Compare the published alpha.1 image with the local alpha.2 build.
   See [image reports](docs/IMAGE-REPORTS.md#4170-alpha2-dependency-changes).
-- [ ] Review the hosted scan before publishing and track the remaining
-  npm, Guava and vendored setuptools findings.
+- [x] Review the hosted beta.1 scan after the Guava update. Track the remaining
+  tar and bundled setuptools findings in the [RC.1 scan](docs/IMAGE-REPORTS.md#4170-rc1-scan).
+
+### 4.17.0 release candidate checks
+
+- [x] Verify the [beta.1 release](https://github.com/liddletech/nimbora-community/releases/tag/v4.17.0-beta.1), image digest and four report assets.
+- [x] Verify fresh recovery and encrypted upgrades from 4.16.0 and beta.1, including rollback.
+- [ ] Review post-merge CI and the [RC.1 preview](docs/RELEASING.md#preview-4170-rc1) before tagging.
+- [ ] Verify the published RC.1 digest and assets before stable promotion.
 
 ### CloudFormation persistence acceptance criteria
 

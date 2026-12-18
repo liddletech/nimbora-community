@@ -1,6 +1,6 @@
 # Lambda persistence in 4.17.0-alpha.4
 
-Use the [beta.1 image](../README.md#test-4170-beta1-locally) with
+Use the [RC.1 image](../README.md#test-4170-rc1-locally) with
 `PERSISTENCE=1` and the same volume each time. If you restrict services,
 enable Lambda, S3 and IAM. Keep STS and Logs available for invocation.
 Use synthetic data and a trusted Docker daemon.
@@ -10,7 +10,7 @@ Use synthetic data and a trusted Docker daemon.
 From the repository root, run the following after building the image.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-rc.1
 bash scripts/test_lambda_persistence.sh
 ```
 
