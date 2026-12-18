@@ -9,7 +9,7 @@ Persistence defaults to off.
 
 ## Persistence support
 
-The stable examples use 4.16.0. The beta.1 image supports all ten services below.
+The stable examples use 4.16.0. The RC.1 image supports all ten services below.
 
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
 | --- | --- | --- | --- | --- |
@@ -100,7 +100,7 @@ pre-upgrade backup. Keep the original encryption settings.
 The example below changes the default save policy for the current shell.
 Skip it to keep synchronous writes.
 
-The following options apply to SSM, Secrets Manager, SQS and SNS, plus IAM, Lambda, CloudFormation and Logs in beta.1.
+The following options apply to SSM, Secrets Manager, SQS and SNS, plus IAM, Lambda, CloudFormation and Logs in RC.1.
 Set them before recreating the container. Leave PERSISTENCE=1 enabled.
 
 | SNAPSHOT_SAVE_STRATEGY | When pending changes reach disk |
@@ -175,7 +175,7 @@ curl -fsS http://localhost:4566/_localstack/persistence |
 ```
 
 The `services` section always includes SSM, Secrets Manager, DynamoDB, S3,
-SQS and SNS. Beta.1 also includes IAM, Lambda, CloudFormation and Logs. The existing `snapshots` section still reports aggregate activity.
+SQS and SNS. RC.1 also includes IAM, Lambda, CloudFormation and Logs. The existing `snapshots` section still reports aggregate activity.
 
 | Field | Meaning |
 | --- | --- |
@@ -183,8 +183,8 @@ SQS and SNS. Beta.1 also includes IAM, Lambda, CloudFormation and Logs. The exis
 | `save_errors`, `load_errors` | Failed snapshot writes and reads |
 | `recoveries`, `mirror_repairs`, `upgrades` | Restored primaries, repaired mirrors and upgraded snapshots |
 | `last_save_at`, `last_save_ms` | UTC completion time and duration of the last successful JSON write |
-| `last_error`, `last_error_at` | Beta.1 records the most recent failed operation (`load` or `save`) and UTC time, even after later success |
-| `last_recovery_at` | Beta.1 records the last successful recovery from a mirror in UTC |
+| `last_error`, `last_error_at` | RC.1 records the most recent failed operation (`load` or `save`) and UTC time, even after later success |
+| `last_recovery_at` | RC.1 records the last successful recovery from a mirror in UTC |
 | `last_snapshot_bytes` | Size of the last primary JSON file written, excluding its mirror |
 | `pending` | A deferred revision is waiting to be flushed |
 | `disk_bytes` | Sum of regular file sizes in the service state directory, including mirrors, S3 objects and DynamoDB databases |
@@ -205,7 +205,7 @@ new copy or pruning older ones. For offline operations, opt in with
 `--strict`. Without it, the original inventory and SHA-256 checks still
 work for legacy backups and encrypted files without a key.
 
-Use the [beta.1 image](../README.md#test-4170-beta1-locally) and select
+Use the [RC.1 image](../README.md#test-4170-rc1-locally) and select
 the volume to back up. Pause writers, wait for stack operations, flush
 pending changes, then stop the service. Use a new backup name and an empty
 restore directory. For encrypted snapshots, export the original
@@ -213,21 +213,21 @@ restore directory. For encrypted snapshots, export the original
 shown in the comment.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-rc.1
 compose_files=(-f docker-compose.yml)
 # For encrypted data, also run the following line.
 # compose_files+=(-f docker-compose.encrypted.yml)
 docker compose "${compose_files[@]}" stop localstack
-backup_path="/var/lib/localstack/backups/beta-$(date -u +%Y%m%dT%H%M%SZ)"
+backup_path="/var/lib/localstack/backups/rc1-$(date -u +%Y%m%dT%H%M%SZ)"
 restore_dir=$(mktemp -d "$PWD/restore-XXXXXXXX")
-beta_state_tool() {
+rc_state_tool() {
   docker compose "${compose_files[@]}" run --rm --no-deps -T \
     -v "$restore_dir:/restore" --entrypoint /opt/code/localstack/.venv/bin/python \
     localstack -m localstack.state.backup "$@"
 }
-beta_state_tool backup --strict /var/lib/localstack/state "$backup_path"
-beta_state_tool verify --strict "$backup_path"
-beta_state_tool restore --strict "$backup_path" /restore/state
+rc_state_tool backup --strict /var/lib/localstack/state "$backup_path"
+rc_state_tool verify --strict "$backup_path"
+rc_state_tool restore --strict "$backup_path" /restore/state
 ```
 
 The original volume remains selected. To test the restored copy, set
@@ -272,7 +272,7 @@ docker compose exec localstack ls -lt /var/lib/localstack/backups/scheduled
 ```
 
 The status reports the latest published name and failure count for this
-process. Beta.1 also reports UTC `last_success_at`, `last_failure_at` and a
+process. RC.1 also reports UTC `last_success_at`, `last_failure_at` and a
 [redacted error category](persistence-troubleshooting.md#backup-diagnostics-in-beta1).
 Successful publication clears the error category and retains the history. The directory appears on the first backup attempt. Each successful
 run creates a UTC timestamped directory under
@@ -340,19 +340,19 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building beta.1](../README.md#test-4170-beta1-locally).
+Run from the repository root after [building RC.1](../README.md#test-4170-rc1-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.17.0-rc.1
 bash scripts/test_persistence.sh
 ```
 
-To test an upgrade, choose a previous six-service image already available
-locally. Each command creates new test data. The encrypted cases use the
+Exercise both the stable and beta upgrade paths with six seeded services.
+Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.16.0 4.17.0-alpha.2; do
+for version in 4.16.0 4.17.0-beta.1; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done

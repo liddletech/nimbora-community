@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generate one set of reports from the exact local image under test.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.17.0-beta.1}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.17.0-rc.1}
 out=${1:-target/security}
 mkdir -p "$out"
 read -r id size < <(docker image inspect --format '{{.Id}} {{.Size}}' "$image")
