@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.18.0-alpha.1}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.18.0-alpha.2}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -22,7 +22,7 @@ python=/opt/code/localstack/.venv/bin/python
 
 start() {
     container=$(docker run --pull never -d --network none -v "$volume:/var/lib/localstack" \
-        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns,iam,lambda,logs,cloudformation \
+        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns,iam,lambda,logs,cloudformation,events,stepfunctions,apigateway \
         "${@:2}" "$1")
     for ((i=0; i<90; i++)); do
         if docker exec "$container" curl -fsS http://localhost:4566/_localstack/health >/dev/null 2>&1; then
@@ -52,6 +52,7 @@ offline() {
 
 check_stack() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_stack_persistence.py"
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_workflow_persistence.py"
 }
 
 exercise() {
@@ -71,7 +72,7 @@ import boto3
 
 phase = sys.argv[1]
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.18.0a1" if sys.argv[3] == "nimbora-community:4.18.0-alpha.1" else "")
+expected_version = sys.argv[4] or ("4.18.0a2" if sys.argv[3] == "nimbora-community:4.18.0-alpha.2" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
@@ -117,7 +118,7 @@ else:
     if phase == "rollback":
         print("PASS rollback to original image")
         sys.exit(0)
-    # Stable seeds predate IAM snapshots. Create IAM resources on the upgraded image.
+    # Seed only the original six services. Create IAM resources on the upgraded image.
     iam = session.client("iam", region_name=region, endpoint_url=endpoint)
     if phase == "upgrade":
         iam.create_user(UserName="demo", Tags=[{"Key": "env", "Value": "test"}])
@@ -171,7 +172,8 @@ else:
         status = json.load(response)
     print("Snapshot totals", status["snapshots"])
     services = status["services"]
-    expected = {"ssm", "dynamodb", "s3", "secretsmanager", "sns", "sqs", "iam", "lambda", "logs", "cloudformation"}
+    seeded = {"ssm", "dynamodb", "s3", "secretsmanager", "sns", "sqs"}
+    expected = seeded | {"iam", "lambda", "logs", "cloudformation", "events", "stepfunctions", "apigateway"}
     if set(services) != expected:
         raise RuntimeError(
             f"{sys.argv[3]} reported {sorted(services)}, expected {sorted(expected)}. "
@@ -181,7 +183,7 @@ else:
         assert metrics["disk_bytes"] > 0, name
         # Lambda has its own metadata snapshot plus a second S3 bucket for its code.
         count = 2 if name == "s3" else 1
-        loads = (0 if name in {"iam", "lambda", "logs", "cloudformation"} else 1) if phase == "upgrade" else count
+        loads = int(name in seeded) if phase == "upgrade" else count
         assert metrics["loads"] == loads, (name, metrics)
         assert metrics["recoveries"] == (count if phase == "recover" else 0), name
         if phase == "recover":
@@ -190,9 +192,10 @@ else:
     for event in ("loads", "saves", "recoveries"):
         assert sum(m[event] for m in services.values()) == status["snapshots"].get(event, 0)
     assert status["enabled"] and status["key_configured"]
-    assert status["snapshots"].get("recoveries", 0) == (11 if phase == "recover" else 0)
+    copies = len(expected) + 1  # Lambda uses a second S3 bucket.
+    assert status["snapshots"].get("recoveries", 0) == (copies if phase == "recover" else 0)
     mirrors = list(Path("/var/lib/localstack/state").rglob("*.json.mirror"))
-    assert len(mirrors) == 11
+    assert len(mirrors) == copies
     for mirror in mirrors:
         assert "encrypted" in json.loads(mirror.read_bytes())
         assert mirror.read_bytes() == mirror.with_suffix("").read_bytes()
@@ -340,4 +343,4 @@ volume=$rollback
 start "$seed" "${seed_options[@]}"
 exercise rollback
 stop
-echo "PASS all ten services"
+echo "PASS all thirteen services"

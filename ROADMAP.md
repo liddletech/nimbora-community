@@ -8,7 +8,7 @@ Target Linux AMD64. Multi-architecture publishing remains in the [backlog](#back
 | Milestone | Deliverable |
 | --- | --- |
 | Alpha.1 | Review the 4.17.0 scan, update dependencies and verify security fixes against the published baseline. |
-| Alpha.2 | Deliver EventBridge, Step Functions and API Gateway persistence together. Verify restart, backup and restore for all three services. |
+| Alpha.2 | Deliver [EventBridge, Step Functions and API Gateway persistence](docs/workflow-persistence.md) together. Verify restart, backup and restore for all three services. |
 | Beta.1 | Test all 13 services together, including encrypted upgrades from 4.17.0, recovery and rollback. |
 | RC.1 | Freeze features, review documentation and run the release preview. |
 | Stable | Promote to `main`, publish 4.18.0 and verify the image digest, release assets and Docker Hub overview. |
@@ -16,7 +16,7 @@ Target Linux AMD64. Multi-architecture publishing remains in the [backlog](#back
 ### Alpha.1 security follow-up
 
 - [x] Compare the [local scans](docs/IMAGE-REPORTS.md#4180-alpha1-security-review) of the published 4.17.0 digest and the alpha.1 build.
-- [ ] Review the hosted scan and verify the release preview before tagging.
+- [x] Review the hosted alpha.1 scan and verify the release preview before tagging.
 - [ ] Recheck npm and pip for compatible fixes to the remaining high findings.
 
 ## 4.17.0 — Persistence and release documentation

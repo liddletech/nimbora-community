@@ -695,11 +695,24 @@ def check_service_health(api, expect_shutdown=False):
         raise Exception(f"Service check failed for api: {api}")
 
 
-@hooks.on_infra_start(should_load=lambda: config.EAGER_SERVICE_LOADING)
+@hooks.on_infra_start(should_load=lambda: config.EAGER_SERVICE_LOADING or config.PERSISTENCE)
 def eager_load_services():
     from localstack.utils.bootstrap import get_preloaded_services
 
-    preloaded_apis = get_preloaded_services()
+    if config.EAGER_SERVICE_LOADING:
+        preloaded_apis = get_preloaded_services()
+    else:
+        from pathlib import Path
+
+        # Restore scheduled deliveries and execute-api routes before the first control-plane call.
+        preloaded_apis = {
+            name
+            for name in ("events", "apigateway")
+            if any(
+                (Path(config.dirs.data) / name / filename).is_file()
+                for filename in ("state.json", "state.json.mirror")
+            )
+        }
     LOG.debug("Eager loading services: %s", sorted(preloaded_apis))
 
     for api in preloaded_apis:

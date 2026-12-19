@@ -24,6 +24,9 @@ _SERVICES = (
     "iam",
     "lambda",
     "logs",
+    "events",
+    "stepfunctions",
+    "apigateway",
     "cloudformation",
 )
 _stats: dict = {}
