@@ -1,30 +1,26 @@
 # Releasing Nimbora-Community
 
-## Preview 4.17.0
+## Preview 4.18.0-alpha.1
 
 Use the [branch policy](BRANCHING.md) to merge the milestone into
-`release/4.17.0`. After the post-merge checks pass, select **Actions →
-Nimbora release → Run workflow**. Select **release/4.17.0** in the branch
-picker and enter `v4.17.0`. A manual run is
+`release/4.18.0`. After the post-merge checks pass, select **Actions →
+Nimbora release → Run workflow**. Select **release/4.18.0** in the branch
+picker and enter `v4.18.0-alpha.1`. A manual run is
 always a preview. It does not require a tag, production secrets or approval.
 It runs the release checks and exports the image without pushing it or
 creating a GitHub release.
 
-Use `feature/4.17.0-rc.2` for the stable metadata PR only. After the preview passes, promote `release/4.17.0` into `main` with a merge commit. Verify the merged commit before tagging `v4.17.0`. Create `release/4.18.0` from the stable tag for Dependabot after publication.
-
-For a local check, [build the image](../README.md#test-4170-locally)
+For a local check, [build the image](../README.md#test-4180-alpha1-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0-alpha.1
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.16.0
-SEED_IMAGE=liddletech/nimbora-community:4.16.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.17.0-rc.1
-SEED_IMAGE=liddletech/nimbora-community:4.17.0-rc.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4170
-python3 scripts/release_metadata.py v4.17.0 --dockerfile Dockerfile --report target/security-4170/trivy.json
+docker pull liddletech/nimbora-community:4.17.0
+SEED_IMAGE=liddletech/nimbora-community:4.17.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4180-alpha1
+python3 scripts/release_metadata.py v4.18.0-alpha.1 --dockerfile Dockerfile --report target/security-4180-alpha1/trivy.json
 ```
 
 For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)
@@ -85,6 +81,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.18.0-alpha.1` | `4.18.0-alpha.1` | `4.18.0a1` | No |
 | `v4.17.0` | `4.17.0` | `4.17.0` | Yes |
 | `v4.17.0-rc.1` | `4.17.0-rc.1` | `4.17.0rc1` | No |
 | `v4.17.0-beta.1` | `4.17.0-beta.1` | `4.17.0b1` | No |
@@ -131,13 +128,13 @@ Hub `latest`. Prereleases always use a version tag only.
 
    ```bash
    git fetch origin
-   git switch -c feature/4.17.0-rc.1 origin/release/4.17.0
+   git switch -c feature/4.18.0-rc.1 origin/release/4.18.0
    ```
 
-2. Open the milestone PR against `release/4.17.0`. Review CI and squash
+2. Open the milestone PR against `release/4.18.0`. Review CI and squash
    merge. Verify the merged commit passes the encrypted upgrade and
    rollback check before tagging it as a prerelease, such as
-   `v4.17.0-rc.1`. Repeat for any additional release candidates.
+   `v4.18.0-rc.1`. Repeat for any additional release candidates.
 3. Prepare stable metadata, release notes and the next Dependabot target on the final RC
    branch before its merge, or use the next numbered RC branch for
    final adjustments. Verify the exact stable build before promotion.
@@ -152,5 +149,5 @@ Hub `latest`. Prereleases always use a version tag only.
    retire the old branch after verifying its tags.
 
 For an urgent patch, branch from stable `main`, use a branch such as
-`hotfix/4.16.1` and complete the same stable checks. Sync the released fix
+`hotfix/4.17.1` and complete the same stable checks. Sync the released fix
 back into the active release branch through a PR from `main`.

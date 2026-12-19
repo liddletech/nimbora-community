@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4170-locally). Then run:
+[build the release image](../README.md#test-4180-alpha1-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0-alpha.1
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,45 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.18.0-alpha.1 security review
+
+Compare the published 4.17.0 image and the candidate with the same Trivy
+database. The original release report used a different scan environment.
+Use the [published digest](https://github.com/liddletech/nimbora-community/releases/tag/v4.17.0)
+to select the baseline.
+
+```bash
+baseline=liddletech/nimbora-community@sha256:c073fc31f51c78aa0b68aa56898c52aa339a3512615a9290fd2679f62b9b5ab0
+docker pull "$baseline"
+LOCALSTACK_IMAGE="$baseline" PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4180-baseline
+LOCALSTACK_IMAGE=nimbora-community:4.18.0-alpha.1 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4180-alpha1
+```
+
+The build verifies SHA-512 digests for glob 13.0.7 and minimatch 10.2.6.
+The runtime check verifies the versions against npm 12.2.3's dependency
+ranges and exercises both packages offline. Pygments is pinned to 2.21.0.
+
+### Local comparison on December 18, 2026
+
+| Severity | Published 4.17.0 report | 4.17.0 local rescan | Alpha.1 local scan | Alpha.1 with a fix |
+| --- | ---: | ---: | ---: | ---: |
+| Critical | 0 | 0 | 0 | 0 |
+| High | 102 | 102 | 102 | 22 |
+| Medium | 226 | 217 | 216 | 8 |
+| Low | 813 | 813 | 812 | 4 |
+
+Comparing the two local scans by vulnerability ID, package and severity
+shows two removals and no additions. The removed findings were
+`CVE-2026-118773` in glob and `CVE-2026-4539` in Pygments. The minimatch
+patch stays within npm's declared range. Its two reported medium findings
+remain open. Review the hosted results again before tagging.
+
+Both local scans list 22 high findings with fixes. Twenty-one require
+tar 8 while npm declares tar 7. The other is setuptools 70.3.0 in pip's
+vendored dependency inventory. Updating standalone setuptools leaves that
+copy in place. Recheck npm and pip upstream releases before the next review.
+Keep the AWS CLI and botocore pins aligned when evaluating SDK changes.
 
 ## 4.17.0 stable build
 

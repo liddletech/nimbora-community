@@ -54,6 +54,23 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.17.0`. Exported shell variables override values in `.env`.
 
+### Test 4.18.0-alpha.1 locally
+
+This Linux AMD64 prerelease updates Pygments and two packages bundled with npm.
+See the [security review](docs/IMAGE-REPORTS.md#4180-alpha1-security-review).
+Keep test data separate from your stable installation.
+
+```bash
+docker build -t nimbora-community:4.18.0-alpha.1 .
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0-alpha.1
+export LOCALSTACK_VOLUME_DIR=./volume-alpha/4.18.0-alpha.1 PERSISTENCE=1
+bash scripts/test_runtime_dependencies.sh
+bash scripts/test_persistence.sh
+```
+
+The runtime reports `4.18.0a1`. The default Compose image stays on 4.17.0.
+Use a fresh shell for the stable examples.
+
 ### Test 4.17.0 locally
 
 The image includes [strict backup verification](docs/persistence.md#strict-verification-in-4170)
@@ -64,12 +81,12 @@ and [IAM](docs/iam-persistence.md) persistence. Use encrypted storage for
 deployment packages and enable JSON encryption to protect stack parameters,
 logs and environment variables and retain IAM access keys.
 
-The image targets Linux AMD64. Build it from the repository root
+The image targets Linux AMD64. Pull the published image
 and select a separate data directory for testing.
 
 ```bash
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.17.0 -t nimbora-community:4.17.0 .
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0
+docker pull liddletech/nimbora-community:4.17.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.17.0
 export LOCALSTACK_VOLUME_DIR=./volume-test/4.17.0 PERSISTENCE=1
 ```
 

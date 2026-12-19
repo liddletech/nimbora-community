@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.17.0}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.18.0-alpha.1}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -71,7 +71,7 @@ import boto3
 
 phase = sys.argv[1]
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.17.0" if sys.argv[3] == "nimbora-community:4.17.0" else "")
+expected_version = sys.argv[4] or ("4.18.0a1" if sys.argv[3] == "nimbora-community:4.18.0-alpha.1" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
