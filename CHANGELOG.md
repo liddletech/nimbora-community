@@ -4,6 +4,12 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.18.0-alpha.2
+
+- Persist user-defined EventBridge buses, rules and targets, Step Functions definitions and Standard execution history, and API Gateway REST APIs with deployed stages.
+- Restore schedulers and API routing at startup. Preserve deployed snapshots separately from draft changes. Mark interrupted workflows aborted without replaying tasks.
+- Extend encryption, diagnostics, strict backup checks and recovery tests to all 13 supported services. See the [recovery limits](docs/workflow-persistence.md).
+
 ## 4.18.0-alpha.1
 
 - Update Pygments to 2.21.0 and npm’s bundled glob and minimatch to 13.0.7 and 10.2.6. Verify package checksums during the build and exercise the updated dependencies offline.

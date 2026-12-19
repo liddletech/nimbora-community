@@ -84,6 +84,9 @@ _SNAPSHOTS = {
     "lambda/state.json",
     "cloudformation/state.json",
     "logs/state.json",
+    "events/state.json",
+    "stepfunctions/state.json",
+    "apigateway/state.json",
 }
 
 

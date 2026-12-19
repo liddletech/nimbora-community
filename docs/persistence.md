@@ -9,7 +9,8 @@ Persistence defaults to off.
 
 ## Persistence support
 
-The 4.17.0 image supports all ten services below.
+The 4.17.0 image supports the ten services below. The [4.18.0-alpha.2 guide](workflow-persistence.md)
+covers three additional services, EventBridge, Step Functions and API Gateway.
 
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
 | --- | --- | --- | --- | --- |
@@ -340,19 +341,19 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [pulling 4.17.0](../README.md#test-4170-locally).
+Run from the repository root after [building alpha.2](../README.md#test-4180-alpha2-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.17.0
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0-alpha.2
 bash scripts/test_persistence.sh
 ```
 
-Exercise both the previous stable and RC upgrade paths with six seeded services.
+Exercise both the stable and alpha.1 upgrade paths with six seeded services.
 Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.16.0 4.17.0-rc.1; do
+for version in 4.17.0 4.18.0-alpha.1; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -360,8 +361,8 @@ done
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
-recovery for ten services. The test adds IAM, Lambda, CloudFormation and
-Logs resources after upgrade. The [stack and log checks](stack-and-log-persistence.md)
+recovery for 13 services. The test adds IAM, Lambda, CloudFormation, Logs and
+[the three alpha.2 services](workflow-persistence.md) after upgrade. The [stack and log checks](stack-and-log-persistence.md)
 verify restored references and deletion. The test waits for 64 concurrent SSM writes to
 succeed and kills its own container while another parameter is being updated.
 After restart, it checks every acknowledged value and compares the active

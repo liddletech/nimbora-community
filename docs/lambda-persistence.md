@@ -33,7 +33,7 @@ PASS deletion after recreation
 ```
 
 For a separate offline test of encrypted snapshots, scheduled backups,
-mirror recovery and rollback, run `bash scripts/test_persistence.sh`.
+mirror recovery and rollback, follow the [alpha.2 recovery checks](workflow-persistence.md#test-recovery).
 It downloads the restored ZIP through the local gateway without executing it.
 
 ## What survives
