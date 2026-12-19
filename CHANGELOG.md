@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.18.0-alpha.1
+
+- Update Pygments to 2.21.0 and npm’s bundled glob and minimatch to 13.0.7 and 10.2.6. Verify package checksums during the build and exercise the updated dependencies offline.
+- Keep 4.17.0 as the stable Compose default and encrypted upgrade source. See the [security review](docs/IMAGE-REPORTS.md#4180-alpha1-security-review).
+
 ## 4.17.0
 
 - Add persistence for IAM, Lambda, CloudFormation v2 and CloudWatch Logs, bringing the total to ten services. Restored stacks check supported resource references before changes.

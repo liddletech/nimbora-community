@@ -213,7 +213,7 @@ restore directory. For encrypted snapshots, export the original
 shown in the comment.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.17.0
 compose_files=(-f docker-compose.yml)
 # For encrypted data, also run the following line.
 # compose_files+=(-f docker-compose.encrypted.yml)
@@ -340,10 +340,10 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building 4.17.0](../README.md#test-4170-locally).
+Run from the repository root after [pulling 4.17.0](../README.md#test-4170-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.17.0
 bash scripts/test_persistence.sh
 ```
 

@@ -7,10 +7,10 @@ Use synthetic data and a trusted Docker daemon.
 
 ## Verify a restart
 
-From the repository root, run the following after building the image.
+From the repository root, run the following after pulling the image.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.17.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.17.0
 bash scripts/test_lambda_persistence.sh
 ```
 

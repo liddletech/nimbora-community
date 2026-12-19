@@ -59,6 +59,25 @@ RUN ARCH= && dpkgArch="$(dpkg --print-architecture)" \
   && npm --version \
   && test ! $(which python3.9)
 
+# Keep the bundled packages within npm 12's declared dependency ranges.
+RUN <<EOF
+set -eu
+patch_npm_package() {
+    name=$1
+    version=$2
+    digest=$3
+    dest="/usr/local/lib/node_modules/npm/node_modules/$name"
+    curl -fsSL --retry 3 "https://registry.npmjs.org/$name/-/$name-$version.tgz" -o /tmp/npm-package.tgz
+    echo "$digest  /tmp/npm-package.tgz" | sha512sum -c -
+    rm -rf "$dest"
+    mkdir "$dest"
+    tar -xzf /tmp/npm-package.tgz --strip-components=1 -C "$dest"
+    rm /tmp/npm-package.tgz
+}
+patch_npm_package glob 13.0.7 c1fb0581743c03748423d5c67fb365dd8f65edf7d2ac687b494093eef53fd82cd83dea7d923c409f54b8d05f4e3cac4030609597b1ed365261ac2254794abcde
+patch_npm_package minimatch 10.2.6 be92d012cf952c2af59d4d015d2d3b99a628170943007d209e042ebadb71230bad0c510c1ead9b957fbcbe98310dd2b72753f08c22627a9efb3a2b536782e5d4
+EOF
+
 SHELL [ "/bin/bash", "-c" ]
 ENV LANG=C.UTF-8
 
@@ -133,7 +152,7 @@ RUN cat /tmp/kcl-netty.sha256 /tmp/kcl-jackson.sha256 /tmp/kcl-guava.sha256 | ba
 FROM base
 COPY --from=builder /opt/code/localstack/.venv /opt/code/localstack/.venv
 # The build version is set in the docker-helper.sh script to be the output of setuptools_scm
-ARG LOCALSTACK_BUILD_VERSION=4.17.0
+ARG LOCALSTACK_BUILD_VERSION=4.18.0a1
 
 # add project files necessary to install all dependencies
 ADD Makefile pyproject.toml plux.ini ./

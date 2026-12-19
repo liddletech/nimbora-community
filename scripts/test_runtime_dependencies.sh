@@ -1,11 +1,26 @@
 #!/usr/bin/env bash
 # Exercise the installed KCL and TLS support without mounting user state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.17.0}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.18.0-alpha.1}
 docker run --rm --pull never --network none -i --entrypoint /bin/bash "$image" -ec '
     source .venv/bin/activate
     python -m pip check
-    node -e "const tar = require(\"/usr/local/lib/node_modules/npm/node_modules/tar/package.json\"); if (tar.version !== \"7.5.24\") process.exit(1)"
+    python -c "from importlib.metadata import version; assert version(\"Pygments\") == \"2.21.0\""
+    (
+        cd /usr/local/lib/node_modules/npm
+        node <<NODE
+const assert = require("node:assert/strict");
+const semver = require("semver");
+const npm = require("./package.json");
+for (const [name, version] of Object.entries({tar: "7.5.24", glob: "13.0.7", minimatch: "10.2.6"})) {
+    const installed = require("./node_modules/" + name + "/package.json").version;
+    assert.equal(installed, version, name);
+    assert.ok(semver.satisfies(installed, npm.dependencies[name]), name);
+}
+assert.ok(require("minimatch").minimatch("lib/index.js", "lib/*.js"));
+assert.deepEqual(require("glob").globSync("package.jso?"), ["package.json"]);
+NODE
+    )
     npm pack --offline --dry-run --ignore-scripts /usr/local/lib/node_modules/npm/node_modules/tar >/dev/null 2>&1
     cd /usr/lib/localstack/jsonata/0.9.7
     test -f jackson-databind-2.18.11.jar
