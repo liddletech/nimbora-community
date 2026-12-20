@@ -1,28 +1,28 @@
 # Releasing Nimbora-Community
 
-## Preview 4.18.0-beta.1
+## Preview 4.18.0-rc.1
 
 Use the [branch policy](BRANCHING.md) to merge the milestone into
 `release/4.18.0`. After the post-merge checks pass, select **Actions →
 Nimbora release → Run workflow**. Select **release/4.18.0** in the branch
-picker and enter `v4.18.0-beta.1`. A manual run is
+picker and enter `v4.18.0-rc.1`. A manual run is
 always a preview. It does not require a tag, production secrets or approval.
 It runs the release checks and exports the image without pushing it or
 creating a GitHub release.
 
-For a local check, [build the image](../README.md#test-4180-beta1-locally)
+For a local check, [build the image](../README.md#test-4180-rc1-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.18.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0-rc.1
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.17.0
-SEED_IMAGE=liddletech/nimbora-community:4.17.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.18.0-alpha.2
-SEED_IMAGE=liddletech/nimbora-community:4.18.0-alpha.2 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4180-beta1
-python3 scripts/release_metadata.py v4.18.0-beta.1 --dockerfile Dockerfile --report target/security-4180-beta1/trivy.json
+for version in 4.17.0 4.18.0-alpha.2 4.18.0-beta.1; do
+  docker pull "liddletech/nimbora-community:$version"
+  SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+done
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4180-rc1
+python3 scripts/release_metadata.py v4.18.0-rc.1 --dockerfile Dockerfile --report target/security-4180-rc1/trivy.json
 ```
 
 For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)
@@ -83,6 +83,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.18.0-rc.1` | `4.18.0-rc.1` | `4.18.0rc1` | No |
 | `v4.18.0-beta.1` | `4.18.0-beta.1` | `4.18.0b1` | No |
 | `v4.18.0-alpha.2` | `4.18.0-alpha.2` | `4.18.0a2` | No |
 | `v4.18.0-alpha.1` | `4.18.0-alpha.1` | `4.18.0a1` | No |
@@ -111,7 +112,13 @@ checks the image ID, pushes the version, pulls it back and compares the ID.
 It creates a GitHub release with generated notes, the image digest,
 CycloneDX SBOM, package inventory, SARIF and scan summary. Only the highest
 stable version tag at the current `main` tip may advance GitHub and Docker
-Hub `latest`. Prereleases always use a version tag only.
+Hub `latest`. The publisher pulls `latest` back from Docker Hub and fails if
+the image ID differs from the tested build. At this point the GitHub release
+and versioned image already exist. Check both tags before retrying a failed
+alias update. Prereleases always use a version tag only.
+
+To refresh a cached tag, run `docker pull liddletech/nimbora-community:latest`.
+Existing containers keep their original image until recreated.
 
 ## Interrupted runs
 

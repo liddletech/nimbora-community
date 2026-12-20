@@ -32,7 +32,7 @@ jobs:
     outputs:
       image_id: ${{ steps.package.outputs.image_id }}
     env:
-      LOCALSTACK_IMAGE: nimbora-community:4.18.0-beta.1
+      LOCALSTACK_IMAGE: nimbora-community:4.18.0-rc.1
     steps:
       - uses: actions/checkout@v7
         with:
@@ -55,14 +55,16 @@ jobs:
         run: |
           docker pull "$SEED_IMAGE"
           bash scripts/test_persistence.sh
-      - name: Test alpha.2 encrypted upgrade and rollback
+      - name: Test alpha.2 and beta.1 encrypted upgrade and rollback
         if: github.event_name != 'pull_request' || github.base_ref == 'main'
         env:
-          SEED_IMAGE: liddletech/nimbora-community:4.18.0-alpha.2
           SEED_ENCRYPTED: '1'
         run: |
-          docker pull "$SEED_IMAGE"
-          bash scripts/test_persistence.sh
+          for version in 4.18.0-alpha.2 4.18.0-beta.1; do
+            export SEED_IMAGE="liddletech/nimbora-community:$version"
+            docker pull "$SEED_IMAGE"
+            bash scripts/test_persistence.sh
+          done
       - name: Install verified Trivy binary
         run: bash scripts/install_trivy.sh "$RUNNER_TEMP/trivy-bin"
       - name: Scan image and generate CycloneDX and SARIF reports

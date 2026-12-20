@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.18.0-rc.1
+
+- Verify the Docker Hub `latest` image ID after stable publication. Prerelease tags leave `latest` unchanged.
+- Test encrypted upgrades and rollback from beta.1 in CI and document how to refresh a cached stable image.
+
 ## 4.18.0-beta.1
 
 - Test encrypted upgrades and rollback with all ten services from 4.17.0 and all thirteen from 4.18.0-alpha.2.

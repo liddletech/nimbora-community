@@ -54,21 +54,21 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.17.0`. Exported shell variables override values in `.env`.
 
-### Test 4.18.0-beta.1 locally
+### Test 4.18.0-rc.1 locally
 
-The Linux AMD64 beta tests upgrades and rollback for [EventBridge, Step Functions and API Gateway persistence](docs/workflow-persistence.md).
+The Linux AMD64 release candidate tests upgrades and rollback for [EventBridge, Step Functions and API Gateway persistence](docs/workflow-persistence.md).
 The [recovery tests](docs/persistence.md#test-upgrades-rollback-and-crash-recovery) cover all 13 services. Keep test data separate from
 your stable installation. Running workflows are marked aborted on recovery.
 
 ```bash
-docker build -t nimbora-community:4.18.0-beta.1 .
-export LOCALSTACK_IMAGE=nimbora-community:4.18.0-beta.1
-export LOCALSTACK_VOLUME_DIR=./volume-beta/4.18.0-beta.1 PERSISTENCE=1
+docker build -t nimbora-community:4.18.0-rc.1 .
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0-rc.1
+export LOCALSTACK_VOLUME_DIR=./volume-rc/4.18.0-rc.1 PERSISTENCE=1
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
 ```
 
-The runtime reports `4.18.0b1`. The default Compose image stays on 4.17.0.
+The runtime reports `4.18.0rc1`. The default Compose image stays on 4.17.0.
 Use a fresh shell for the stable examples.
 
 ### Test 4.17.0 locally
