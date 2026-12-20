@@ -49,7 +49,7 @@ The basic steps include:
 Build the local release image from the repository root.
 
 ```bash
-docker build --build-arg LOCALSTACK_BUILD_VERSION=4.18.0a2 -t nimbora-community:4.18.0-alpha.2 .
+docker build --build-arg LOCALSTACK_BUILD_VERSION=4.18.0b1 -t nimbora-community:4.18.0-beta.1 .
 ```
 
 ### Additional Dependencies for running LocalStack in Host Mode

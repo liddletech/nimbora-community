@@ -97,6 +97,31 @@ def _check_stacks(state: dict) -> None:
                 raise StateChanged("CloudFormation operation in progress")
 
 
+def _check_workflows(name: str, state: dict) -> None:
+    for regions in state.values():
+        for store in regions.values():
+            if not store:
+                continue
+            if name == "apigateway/state.json":
+                for api, stages in store["active"].items():
+                    deployments = store["deployments"].get(api, {})
+                    if any(key not in deployments for key in stages.values()):
+                        raise SnapshotCorrupt("Missing active REST deployment")
+            elif name == "events/state.json":
+                for bus in store["buses"].values():
+                    for rule in bus["rules"].values():
+                        for key, target in rule["targets"].items():
+                            if target["Id"] != key:
+                                raise SnapshotCorrupt("Mismatched EventBridge target ID")
+            else:
+                for execution in store["executions"]:
+                    previous = 0
+                    for event in execution["history"]:
+                        if event["id"] <= previous:
+                            raise SnapshotCorrupt("Unordered Step Functions history")
+                        previous = event["id"]
+
+
 def _lambda_archives(state: dict) -> set[tuple[str, str]]:
     archives = set()
     for regions in state.values():
@@ -127,6 +152,12 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                     archives = _lambda_archives(state)
                 elif name == "cloudformation/state.json":
                     _check_stacks(state)
+                elif name in {
+                    "apigateway/state.json",
+                    "events/state.json",
+                    "stepfunctions/state.json",
+                }:
+                    _check_workflows(name, state)
                 elif is_bucket:
                     bucket = Path(name).parent
                     _check_objects(state, bucket, hashes)

@@ -1,26 +1,28 @@
 # Releasing Nimbora-Community
 
-## Preview 4.18.0-alpha.2
+## Preview 4.18.0-beta.1
 
 Use the [branch policy](BRANCHING.md) to merge the milestone into
 `release/4.18.0`. After the post-merge checks pass, select **Actions →
 Nimbora release → Run workflow**. Select **release/4.18.0** in the branch
-picker and enter `v4.18.0-alpha.2`. A manual run is
+picker and enter `v4.18.0-beta.1`. A manual run is
 always a preview. It does not require a tag, production secrets or approval.
 It runs the release checks and exports the image without pushing it or
 creating a GitHub release.
 
-For a local check, [build the image](../README.md#test-4180-alpha2-locally)
+For a local check, [build the image](../README.md#test-4180-beta1-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.18.0-alpha.2
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0-beta.1
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.17.0
 SEED_IMAGE=liddletech/nimbora-community:4.17.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4180-alpha2
-python3 scripts/release_metadata.py v4.18.0-alpha.2 --dockerfile Dockerfile --report target/security-4180-alpha2/trivy.json
+docker pull liddletech/nimbora-community:4.18.0-alpha.2
+SEED_IMAGE=liddletech/nimbora-community:4.18.0-alpha.2 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4180-beta1
+python3 scripts/release_metadata.py v4.18.0-beta.1 --dockerfile Dockerfile --report target/security-4180-beta1/trivy.json
 ```
 
 For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)
@@ -81,6 +83,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.18.0-beta.1` | `4.18.0-beta.1` | `4.18.0b1` | No |
 | `v4.18.0-alpha.2` | `4.18.0-alpha.2` | `4.18.0a2` | No |
 | `v4.18.0-alpha.1` | `4.18.0-alpha.1` | `4.18.0a1` | No |
 | `v4.17.0` | `4.17.0` | `4.17.0` | Yes |

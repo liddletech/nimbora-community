@@ -34,17 +34,30 @@ if phase == "restart":
     ) as response:
         assert json.load(response) == {"version": "live"}
 
-queue = sqs.create_queue(QueueName="workflow")["QueueUrl"]
+queue_lookup = sqs.create_queue if phase == "upgrade" else sqs.get_queue_url
+queue = queue_lookup(QueueName="workflow")["QueueUrl"]
 arn = sqs.get_queue_attributes(QueueUrl=queue, AttributeNames=["QueueArn"])["Attributes"][
     "QueueArn"
 ]
+definition = json.dumps({"StartAt": "Done", "States": {"Done": {"Type": "Pass", "End": True}}})
+if phase == "upgrade":
+    role = f"arn:{arn.split(':')[1]}:iam::{arn.split(':')[4]}:role/worker"
+    sfn.create_state_machine(name=name, definition=definition, roleArn=role)
+machine = sfn.list_state_machines()["stateMachines"][0]["stateMachineArn"]
+assert json.loads(sfn.describe_state_machine(stateMachineArn=machine)["definition"]) == json.loads(
+    definition
+)
 if phase == "upgrade":
     events.create_event_bus(Name=bus)
     events.put_rule(
         EventBusName=bus, Name=rule["Rule"], EventPattern=json.dumps({"source": ["demo"]})
     )
-    events.put_targets(**rule, Targets=[{"Id": "out", "Arn": arn}])
-assert events.list_targets_by_rule(**rule)["Targets"][0]["Arn"] == arn
+    targets = [{"Id": "out", "Arn": arn}, {"Id": "flow", "Arn": machine, "RoleArn": role}]
+    assert events.put_targets(**rule, Targets=targets)["FailedEntryCount"] == 0
+assert {t["Id"]: t["Arn"] for t in events.list_targets_by_rule(**rule)["Targets"]} == {
+    "out": arn,
+    "flow": machine,
+}
 events.put_events(
     Entries=[
         {
@@ -56,18 +69,20 @@ events.put_events(
     ]
 )
 messages = sqs.receive_message(QueueUrl=queue, WaitTimeSeconds=8)["Messages"]
-assert json.loads(messages[0]["Body"])["detail"] == {"phase": phase}
+event = json.loads(messages[0]["Body"])
+assert event["detail"] == {"phase": phase}
+for _ in range(100):
+    runs = sfn.list_executions(stateMachineArn=machine, statusFilter="SUCCEEDED")["executions"]
+    if run := next((r for r in runs if r["name"] == event["id"]), None):
+        break
+    time.sleep(0.1)
+else:
+    raise AssertionError(f"Missing successful workflow for {event['id']}")
+output = sfn.describe_execution(executionArn=run["executionArn"])["output"]
+assert json.loads(output) == event
 sqs.delete_message(QueueUrl=queue, ReceiptHandle=messages[0]["ReceiptHandle"])
 print("PASS EventBridge delivery", phase, flush=True)
 
-definition = json.dumps({"StartAt": "Done", "States": {"Done": {"Type": "Pass", "End": True}}})
-if phase == "upgrade":
-    role = f"arn:{arn.split(':')[1]}:iam::{arn.split(':')[4]}:role/worker"
-    sfn.create_state_machine(name=name, definition=definition, roleArn=role)
-machine = sfn.list_state_machines()["stateMachines"][0]["stateMachineArn"]
-assert json.loads(sfn.describe_state_machine(stateMachineArn=machine)["definition"]) == json.loads(
-    definition
-)
 if phase == "upgrade":
     sfn.start_execution(stateMachineArn=machine, name="original", input='{"ok":true}')
 executions = {e["name"]: e for e in sfn.list_executions(stateMachineArn=machine)["executions"]}
@@ -138,6 +153,6 @@ print("PASS frozen REST deployment", phase, flush=True)
 if phase == "restart":
     api.delete_rest_api(restApiId=api_id)
     sfn.delete_state_machine(stateMachineArn=machine)
-    events.remove_targets(**rule, Ids=["out"])
+    events.remove_targets(**rule, Ids=["out", "flow"])
     events.delete_rule(Name=rule["Rule"], EventBusName=bus)
     events.delete_event_bus(Name=bus)
