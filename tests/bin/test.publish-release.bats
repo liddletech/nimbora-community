@@ -35,6 +35,7 @@ setup() {
     case "$1" in
       login) cat >/dev/null ;;
       image)
+        if [[ "$*" == *:latest && -n ${stale_latest:-} ]]; then echo sha256:old; return; fi
         if [[ "$*" == *RepoDigests* ]]; then
           if [[ "$*" == *"json .RepoDigests"* ]]; then
             printf '["nimbora-community@sha256:local","%s"]\n' "$digest"
@@ -121,4 +122,13 @@ stable() {
   run bash scripts/publish_release.sh
   [ "$status" -ne 0 ]
   ! grep -q 'release create' calls
+}
+
+@test "stable publication fails if latest pulls an older image" {
+  stable
+  export stale_latest=1
+  run bash scripts/publish_release.sh
+  [ "$status" -ne 0 ]
+  grep -q 'docker pull liddletech/nimbora-community:latest' calls
+  [[ "$output" == *"latest does not match"* ]]
 }

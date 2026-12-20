@@ -57,4 +57,10 @@ gh release create "$tag" --verify-tag --generate-notes --title "Nimbora-Communit
 if [[ ${flags[0]} == --latest=true ]]; then
   docker tag "$IMAGE_ID" "$repo:latest"
   docker push "$repo:latest"
+  docker pull "$repo:latest"
+  if [[ $(docker image inspect --format '{{.Id}}' "$repo:latest") != "$IMAGE_ID" ]]; then
+    echo "::error::$repo:latest does not match the verified image for $target"
+    exit 1
+  fi
+  echo "Verified $repo:latest matches $target ($IMAGE_ID)"
 fi

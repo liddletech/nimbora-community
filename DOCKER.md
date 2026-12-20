@@ -12,6 +12,7 @@ This example binds the gateway to your machine and stores data in a named
 Docker volume. Use a free host port if another instance already uses 4566.
 
 ```bash
+docker pull liddletech/nimbora-community:latest
 docker run -d --name nimbora-demo \
   -p 127.0.0.1:4566:4566 \
   -e PERSISTENCE=1 \
@@ -51,6 +52,11 @@ subscriptions. Version 4.17.0 adds IAM identities and policies, Lambda
 functions and code, CloudFormation v2 stacks and CloudWatch Logs groups,
 streams and events.
 
+The 4.18.0 prereleases also persist EventBridge rules and targets, Step
+Functions Standard execution history and API Gateway REST deployments.
+Interrupted executions are marked aborted on recovery. Test these services
+on a separate volume with a [published prerelease](https://github.com/liddletech/nimbora-community/releases).
+
 Use one running container per volume and synthetic test data. Enable
 snapshot encryption to retain IAM access keys. Protect Lambda deployment
 packages and backups with encrypted storage.
@@ -62,7 +68,9 @@ for service limitations, save strategies, backups, restore and upgrade instructi
 
 ## Choose a tag
 
-- `latest` follows the current stable release.
+- `latest` follows the current stable release. Pull it before starting a new
+  container to refresh the local cache. Existing containers use their original
+  image until you recreate them.
 - Pin a [versioned tag](https://hub.docker.com/r/liddletech/nimbora-community/tags)
   such as `liddletech/nimbora-community:4.17.0` for repeatable builds. Back up your volume before upgrading.
 - Test alpha, beta and RC images with separate volumes.

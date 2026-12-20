@@ -9,7 +9,7 @@ Persistence defaults to off.
 
 ## Persistence support
 
-The 4.17.0 image supports the ten services below. The [4.18.0-beta.1 guide](workflow-persistence.md)
+The 4.17.0 image supports the ten services below. The [4.18.0-rc.1 guide](workflow-persistence.md)
 covers three additional services, EventBridge, Step Functions and API Gateway.
 
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
@@ -240,7 +240,7 @@ service snapshots, valid checksums, and the correct key for encrypted
 records. Start the matching services to migrate old snapshots before using
 strict mode. The tool checks S3 bodies and multipart data against their
 content hashes, checks that Lambda ZIP references exist in S3 metadata,
-and runs SQLite quick checks on DynamoDB databases. Beta.1 also verifies
+and runs SQLite quick checks on DynamoDB databases. Strict mode also verifies
 active REST deployment references, EventBridge target IDs and the order of
 Step Functions history IDs. A recorded CloudFormation
 operation in progress prevents strict publication or restore. Use a completed
@@ -343,19 +343,19 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building beta.1](../README.md#test-4180-beta1-locally).
+Run from the repository root after [building RC.1](../README.md#test-4180-rc1-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.18.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0-rc.1
 bash scripts/test_persistence.sh
 ```
 
-Seed all ten services on 4.17.0 and all thirteen on alpha.2 before upgrading.
+Seed all ten services on 4.17.0 and all thirteen on both alpha.2 and beta.1 before upgrading.
 Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.17.0 4.18.0-alpha.2; do
+for version in 4.17.0 4.18.0-alpha.2 4.18.0-beta.1; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
