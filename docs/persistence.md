@@ -9,7 +9,7 @@ Persistence defaults to off.
 
 ## Persistence support
 
-The 4.17.0 image supports the ten services below. The [4.18.0-alpha.2 guide](workflow-persistence.md)
+The 4.17.0 image supports the ten services below. The [4.18.0-beta.1 guide](workflow-persistence.md)
 covers three additional services, EventBridge, Step Functions and API Gateway.
 
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
@@ -240,7 +240,9 @@ service snapshots, valid checksums, and the correct key for encrypted
 records. Start the matching services to migrate old snapshots before using
 strict mode. The tool checks S3 bodies and multipart data against their
 content hashes, checks that Lambda ZIP references exist in S3 metadata,
-and runs SQLite quick checks on DynamoDB databases. A recorded CloudFormation
+and runs SQLite quick checks on DynamoDB databases. Beta.1 also verifies
+active REST deployment references, EventBridge target IDs and the order of
+Step Functions history IDs. A recorded CloudFormation
 operation in progress prevents strict publication or restore. Use a completed
 backup for recovery. Verification never repairs the source.
 
@@ -341,19 +343,19 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building alpha.2](../README.md#test-4180-alpha2-locally).
+Run from the repository root after [building beta.1](../README.md#test-4180-beta1-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.18.0-alpha.2
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0-beta.1
 bash scripts/test_persistence.sh
 ```
 
-Exercise both the stable and alpha.1 upgrade paths with six seeded services.
+Seed all ten services on 4.17.0 and all thirteen on alpha.2 before upgrading.
 Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.17.0 4.18.0-alpha.1; do
+for version in 4.17.0 4.18.0-alpha.2; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -361,8 +363,8 @@ done
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
-recovery for 13 services. The test adds IAM, Lambda, CloudFormation, Logs and
-[the three alpha.2 services](workflow-persistence.md) after upgrade. The [stack and log checks](stack-and-log-persistence.md)
+recovery for 13 services. The plaintext test starts with six services. Each path adds any remaining
+services after upgrade and checks the original data again after rollback. The [stack and log checks](stack-and-log-persistence.md)
 verify restored references and deletion. The test waits for 64 concurrent SSM writes to
 succeed and kills its own container while another parameter is being updated.
 After restart, it checks every acknowledged value and compares the active

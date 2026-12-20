@@ -4,6 +4,12 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.18.0-beta.1
+
+- Test encrypted upgrades and rollback with all ten services from 4.17.0 and all thirteen from 4.18.0-alpha.2.
+- Verify that EventBridge delivers the same event to SQS and Step Functions after recovery.
+- Protect scheduled backups with strict checks for missing active REST deployments, mismatched EventBridge target IDs and out-of-order execution histories.
+
 ## 4.18.0-alpha.2
 
 - Persist user-defined EventBridge buses, rules and targets, Step Functions definitions and Standard execution history, and API Gateway REST APIs with deployed stages.

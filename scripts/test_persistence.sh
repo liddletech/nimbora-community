@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.18.0-alpha.2}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.18.0-beta.1}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -52,14 +52,27 @@ offline() {
 
 check_stack() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_stack_persistence.py"
+}
+
+check_workflow() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_workflow_persistence.py"
 }
 
 exercise() {
     case "$1" in
-        upgrade|recover|restart) check_stack "$1" ;;
+        provision|rollback)
+            local action=baseline
+            if [[ $1 == provision ]]; then action=upgrade; fi
+            if (( seed_count >= 10 )); then check_stack "$action"; fi
+            if (( seed_count == 13 )); then check_workflow "$action"; fi
+            ;;
+        upgrade)
+            if (( seed_count >= 10 )); then check_stack baseline; else check_stack upgrade; fi
+            if (( seed_count == 13 )); then check_workflow baseline; else check_workflow upgrade; fi
+            ;;
+        recover|restart) check_stack "$1"; check_workflow "$1" ;;
     esac
-    docker exec -i "$container" "$python" - "$1" "${SEED_ENCRYPTED:-0}" "$image" "${EXPECTED_RUNTIME_VERSION:-}" <<'PY'
+    docker exec -i "$container" "$python" - "$1" "${SEED_ENCRYPTED:-0}" "$image" "${EXPECTED_RUNTIME_VERSION:-}" "$seed_count" <<'PY'
 import io
 import json
 import sys
@@ -71,8 +84,9 @@ from pathlib import Path
 import boto3
 
 phase = sys.argv[1]
+seed_count = int(sys.argv[5])
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.18.0a2" if sys.argv[3] == "nimbora-community:4.18.0-alpha.2" else "")
+expected_version = sys.argv[4] or ("4.18.0b1" if sys.argv[3] == "nimbora-community:4.18.0-beta.1" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
@@ -115,12 +129,12 @@ else:
     url = sqs.get_queue_url(QueueName="events")["QueueUrl"]
     assert sqs.receive_message(QueueUrl=url, VisibilityTimeout=0)["Messages"][0]["Body"] == "message"
     assert sns.list_topics()["Topics"][0]["TopicArn"].endswith(":updates")
-    if phase == "rollback":
+    if phase == "rollback" and seed_count == 6:
         print("PASS rollback to original image")
         sys.exit(0)
-    # Seed only the original six services. Create IAM resources on the upgraded image.
+    create_resources = phase == "provision" or (phase == "upgrade" and seed_count == 6)
     iam = session.client("iam", region_name=region, endpoint_url=endpoint)
-    if phase == "upgrade":
+    if create_resources:
         iam.create_user(UserName="demo", Tags=[{"Key": "env", "Value": "test"}])
         iam.create_group(GroupName="team")
         iam.add_user_to_group(GroupName="team", UserName="demo")
@@ -149,7 +163,7 @@ else:
     assert iam.list_access_keys(UserName="demo")["AccessKeyMetadata"][0]["Status"] == "Inactive"
     functions = session.client("lambda", region_name=region, endpoint_url=endpoint)
     role = iam.get_role(RoleName="worker")["Role"]["Arn"]
-    if phase == "upgrade":
+    if create_resources:
         package = io.BytesIO()
         with zipfile.ZipFile(package, "w") as archive:
             archive.writestr("index.py", "def handler(event, context): return event")
@@ -170,10 +184,20 @@ else:
             assert archive.read("index.py") == b"def handler(event, context): return event"
     with urllib.request.urlopen(endpoint + "/_localstack/persistence") as response:
         status = json.load(response)
+    if phase in ("provision", "rollback"):
+        mirrors = list(Path("/var/lib/localstack/state").rglob("*.json.mirror"))
+        assert len(mirrors) == seed_count + 1, mirrors
+        assert all("encrypted" in json.loads(path.read_bytes()) for path in mirrors)
+        print("PASS", phase, seed_count, "encrypted services")
+        sys.exit(0)
     print("Snapshot totals", status["snapshots"])
     services = status["services"]
     seeded = {"ssm", "dynamodb", "s3", "secretsmanager", "sns", "sqs"}
     expected = seeded | {"iam", "lambda", "logs", "cloudformation", "events", "stepfunctions", "apigateway"}
+    if seed_count >= 10:
+        seeded.update({"iam", "lambda", "logs", "cloudformation"})
+    if seed_count == 13:
+        seeded = expected
     if set(services) != expected:
         raise RuntimeError(
             f"{sys.argv[3]} reported {sorted(services)}, expected {sorted(expected)}. "
@@ -183,7 +207,9 @@ else:
         assert metrics["disk_bytes"] > 0, name
         # Lambda has its own metadata snapshot plus a second S3 bucket for its code.
         count = 2 if name == "s3" else 1
-        loads = int(name in seeded) if phase == "upgrade" else count
+        loads = count if phase != "upgrade" or seed_count > 6 else 1
+        if phase == "upgrade" and name not in seeded:
+            loads = 0
         assert metrics["loads"] == loads, (name, metrics)
         assert metrics["recoveries"] == (count if phase == "recover" else 0), name
         if phase == "recover":
@@ -226,12 +252,25 @@ PY
 
 echo "Testing $seed -> $image"
 offline -c 'import os; open("/original/test-key", "xb").write(os.urandom(32))'
+seed_count=6
 seed_options=()
 if [[ ${SEED_ENCRYPTED:-0} == 1 ]]; then
     seed_options=(-e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key)
 fi
 start "$seed" "${seed_options[@]}"
 exercise seed
+if [[ ${SEED_ENCRYPTED:-0} == 1 ]]; then
+    seed_count=$(docker exec "$container" "$python" -c '
+import json, urllib.request
+with urllib.request.urlopen("http://localhost:4566/_localstack/persistence", timeout=10) as response:
+    print(len(json.load(response)["services"]))')
+    case "$seed" in
+        *:4.17.0|*:4.18.0-alpha.1) [[ $seed_count == 10 ]] ;;
+        *:4.18.0-alpha.2|*:4.18.0-beta.1) [[ $seed_count == 13 ]] ;;
+        *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 ]] ;;
+    esac
+    if (( seed_count > 6 )); then exercise provision; fi
+fi
 stop
 offline -m localstack.state.backup backup /original/state /original/before-upgrade
 offline -m localstack.state.backup verify /original/before-upgrade
@@ -328,6 +367,7 @@ exercise restart
 stop
 start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
 check_stack deleted
+check_workflow deleted
 stop
 # Restore the pre-upgrade backup on its original image without reusing upgraded state.
 rollback=$(docker volume create)

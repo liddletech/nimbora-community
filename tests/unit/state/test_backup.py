@@ -257,3 +257,36 @@ def test_strict_detects_orphaned_lambda_version(tmp_path, state_account_id, stat
     )
     with pytest.raises(ValueError, match="Lambda"):
         backup(source, tmp_path / "copy", strict=True)
+
+
+@pytest.mark.parametrize(
+    "service,broken",
+    [
+        ("apigateway", {"active": {"api": {"prod": "missing"}}, "deployments": {}}),
+        ("events", {"buses": {"orders": {"rules": {"send": {"targets": {"a": {"Id": "b"}}}}}}}),
+        ("stepfunctions", {"executions": [{"history": [{"id": 2}, {"id": 1}]}]}),
+    ],
+)
+def test_invalid_workflow_preserves_backup(
+    tmp_path, state_account_id, state_region_name, service, broken
+):
+    from localstack.state.scheduled import BackupScheduler
+    from localstack.state.snapshot_io import JsonSnapshot, SnapshotCorrupt
+
+    root = tmp_path / "state"
+    snapshot = JsonSnapshot(root / service / "state.json")
+    snapshot.save({})
+    scheduler = BackupScheduler(root, interval=5, retention=1)
+    good = scheduler.run_once()
+    snapshot.save({state_account_id: {state_region_name: broken}})
+    with pytest.raises(SnapshotCorrupt):
+        scheduler.run_once()
+    assert scheduler.last_error == "snapshot_integrity"
+    verify(good, strict=True)
+    backup(root, tmp_path / "copy")
+    with pytest.raises(SnapshotCorrupt):
+        verify(tmp_path / "copy", strict=True)
+    target = tmp_path / "restored"
+    with pytest.raises(SnapshotCorrupt):
+        restore(tmp_path / "copy", target, strict=True)
+    assert not target.exists()

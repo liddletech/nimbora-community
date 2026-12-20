@@ -1,6 +1,6 @@
-# Workflow and REST API persistence in 4.18.0-alpha.2
+# Workflow and REST API persistence in 4.18.0-beta.1
 
-[Build alpha.2](../README.md#test-4180-alpha2-locally) and use a separate
+[Build beta.1](../README.md#test-4180-beta1-locally) and use a separate
 volume. Set `PERSISTENCE=1` and mount the same volume at
 `/var/lib/localstack` across recreations. The published 4.17.0 image
 supports the [original ten services](persistence.md#persistence-support).
@@ -53,15 +53,20 @@ Run these checks from the repository root with the local image built.
 The script creates isolated volumes and uses the local emulator only.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.18.0-alpha.2
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0-beta.1
 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.17.0
 SEED_IMAGE=liddletech/nimbora-community:4.17.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+docker pull liddletech/nimbora-community:4.18.0-alpha.2
+SEED_IMAGE=liddletech/nimbora-community:4.18.0-alpha.2 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 ```
 
-The upgrade test seeds six services on the original image, then adds the
-other seven on alpha.2. It exercises scheduled backups, strict restore,
+Strict verification rejects missing active REST deployments, mismatched
+EventBridge target IDs and out-of-order execution histories. External target
+availability is checked by the integration test through delivery.
+
+The encrypted test seeds ten services on 4.17.0 and thirteen on alpha.2. It exercises scheduled backups, strict restore,
 mirror recovery, a forced restart, deletion and rollback. It checks delivery
-to SQS, successful and interrupted execution histories, and invocation of a
+to both SQS and Step Functions, successful and interrupted execution histories, and invocation of a
 deployed MOCK integration before the first API Gateway management request.
 Rollback restores the pre-upgrade backup to a fresh volume.

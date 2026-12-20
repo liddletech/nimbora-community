@@ -9,7 +9,7 @@ Target Linux AMD64. Multi-architecture publishing remains in the [backlog](#back
 | --- | --- |
 | Alpha.1 | Review the 4.17.0 scan, update dependencies and verify security fixes against the published baseline. |
 | Alpha.2 | Deliver [EventBridge, Step Functions and API Gateway persistence](docs/workflow-persistence.md) together. Verify restart, backup and restore for all three services. |
-| Beta.1 | Test all 13 services together, including encrypted upgrades from 4.17.0, recovery and rollback. |
+| Beta.1 | Test all 13 services together, including encrypted upgrades from 4.17.0 and alpha.2, cross-service delivery, recovery and rollback. |
 | RC.1 | Freeze features, review documentation and run the release preview. |
 | Stable | Promote to `main`, publish 4.18.0 and verify the image digest, release assets and Docker Hub overview. |
 
