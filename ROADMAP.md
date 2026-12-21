@@ -38,6 +38,12 @@ and [review documentation before each tag](docs/RELEASING.md#documentation-revie
 - [x] Test missing and incorrect keys, reject plaintext snapshots and check alias targets during strict verification.
 - [x] Recover ciphertext stored in SSM and Secrets Manager after key rotation and mirror recovery.
 
+### Alpha.3 verification
+
+- [x] Persist [Route 53 and SES configuration](docs/dns-email-persistence.md) using the shared snapshot and backup framework.
+- [x] Query the container resolver before the first Route 53 request and render an SES template after recreation.
+- [x] Verify updates and deletions survive a subsequent restart.
+
 ## 4.18.0 — Security and persistence
 
 Published [4.18.0](https://github.com/liddletech/nimbora-community/releases/tag/v4.18.0)

@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.19.0-alpha.3
+
+- Persist Route 53 hosted zones and records, plus SES v1 identities, templates and configuration sets. See [DNS and email persistence](docs/dns-email-persistence.md) for scope and local DNS setup.
+- Exercise DNS resolution and SES rendering across backup recovery, forced restart and deletion. Add encrypted upgrades from alpha.2.
+
 ## 4.19.0-alpha.2
 
 - Persist KMS keys, previous key material, aliases, policies, grants, tags and rotation settings in encrypted snapshots. See [KMS setup](docs/kms-persistence.md) for the required key file.
