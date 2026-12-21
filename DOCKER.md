@@ -52,10 +52,9 @@ subscriptions. Version 4.17.0 adds IAM identities and policies, Lambda
 functions and code, CloudFormation v2 stacks and CloudWatch Logs groups,
 streams and events.
 
-The 4.18.0 prereleases also persist EventBridge rules and targets, Step
+Version 4.18.0 also persists EventBridge rules and targets, Step
 Functions Standard execution history and API Gateway REST deployments.
-Interrupted executions are marked aborted on recovery. Test these services
-on a separate volume with a [published prerelease](https://github.com/liddletech/nimbora-community/releases).
+Interrupted executions are marked aborted on recovery.
 
 Use one running container per volume and synthetic test data. Enable
 snapshot encryption to retain IAM access keys. Protect Lambda deployment
@@ -72,7 +71,7 @@ for service limitations, save strategies, backups, restore and upgrade instructi
   container to refresh the local cache. Existing containers use their original
   image until you recreate them.
 - Pin a [versioned tag](https://hub.docker.com/r/liddletech/nimbora-community/tags)
-  such as `liddletech/nimbora-community:4.17.0` for repeatable builds. Back up your volume before upgrading.
+  such as `liddletech/nimbora-community:4.18.0` for repeatable builds. Back up your volume before upgrading.
 - Test alpha, beta and RC images with separate volumes.
 
 [Source and Compose setup](https://github.com/liddletech/nimbora-community) ·

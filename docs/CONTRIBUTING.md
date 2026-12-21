@@ -40,14 +40,14 @@ PR checks and manual previews require no publishing credentials. Only
 
 See [image reports](IMAGE-REPORTS.md) for local scans and CI artifacts.
 
-After [building the release image](../README.md#test-4180-rc1-locally), run
+After [building the release image](../README.md#test-4180-locally), run
 the same Docker checks from the repository root. The script uses disposable
 volumes and does not mount your Compose data directory.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.18.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0
 bash scripts/test_persistence.sh
-for version in 4.17.0 4.18.0-alpha.2 4.18.0-beta.1; do
+for version in 4.17.0 4.18.0-alpha.2 4.18.0-beta.1 4.18.0-rc.1; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done

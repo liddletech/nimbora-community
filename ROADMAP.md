@@ -2,7 +2,7 @@
 
 ## 4.18.0 — Security and persistence
 
-Develop on `release/4.18.0` while `main` stays on the stable release.
+Promote `release/4.18.0` to `main` after verification. Start `release/4.19.0` from the published stable tag.
 Target Linux AMD64. Multi-architecture publishing remains in the [backlog](#backlog).
 
 | Milestone | Deliverable |
@@ -60,7 +60,7 @@ before each milestone tag.
 
 ### CloudFormation persistence acceptance criteria
 
-Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4170) and verifies stack-managed log groups.
+Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4180) and verifies stack-managed log groups.
 See [verification and recovery limits](docs/stack-and-log-persistence.md).
 
 - [x] Define supported stack states and resource types. Preserve stack IDs, templates,

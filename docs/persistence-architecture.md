@@ -97,9 +97,10 @@ the [scheduler](../localstack-core/localstack/state/scheduled.py) when
 persistence and a backup interval are enabled. One worker runs at a time.
 The [backup tool](../localstack-core/localstack/state/backup.py) compares
 file inventories and SHA-256 hashes across the original and staged copy.
-Scheduled copies and offline operations with [strict verification](persistence.md#strict-verification-in-4170)
+Scheduled copies and offline operations with [strict verification](persistence.md#strict-verification-in-4180)
 validate snapshot pairs, encrypted records, S3 bodies, Lambda package
-references and SQLite databases. Recorded in-progress stacks block publication. Publication
+references, REST deployment links, EventBridge target IDs, execution history
+order and SQLite databases. Recorded in-progress stacks block publication. Publication
 precedes retention pruning. Keep offline backups for coordinated recovery
 across services.
 

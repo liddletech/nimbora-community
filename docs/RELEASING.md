@@ -1,28 +1,34 @@
 # Releasing Nimbora-Community
 
-## Preview 4.18.0-rc.1
+## Preview 4.18.0
 
 Use the [branch policy](BRANCHING.md) to merge the milestone into
 `release/4.18.0`. After the post-merge checks pass, select **Actions →
 Nimbora release → Run workflow**. Select **release/4.18.0** in the branch
-picker and enter `v4.18.0-rc.1`. A manual run is
+picker and enter `v4.18.0`. A manual run is
 always a preview. It does not require a tag, production secrets or approval.
 It runs the release checks and exports the image without pushing it or
 creating a GitHub release.
 
-For a local check, [build the image](../README.md#test-4180-rc1-locally)
+After the preview passes, promote `release/4.18.0` into `main` with a merge
+commit. Verify checks on that commit before tagging it. After publication,
+compare the Docker Hub digests of `4.18.0` and `latest` with the GitHub
+release digest. Verify the four release assets and the Docker Hub overview
+against `DOCKER.md` from the stable tag.
+
+For a local check, [build the image](../README.md#test-4180-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.18.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
-for version in 4.17.0 4.18.0-alpha.2 4.18.0-beta.1; do
+for version in 4.17.0 4.18.0-alpha.2 4.18.0-beta.1 4.18.0-rc.1; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4180-rc1
-python3 scripts/release_metadata.py v4.18.0-rc.1 --dockerfile Dockerfile --report target/security-4180-rc1/trivy.json
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4180
+python3 scripts/release_metadata.py v4.18.0 --dockerfile Dockerfile --report target/security-4180/trivy.json
 ```
 
 For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)
@@ -83,6 +89,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.18.0` | `4.18.0` | `4.18.0` | Yes |
 | `v4.18.0-rc.1` | `4.18.0-rc.1` | `4.18.0rc1` | No |
 | `v4.18.0-beta.1` | `4.18.0-beta.1` | `4.18.0b1` | No |
 | `v4.18.0-alpha.2` | `4.18.0-alpha.2` | `4.18.0a2` | No |
@@ -160,5 +167,5 @@ Existing containers keep their original image until recreated.
    retire the old branch after verifying its tags.
 
 For an urgent patch, branch from stable `main`, use a branch such as
-`hotfix/4.17.1` and complete the same stable checks. Sync the released fix
+`hotfix/4.18.1` and complete the same stable checks. Sync the released fix
 back into the active release branch through a PR from `main`.

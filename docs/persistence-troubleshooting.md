@@ -2,7 +2,7 @@
 
 [Configuration](persistence-configuration.md) · [Recovery and restore](persistence.md#restore-to-a-fresh-volume)
 
-## Backup diagnostics in 4.17.0
+## Backup diagnostics in 4.18.0
 
 ```bash
 curl -fsS http://localhost:4566/_localstack/persistence | jq '.backups'
@@ -24,7 +24,7 @@ Service diagnostics also record the most recent load or save error time
 (`last_error_at`) and mirror recovery time (`last_recovery_at`). These
 timestamps describe events during the current process. For legacy plaintext
 snapshots, complete migration with the intended key before running
-[strict verification](persistence.md#strict-verification-in-4170).
+[strict verification](persistence.md#strict-verification-in-4180).
 
 ## Start with the running container
 
@@ -41,7 +41,7 @@ curl -fsS http://localhost:4566/_localstack/persistence | jq .
 ```
 
 The first command shows the configured image. The second shows the
-container actually created. The health endpoint should report `4.17.0`.
+container actually created. The health endpoint should report `4.18.0`.
 The persistence endpoint reports runtime counters. It does not verify
 the entire volume.
 

@@ -1,6 +1,6 @@
 # CloudFormation and CloudWatch Logs persistence
 
-Nimbora-Community 4.17.0 adds both services to the
+Nimbora-Community 4.17.0 introduced support for both services in the
 [persistence framework](persistence.md). Set `PERSISTENCE=1` and keep the
 same volume across container replacements. Use one running instance per
 volume. The default CloudFormation v2 engine supports this feature.
@@ -8,11 +8,11 @@ If you set `SERVICES`, include the services that own your stack resources.
 
 ## Verify a restart
 
-After [building RC.1](../README.md#test-4180-rc1-locally), run these
+After [building 4.18.0](../README.md#test-4180-locally), run these
 commands from the repository root. Both tests use temporary volumes.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.18.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.18.0
 unset SEED_IMAGE ALPHA_IMAGE SEED_ENCRYPTED EXPECTED_RUNTIME_VERSION
 bash scripts/test_persistence.sh
 ```
