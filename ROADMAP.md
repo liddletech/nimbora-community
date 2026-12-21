@@ -32,6 +32,12 @@ and [review documentation before each tag](docs/RELEASING.md#documentation-revie
   failed updates and safe retries without republishing the image. Verify that
   previews, prereleases and older release lines leave the overview unchanged.
 
+### Alpha.2 verification
+
+- [x] Add [encrypted KMS snapshots](docs/kms-persistence.md) with key state, rotation history, aliases, policies, grants and tags.
+- [x] Test missing and incorrect keys, reject plaintext snapshots and check alias targets during strict verification.
+- [x] Recover ciphertext stored in SSM and Secrets Manager after key rotation and mirror recovery.
+
 ## 4.18.0 — Security and persistence
 
 Published [4.18.0](https://github.com/liddletech/nimbora-community/releases/tag/v4.18.0)

@@ -2,6 +2,9 @@
 
 [Quickstart](../README.md#quickstart) · [Operations](persistence.md) · [Troubleshooting](persistence-troubleshooting.md)
 
+In 4.19.0-alpha.2, [KMS](kms-persistence.md) uses the same save strategies
+and requires both persistence and a snapshot key to retain keys.
+
 ## Configure Compose
 
 Pull the [4.18.0 image](../README.md#install) first. From the

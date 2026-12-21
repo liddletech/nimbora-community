@@ -43,6 +43,7 @@ JSON primary has a sibling with the suffix `.mirror`.
 | --- | --- | --- |
 | [EventBridge](../localstack-core/localstack/services/events/persistence.py) | `events/state.json` | Bus, rule, permission, target and tag mutations. Rebuild senders and schedules on startup. |
 | [Step Functions](../localstack-core/localstack/services/stepfunctions/persistence.py) | `stepfunctions/state.json` | Definition, version, alias, tag and execution changes, including asynchronous completion. |
+| [KMS](../localstack-core/localstack/services/kms/persistence.py) | `kms/state.json` | Encrypted only since 4.19.0-alpha.2. Restore key material, aliases, grants and rotation history. |
 | [API Gateway](../localstack-core/localstack/services/apigateway/persistence.py) | `apigateway/state.json` | REST API configuration and independent deployed copies. Rebuild routing on startup. |
 | [CloudFormation](../localstack-core/localstack/services/cloudformation/v2/persistence.py) | `cloudformation/state.json` | v2 stack records before and after asynchronous deployments |
 | [Logs](../localstack-core/localstack/services/logs/persistence.py) | `logs/state.json` | Groups and event history across accounts and regions |

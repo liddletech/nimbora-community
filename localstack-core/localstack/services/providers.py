@@ -207,10 +207,15 @@ def kinesis():
 
 @aws_provider()
 def kms():
+    from localstack import config
     from localstack.services.kms.provider import KmsProvider
 
-    provider = KmsProvider()
-    return Service.for_provider(provider)
+    service = Service.for_provider(KmsProvider())
+    if config.PERSISTENCE:
+        from localstack.services.kms.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider(api="lambda")

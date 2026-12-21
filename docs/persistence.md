@@ -9,7 +9,9 @@ Persistence defaults to off.
 
 ## Persistence support
 
-Version 4.18.0 supports 13 services.
+Version 4.18.0 supports 13 services. The 4.19.0-alpha.2 preview adds
+[encrypted KMS persistence](kms-persistence.md) as the fourteenth service.
+KMS requires a snapshot key to persist data.
 
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
 | --- | --- | --- | --- | --- |
@@ -26,6 +28,7 @@ Version 4.18.0 supports 13 services.
 | [EventBridge](workflow-persistence.md) | Buses, user rules and targets | Entire snapshot | Configurable | Yes |
 | [Step Functions](workflow-persistence.md) | State machines, versions, aliases and Standard execution history | Entire snapshot | Configurable | Yes |
 | [API Gateway](workflow-persistence.md) | REST APIs, resources, stages and frozen deployments | Entire snapshot | Configurable | Yes |
+| [KMS (4.19.0-alpha.2)](kms-persistence.md) | Keys, aliases, grants, policies, tags and rotation history | Required | Configurable | Yes |
 
 **Use ON_REQUEST for immediate saves.** MANUAL disables automatic
 DynamoDB metadata persistence. Backups include only data already on disk.
@@ -345,19 +348,19 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [pulling 4.18.0](../README.md#test-4180-locally).
+Run from the repository root after [building the preview](../README.md#test-4190-alpha2-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.18.0
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0-alpha.2
 bash scripts/test_persistence.sh
 ```
 
-Seed all ten services on 4.17.0 and all thirteen on alpha.2, beta.1 and RC.1 before upgrading.
+Seed ten services on 4.17.0 or thirteen on 4.18.0 and 4.19.0-alpha.1 before upgrading.
 Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.17.0 4.18.0-alpha.2 4.18.0-beta.1 4.18.0-rc.1; do
+for version in 4.17.0 4.18.0 4.19.0-alpha.1; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -365,7 +368,7 @@ done
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
-recovery for 13 services. The plaintext test starts with six services. Each path adds any remaining
+recovery for 14 services. The plaintext test starts with six services. Each path adds any remaining
 services after upgrade and checks the original data again after rollback. The [stack and log checks](stack-and-log-persistence.md)
 verify restored references and deletion. The test waits for 64 concurrent SSM writes to
 succeed and kills its own container while another parameter is being updated.

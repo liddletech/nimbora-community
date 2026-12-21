@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.19.0-alpha.1}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.19.0-alpha.2}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -22,7 +22,7 @@ python=/opt/code/localstack/.venv/bin/python
 
 start() {
     container=$(docker run --pull never -d --network none -v "$volume:/var/lib/localstack" \
-        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns,iam,lambda,logs,cloudformation,events,stepfunctions,apigateway \
+        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns,iam,lambda,logs,cloudformation,events,stepfunctions,apigateway,kms \
         "${@:2}" "$1")
     for ((i=0; i<90; i++)); do
         if docker exec "$container" curl -fsS http://localhost:4566/_localstack/health >/dev/null 2>&1; then
@@ -58,19 +58,25 @@ check_workflow() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_workflow_persistence.py"
 }
 
+check_kms() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_kms_persistence.py"
+}
+
 exercise() {
     case "$1" in
         provision|rollback)
             local action=baseline
             if [[ $1 == provision ]]; then action=upgrade; fi
             if (( seed_count >= 10 )); then check_stack "$action"; fi
-            if (( seed_count == 13 )); then check_workflow "$action"; fi
+            if (( seed_count >= 13 )); then check_workflow "$action"; fi
+            if (( seed_count == 14 )); then check_kms "$action"; fi
             ;;
         upgrade)
             if (( seed_count >= 10 )); then check_stack baseline; else check_stack upgrade; fi
-            if (( seed_count == 13 )); then check_workflow baseline; else check_workflow upgrade; fi
+            if (( seed_count >= 13 )); then check_workflow baseline; else check_workflow upgrade; fi
+            if (( seed_count == 14 )); then check_kms baseline; else check_kms upgrade; fi
             ;;
-        recover|restart) check_stack "$1"; check_workflow "$1" ;;
+        recover|restart) check_stack "$1"; check_workflow "$1"; check_kms "$1" ;;
     esac
     docker exec -i "$container" "$python" - "$1" "${SEED_ENCRYPTED:-0}" "$image" "${EXPECTED_RUNTIME_VERSION:-}" "$seed_count" <<'PY'
 import io
@@ -86,7 +92,7 @@ import boto3
 phase = sys.argv[1]
 seed_count = int(sys.argv[5])
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.19.0a1" if sys.argv[3] == "nimbora-community:4.19.0-alpha.1" else "")
+expected_version = sys.argv[4] or ("4.19.0a2" if sys.argv[3] == "nimbora-community:4.19.0-alpha.2" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
@@ -196,8 +202,11 @@ else:
     expected = seeded | {"iam", "lambda", "logs", "cloudformation", "events", "stepfunctions", "apigateway"}
     if seed_count >= 10:
         seeded.update({"iam", "lambda", "logs", "cloudformation"})
-    if seed_count == 13:
-        seeded = expected
+    if seed_count >= 13:
+        seeded.update(expected)
+    expected.add("kms")
+    if seed_count == 14:
+        seeded.add("kms")
     if set(services) != expected:
         raise RuntimeError(
             f"{sys.argv[3]} reported {sorted(services)}, expected {sorted(expected)}. "
@@ -267,7 +276,8 @@ with urllib.request.urlopen("http://localhost:4566/_localstack/persistence", tim
     case "$seed" in
         *:4.17.0|*:4.18.0-alpha.1) [[ $seed_count == 10 ]] ;;
         *:4.18.0-alpha.2|*:4.18.0-beta.1|*:4.18.0-rc.1|*:4.18.0|*:4.19.0-alpha.1) [[ $seed_count == 13 ]] ;;
-        *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 ]] ;;
+        *:4.19.0-alpha.2) [[ $seed_count == 14 ]] ;;
+        *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 || $seed_count == 14 ]] ;;
     esac
     if (( seed_count > 6 )); then exercise provision; fi
 fi
@@ -368,6 +378,7 @@ stop
 start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
 check_stack deleted
 check_workflow deleted
+check_kms deleted
 stop
 # Restore the pre-upgrade backup on its original image without reusing upgraded state.
 rollback=$(docker volume create)
@@ -383,4 +394,4 @@ volume=$rollback
 start "$seed" "${seed_options[@]}"
 exercise rollback
 stop
-echo "PASS all thirteen services"
+echo "PASS all fourteen services"

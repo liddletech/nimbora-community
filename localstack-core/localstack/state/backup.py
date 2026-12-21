@@ -87,6 +87,7 @@ _SNAPSHOTS = {
     "events/state.json",
     "stepfunctions/state.json",
     "apigateway/state.json",
+    "kms/state.json",
 }
 
 
@@ -150,6 +151,12 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                 state = JsonSnapshot(root / name).verify_copy()
                 if name == "lambda/state.json":
                     archives = _lambda_archives(state)
+                elif name == "kms/state.json":
+                    from localstack.services.kms.persistence import validate_store
+
+                    for account, regions in state.items():
+                        for region, data in regions.items():
+                            validate_store(data, account, region)
                 elif name == "cloudformation/state.json":
                     _check_stacks(state)
                 elif name in {
