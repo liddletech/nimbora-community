@@ -2,12 +2,15 @@ import logging
 import math
 import os
 import re
+import shutil
+from pathlib import Path
 from urllib.parse import parse_qs, parse_qsl, urlencode, urlparse, urlunparse
 
 import requests
 from requests.models import CaseInsensitiveDict, Response
 
 from localstack import config
+from localstack.constants import MAVEN_REPO_URL
 
 from .strings import to_str
 
@@ -185,6 +188,16 @@ def download(
 
     If `quiet` is passed, do not log any status messages. Error messages are still logged.
     """
+
+    # Only the Docker build mounts a read-only repository of checksum-verified JARs.
+    if (repo := os.getenv("LOCALSTACK_BUILD_MAVEN_DIR")) and url.startswith(MAVEN_REPO_URL + "/"):
+        root = Path(repo).resolve()
+        artifact = (root / url.removeprefix(MAVEN_REPO_URL + "/")).resolve()
+        if not artifact.is_relative_to(root):
+            raise ValueError("Invalid Maven artifact path")
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(artifact, path)
+        return
 
     # make sure we're creating a new session here to enable parallel file downloads
     s = requests.Session()

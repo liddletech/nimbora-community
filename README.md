@@ -56,16 +56,33 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.18.0`. Exported shell variables override values in `.env`.
 
+### Test 4.19.0-alpha.1 locally
+
+This prerelease checks Maven downloads against pinned hashes, tests recovery
+from 4.18.0 and prepares automatic Docker Hub overview updates for stable
+releases. Compose still defaults to 4.18.0.
+
+```bash
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0-alpha.1
+docker build -t "$LOCALSTACK_IMAGE" .
+bash scripts/test_runtime_dependencies.sh
+bash scripts/test_persistence.sh
+```
+
+The runtime reports `4.19.0a1`. See the [release checks](docs/CONTRIBUTING.md#release-checks)
+for the encrypted upgrade test. Unset `LOCALSTACK_IMAGE` before returning
+to stable Compose examples.
+
 ### Test 4.18.0 locally
 
-Build the Linux AMD64 image from this checkout and use a separate test volume.
+Pull the published Linux AMD64 image and use a separate test volume.
 The [recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery)
 cover all 13 services. Interrupted Step Functions executions are marked aborted
 on recovery.
 
 ```bash
-docker build -t nimbora-community:4.18.0 .
-export LOCALSTACK_IMAGE=nimbora-community:4.18.0
+docker pull liddletech/nimbora-community:4.18.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.18.0
 export LOCALSTACK_VOLUME_DIR=./volume-test/4.18.0 PERSISTENCE=1
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh

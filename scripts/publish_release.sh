@@ -63,4 +63,5 @@ if [[ ${flags[0]} == --latest=true ]]; then
     exit 1
   fi
   echo "Verified $repo:latest matches $target ($IMAGE_ID)"
+  echo "stable_digest=${digest#*@}" >> "$GITHUB_OUTPUT"
 fi

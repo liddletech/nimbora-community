@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4180-locally). Then run:
+[build the release image](../README.md#test-4190-alpha1-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.18.0
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0-alpha.1
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,34 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.19.0-alpha.1 security review
+
+On December 21, 2026, Trivy scanned the [published 4.18.0 image](https://github.com/liddletech/nimbora-community/releases/tag/v4.18.0)
+and local Linux AMD64 alpha.1 image with the same advisory database.
+Both had zero critical, 104 high, 227 medium, 812 low and 25 unknown
+findings. Vulnerability IDs, package names, installed versions, severities
+and listed fixes matched, including the Java and OS packages.
+
+Of the 104 high findings, 21 list tar 8 fixes. The installed npm 12.2.3
+declares tar `^7.5.22` and bundles the patched tar 7.5.24 in this image.
+The remaining high finding with a listed fix concerns setuptools 70.3.0
+vendored by pip 26.3.1. A standalone setuptools upgrade leaves that copy
+in place. Keep these findings visible and recheck upstream releases before
+stable promotion. No dependency versions changed for alpha.1.
+
+### Maven downloads
+
+The builder verifies the KCL manifests and [installer JARs](../scripts/lpm-maven.sha256)
+against pinned SHA-256 hashes. The installer hashes come from the verified
+4.18.0 release line. When a version changes, verify the new artifact and
+update the manifest before rebuilding. The builder tries the alternate
+Maven Central endpoint after a download failure, uses curl backoff for
+transient errors and keeps the working endpoint for subsequent files.
+A checksum mismatch fails the build. BuildKit caches verified artifacts
+by digest and rechecks them before reuse. The final installation step
+reads Maven artifacts from a read-only mount. Java and other non-Maven
+downloads still need network access.
 
 ## 4.18.0 stable build
 

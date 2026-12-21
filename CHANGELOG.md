@@ -4,6 +4,13 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.19.0-alpha.1
+
+- Verify and cache Maven downloads for Kinesis, JSONata and DynamoDB Local. Use a mirror with bounded retries on download failures.
+- Wait for asynchronous analytics registration in tests covering disabled tracking.
+- Automate Docker Hub overview updates after verified stable publication. Allow retrying the overview job independently.
+- Keep 4.18.0 as the Compose default and encrypted upgrade source.
+
 ## 4.18.0
 
 - Add [EventBridge, Step Functions and API Gateway persistence](docs/workflow-persistence.md), bringing coverage to 13 services. Interrupted Standard executions become aborted on recovery. REST stages retain their deployed configuration separately from draft edits.

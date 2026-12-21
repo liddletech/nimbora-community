@@ -9,7 +9,7 @@ on:
         description: 'Preview only. Enter the candidate tag including v'
         type: string
         required: true
-        default: v4.18.0
+        default: v4.19.0-alpha.1
 
 permissions:
   contents: read
@@ -89,6 +89,8 @@ jobs:
           fi
 
   publish:
+    outputs:
+      stable_digest: ${{ steps.publish.outputs.stable_digest }}
     if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'liddletech/nimbora-community'
     needs: [metadata, image, verify]
     runs-on: ubuntu-latest
@@ -111,6 +113,7 @@ jobs:
           name: image-reports
           path: reports
       - name: Publish the verified image and GitHub release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -119,3 +122,30 @@ jobs:
           IMAGE_ID: ${{ needs.image.outputs.image_id }}
           PRERELEASE: ${{ needs.metadata.outputs.prerelease }}
         run: bash scripts/publish_release.sh
+
+  overview:
+    needs: [publish]
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.publish.outputs.stable_digest != ''
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency: nimbora-production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Confirm stable tag and main still match this release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for ref in main "$GITHUB_REF_NAME"; do
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$ref" --jq .sha)" = "$GITHUB_SHA"
+          done
+      - name: Publish and verify the Docker Hub overview
+        env:
+          STABLE_DIGEST: ${{ needs.publish.outputs.stable_digest }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: python3 scripts/publish_overview.py
