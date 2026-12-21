@@ -28,6 +28,8 @@ _SERVICES = (
     "stepfunctions",
     "apigateway",
     "kms",
+    "route53",
+    "ses",
     "cloudformation",
 )
 _stats: dict = {}

@@ -161,3 +161,33 @@ class RegionalSnapshot[T: BaseStore]:
                 if data := self.dump_store(store):
                     state.setdefault(account, {})[region] = data
             self.snapshot.save(state)
+
+
+def persist_moto_backends(
+    table: DispatchTable,
+    operations: set[str],
+    name: str,
+    backends,
+    dump: Callable,
+    restore: Callable,
+    refresh: Callable[[], None] | None = None,
+) -> None:
+    """Checkpoint a service's Moto backends by account and region or partition."""
+    snapshot = service_snapshot(Path(config.dirs.data) / name / "state.json")
+    for account, regions in (snapshot.load() or {}).items():
+        for region, data in regions.items():
+            restore(backends[account][region], data)
+    if refresh:
+        refresh()
+
+    def save() -> None:
+        state = {}
+        for account, regions in list(backends.items()):
+            for region, backend in list(regions.items()):
+                if data := dump(backend):
+                    state.setdefault(account, {})[region] = data
+        snapshot.save(state)
+        if refresh:
+            refresh()
+
+    persist_mutations(table, operations, save)

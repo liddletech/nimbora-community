@@ -704,10 +704,10 @@ def eager_load_services():
     else:
         from pathlib import Path
 
-        # Restore scheduled deliveries and execute-api routes before the first control-plane call.
+        # Restore scheduled deliveries, DNS records and execute-api routes before the first control-plane call.
         preloaded_apis = {
             name
-            for name in ("events", "apigateway")
+            for name in ("events", "apigateway", "route53")
             if any(
                 (Path(config.dirs.data) / name / filename).is_file()
                 for filename in ("state.json", "state.json.mirror")
