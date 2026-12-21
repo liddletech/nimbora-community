@@ -4,6 +4,35 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.18.0
+
+- Add [EventBridge, Step Functions and API Gateway persistence](docs/workflow-persistence.md), bringing coverage to 13 services. Interrupted Standard executions become aborted on recovery. REST stages retain their deployed configuration separately from draft edits.
+- Check active REST deployments, target IDs and execution history order during strict backup and restore. Verify encrypted upgrades and rollback from 4.17.0 and the three prereleases with all 13 services.
+- Update runtime dependencies and [review the image scan](docs/IMAGE-REPORTS.md). Verify Docker Hub `latest` against the tested stable image after publication.
+- Back up existing volumes and retain the encryption key before upgrading. Restore the original backup before rolling back.
+
+## 4.18.0-rc.1
+
+- Verify the Docker Hub `latest` image ID after stable publication. Prerelease tags leave `latest` unchanged.
+- Test encrypted upgrades and rollback from beta.1 in CI and document how to refresh a cached stable image.
+
+## 4.18.0-beta.1
+
+- Test encrypted upgrades and rollback with all ten services from 4.17.0 and all thirteen from 4.18.0-alpha.2.
+- Verify that EventBridge delivers the same event to SQS and Step Functions after recovery.
+- Protect scheduled backups with strict checks for missing active REST deployments, mismatched EventBridge target IDs and out-of-order execution histories.
+
+## 4.18.0-alpha.2
+
+- Persist user-defined EventBridge buses, rules and targets, Step Functions definitions and Standard execution history, and API Gateway REST APIs with deployed stages.
+- Restore schedulers and API routing at startup. Preserve deployed snapshots separately from draft changes. Mark interrupted workflows aborted without replaying tasks.
+- Extend encryption, diagnostics, strict backup checks and recovery tests to all 13 supported services. See the [recovery limits](docs/workflow-persistence.md).
+
+## 4.18.0-alpha.1
+
+- Update Pygments to 2.21.0 and npm’s bundled glob and minimatch to 13.0.7 and 10.2.6. Verify package checksums during the build and exercise the updated dependencies offline.
+- Keep 4.17.0 as the stable Compose default and encrypted upgrade source. See the [security review](docs/IMAGE-REPORTS.md#4180-alpha1-security-review).
+
 ## 4.17.0
 
 - Add persistence for IAM, Lambda, CloudFormation v2 and CloudWatch Logs, bringing the total to ten services. Restored stacks check supported resource references before changes.

@@ -4,6 +4,7 @@ import json
 import logging
 import re
 import time
+from collections.abc import Callable
 from typing import Final
 
 from localstack.aws.api import CommonServiceException, RequestContext
@@ -177,6 +178,8 @@ LOG = logging.getLogger(__name__)
 
 class StepFunctionsProvider(StepfunctionsApi, ServiceLifecycleHook):
     _TEST_STATE_MAX_TIMEOUT_SECONDS: Final[int] = 300  # 5 minutes.
+
+    save_execution: Callable[[], None] | None = None
 
     @staticmethod
     def get_store(context: RequestContext) -> SFNStore:
@@ -756,6 +759,8 @@ class StepFunctionsProvider(StepfunctionsApi, ServiceLifecycleHook):
         outcome = CallbackOutcomeFailure(callback_id=task_token, error=error, cause=cause)
         store = self.get_store(context)
         for execution in store.executions.values():
+            if execution.exec_worker is None:
+                continue
             try:
                 if execution.exec_worker.env.callback_pool_manager.notify(
                     callback_id=task_token, outcome=outcome
@@ -881,6 +886,7 @@ class StepFunctionsProvider(StepfunctionsApi, ServiceLifecycleHook):
             local_mock_test_case=local_mock_test_case,
         )
 
+        execution.save_execution = self.save_execution
         store.executions[exec_arn] = execution
 
         execution.start()
@@ -1435,6 +1441,8 @@ class StepFunctionsProvider(StepfunctionsApi, ServiceLifecycleHook):
     ) -> DescribeMapRunOutput:
         store = self.get_store(context)
         for execution in store.executions.values():
+            if execution.exec_worker is None:
+                continue
             map_run_record: MapRunRecord | None = (
                 execution.exec_worker.env.map_run_record_pool_manager.get(map_run_arn)
             )
@@ -1452,6 +1460,8 @@ class StepFunctionsProvider(StepfunctionsApi, ServiceLifecycleHook):
     ) -> ListMapRunsOutput:
         # TODO: add support for paging.
         execution = self._get_execution(context=context, execution_arn=execution_arn)
+        if execution.exec_worker is None:
+            return ListMapRunsOutput(mapRuns=[])
         map_run_records: list[MapRunRecord] = (
             execution.exec_worker.env.map_run_record_pool_manager.get_all()
         )
@@ -1475,6 +1485,8 @@ class StepFunctionsProvider(StepfunctionsApi, ServiceLifecycleHook):
         # TODO: investigate behaviour of empty requests.
         store = self.get_store(context)
         for execution in store.executions.values():
+            if execution.exec_worker is None:
+                continue
             map_run_record: MapRunRecord | None = (
                 execution.exec_worker.env.map_run_record_pool_manager.get(map_run_arn)
             )
@@ -1646,6 +1658,8 @@ class StepFunctionsProvider(StepfunctionsApi, ServiceLifecycleHook):
     ) -> None:
         executions: list[Execution] = self._get_executions(context)
         for execution in executions:
+            if execution.exec_worker is None:
+                continue
             callback_endpoint = execution.exec_worker.env.callback_pool_manager.get(
                 callback_id=task_token
             )

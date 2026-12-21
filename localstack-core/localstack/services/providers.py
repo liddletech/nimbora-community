@@ -16,20 +16,26 @@ def acm():
 
 @aws_provider()
 def apigateway():
+    return _apigateway_service()
+
+
+def _apigateway_service() -> Service:
+    from localstack import config
     from localstack.services.apigateway.next_gen.provider import ApigatewayNextGenProvider
     from localstack.services.moto import MotoFallbackDispatcher
 
     provider = ApigatewayNextGenProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.apigateway.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider(api="apigateway", name="next_gen")
 def apigateway_next_gen():
-    from localstack.services.apigateway.next_gen.provider import ApigatewayNextGenProvider
-    from localstack.services.moto import MotoFallbackDispatcher
-
-    provider = ApigatewayNextGenProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    return _apigateway_service()
 
 
 @aws_provider(api="apigateway", name="legacy")
@@ -386,18 +392,25 @@ def ssm():
 
 @aws_provider(api="events", name="default")
 def events():
+    return _events_service()
+
+
+def _events_service() -> Service:
+    from localstack import config
     from localstack.services.events.provider import EventsProvider
 
     provider = EventsProvider()
-    return Service.for_provider(provider)
+    service = Service.for_provider(provider)
+    if config.PERSISTENCE:
+        from localstack.services.events.persistence import enable_persistence
+
+        enable_persistence(service, provider)
+    return service
 
 
 @aws_provider(api="events", name="v2")
 def events_v2():
-    from localstack.services.events.provider import EventsProvider
-
-    provider = EventsProvider()
-    return Service.for_provider(provider)
+    return _events_service()
 
 
 @aws_provider(api="events", name="v1")
@@ -420,20 +433,26 @@ def events_legacy():
 
 @aws_provider()
 def stepfunctions():
+    return _stepfunctions_service()
+
+
+def _stepfunctions_service() -> Service:
+    from localstack import config
     from localstack.services.stepfunctions.provider import StepFunctionsProvider
 
     provider = StepFunctionsProvider()
-    return Service.for_provider(provider)
+    service = Service.for_provider(provider)
+    if config.PERSISTENCE:
+        from localstack.services.stepfunctions.persistence import enable_persistence
+
+        enable_persistence(service, provider)
+    return service
 
 
 # TODO: remove with 4.1.0 to allow smooth deprecation path for users that have v2 set manually
 @aws_provider(api="stepfunctions", name="v2")
 def stepfunctions_v2():
-    # provider for people still manually using `v2`
-    from localstack.services.stepfunctions.provider import StepFunctionsProvider
-
-    provider = StepFunctionsProvider()
-    return Service.for_provider(provider)
+    return _stepfunctions_service()
 
 
 @aws_provider()

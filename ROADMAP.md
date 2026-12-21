@@ -1,5 +1,24 @@
 # Nimbora-Community roadmap
 
+## 4.18.0 — Security and persistence
+
+Promote `release/4.18.0` to `main` after verification. Start `release/4.19.0` from the published stable tag.
+Target Linux AMD64. Multi-architecture publishing remains in the [backlog](#backlog).
+
+| Milestone | Deliverable |
+| --- | --- |
+| Alpha.1 | Review the 4.17.0 scan, update dependencies and verify security fixes against the published baseline. |
+| Alpha.2 | Deliver [EventBridge, Step Functions and API Gateway persistence](docs/workflow-persistence.md) together. Verify restart, backup and restore for all three services. |
+| Beta.1 | Test all 13 services together, including encrypted upgrades from 4.17.0 and alpha.2, cross-service delivery, recovery and rollback. |
+| RC.1 | Freeze features, review documentation and run the release preview. |
+| Stable | Promote to `main`, publish 4.18.0 and verify the image digest, release assets and Docker Hub overview. |
+
+### Alpha.1 security follow-up
+
+- [x] Compare the [local scans](docs/IMAGE-REPORTS.md#4180-alpha1-security-review) of the published 4.17.0 digest and the alpha.1 build.
+- [x] Review the hosted alpha.1 scan and verify the release preview before tagging.
+- [ ] Recheck npm and pip for compatible fixes to the remaining high findings.
+
 ## 4.17.0 — Persistence and release documentation
 
 Target Linux AMD64. Keep `main` on the stable tag while developing on
@@ -34,14 +53,14 @@ before each milestone tag.
 
 ### Stable promotion
 
-- [ ] Verify the stable preview on `release/4.17.0` and merge into `main` with a merge commit.
-- [ ] Confirm CI on the merge commit before tagging. Verify the published image digest, `latest` and all four report assets.
-- [ ] Publish the reviewed [Docker Hub overview](DOCKER.md) and check the public page.
-- [ ] Create `release/4.18.0` from the stable tag for the next Dependabot cycle.
+- [x] Verify the stable preview on `release/4.17.0` and merge into `main` with a merge commit.
+- [x] Confirm CI on the merge commit before tagging. Verify the published image digest, `latest` and all four report assets.
+- [x] Publish the reviewed [Docker Hub overview](DOCKER.md) and check the public page.
+- [x] Create `release/4.18.0` from the stable tag for the next Dependabot cycle.
 
 ### CloudFormation persistence acceptance criteria
 
-Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4170) and verifies stack-managed log groups.
+Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4180) and verifies stack-managed log groups.
 See [verification and recovery limits](docs/stack-and-log-persistence.md).
 
 - [x] Define supported stack states and resource types. Preserve stack IDs, templates,
@@ -116,6 +135,6 @@ port 4566, environment variables, volume paths and saved data.
 
 ## Backlog
 
-- [ ] Defer multi-architecture builds and publishing beyond 4.17.0. Include native
+- [ ] Defer multi-architecture builds and publishing beyond 4.18.0. Include native
   Linux ARM64 and AMD64 builds, per-platform persistence tests, SBOMs, scans
   and combined manifest verification when this work resumes.

@@ -112,7 +112,7 @@ else:
     events = logs.filter_log_events(logGroupName=group)["events"]
     assert events[0]["eventId"] == data.pop("log")
     assert [e["message"] for e in events] == (
-        ["first"] if phase == "recover" else ["first", "second"]
+        ["first"] if phase in ("baseline", "recover") else ["first", "second"]
     )
     assert logs.list_tags_log_group(logGroupName=group)["tags"] == {"env": "demo"}
     assert (
@@ -140,7 +140,8 @@ else:
         )
         wait("update")
         assert identity() == data
-    assert ssm.get_parameter(Name=parameter)["Parameter"]["Value"] == "updated"
+    expected = "initial" if phase == "baseline" else "updated"
+    assert ssm.get_parameter(Name=parameter)["Parameter"]["Value"] == expected
     if phase == "restart":
         # Simulate a partial restore. Validation must fail before touching the queue.
         ssm.delete_parameter(Name=parameter)

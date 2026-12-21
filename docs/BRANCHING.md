@@ -1,18 +1,20 @@
 # Branching for Nimbora-Community
 
 Keep `main` at the latest stable release and integrate each milestone on
-one active release branch. Start 4.17.0 from the commit tagged `v4.16.0`.
+one active release branch. The 4.18.0 branch starts at `v4.17.0`.
 Confirm the stable image and release assets before publishing prereleases.
 
 | Source example | Target | Purpose |
 | --- | --- | --- |
-| `feature/4.17.0-alpha.1` | `release/4.17.0` | First development milestone |
-| `feature/4.17.0-beta.1` | `release/4.17.0` | Stabilization |
-| `feature/4.17.0-rc.1` | `release/4.17.0` | Release candidate |
-| `dependabot/...` | `release/4.17.0` | Routine dependency PRs from Dependabot |
-| `release/4.17.0` | `main` | Stable promotion |
-| `hotfix/4.16.1` | `main` | Urgent stable fix |
-| `main` | `release/4.17.0` | Sync a stable fix into development |
+| `feature/4.18.0-alpha.1` | `release/4.18.0` | Security and dependency updates |
+| `feature/4.18.0-alpha.2` | `release/4.18.0` | EventBridge, Step Functions and API Gateway persistence |
+| `feature/4.18.0-beta.1` | `release/4.18.0` | Stabilization |
+| `feature/4.18.0-rc.1` | `release/4.18.0` | Release candidate |
+| `feature/4.18.0-rc.2` | `release/4.18.0` | Stable metadata and final verification |
+| `dependabot/...` | `release/4.19.0` | Routine dependency PRs from Dependabot |
+| `release/4.18.0` | `main` | Stable promotion |
+| `hotfix/4.18.1` | `main` | Urgent stable fix |
+| `main` | `release/4.18.0` | Sync a stable fix into development |
 
 Branch versions must match for milestone PRs. Milestone numbers start at 1.
 Forks may submit milestone branches. Stable promotions, hotfixes, syncs and
@@ -22,11 +24,9 @@ release contents and testing evidence before merging.
 
 ## Stable handoff
 
-The final adjustments on `feature/4.17.0-rc.2` build stable 4.17.0. Merge
-them into `release/4.17.0` and run the stable preview there. Promote the
-release branch to `main` with a merge commit. After publishing from that
-commit, create `release/4.18.0` from `v4.17.0` so both Dependabot version
-update entries have a target. Keep `main` as the default branch.
+Both Dependabot version update entries target `release/4.19.0` for the next cycle. Create that branch from the verified `v4.18.0` commit after publication. Keep `main`
+as the default branch. Follow the [promotion checklist](RELEASING.md#subsequent-cycles)
+once the release candidate has passed verification.
 
 ## First rollout after 4.16.0
 

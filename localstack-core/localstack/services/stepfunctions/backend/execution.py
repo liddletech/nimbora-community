@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import datetime
 import logging
+from collections.abc import Callable
+from copy import deepcopy
 from typing import Any, Final
 
 from localstack.aws.api.events import PutEventsRequestEntry
@@ -90,10 +92,16 @@ class BaseExecutionWorkerCommunication(ExecutionWorkerCommunication):
 
     def terminated(self) -> None:
         self._reflect_execution_status()
-        self.execution.publish_execution_status_change_event()
+        try:
+            if self.execution.save_execution:
+                self.execution.save_execution()
+        finally:
+            self.execution.publish_execution_status_change_event()
 
 
 class Execution:
+    save_execution: Callable[[], None] | None = None
+    restored_history: HistoryEventList | None = None
     name: Final[str]
     sm_type: Final[StateMachineType]
     role_arn: Final[Arn]
@@ -256,6 +264,8 @@ class Execution:
         return item
 
     def to_history_output(self) -> GetExecutionHistoryOutput:
+        if self.exec_worker is None:
+            return GetExecutionHistoryOutput(events=deepcopy(self.restored_history or []))
         env = self.exec_worker.env
         event_history: HistoryEventList = []
         if env is not None:

@@ -41,6 +41,9 @@ JSON primary has a sibling with the suffix `.mirror`.
 
 | Provider adapter | State path | Save boundary |
 | --- | --- | --- |
+| [EventBridge](../localstack-core/localstack/services/events/persistence.py) | `events/state.json` | Bus, rule, permission, target and tag mutations. Rebuild senders and schedules on startup. |
+| [Step Functions](../localstack-core/localstack/services/stepfunctions/persistence.py) | `stepfunctions/state.json` | Definition, version, alias, tag and execution changes, including asynchronous completion. |
+| [API Gateway](../localstack-core/localstack/services/apigateway/persistence.py) | `apigateway/state.json` | REST API configuration and independent deployed copies. Rebuild routing on startup. |
 | [CloudFormation](../localstack-core/localstack/services/cloudformation/v2/persistence.py) | `cloudformation/state.json` | v2 stack records before and after asynchronous deployments |
 | [Logs](../localstack-core/localstack/services/logs/persistence.py) | `logs/state.json` | Groups and event history across accounts and regions |
 | [Lambda](../localstack-core/localstack/services/lambda_/persistence.py) | `lambda/state.json` | Regional definitions, versions and alias links. ZIP archives use the S3 store. |
@@ -94,9 +97,10 @@ the [scheduler](../localstack-core/localstack/state/scheduled.py) when
 persistence and a backup interval are enabled. One worker runs at a time.
 The [backup tool](../localstack-core/localstack/state/backup.py) compares
 file inventories and SHA-256 hashes across the original and staged copy.
-Scheduled copies and offline operations with [strict verification](persistence.md#strict-verification-in-4170)
+Scheduled copies and offline operations with [strict verification](persistence.md#strict-verification-in-4180)
 validate snapshot pairs, encrypted records, S3 bodies, Lambda package
-references and SQLite databases. Recorded in-progress stacks block publication. Publication
+references, REST deployment links, EventBridge target IDs, execution history
+order and SQLite databases. Recorded in-progress stacks block publication. Publication
 precedes retention pruning. Keep offline backups for coordinated recovery
 across services.
 
