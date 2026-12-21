@@ -1,6 +1,6 @@
-# Lambda persistence in 4.17.0
+# Lambda persistence in 4.18.0
 
-Use the [4.17.0 image](../README.md#test-4170-locally) with
+Use the [4.18.0 image](../README.md#test-4180-locally) with
 `PERSISTENCE=1` and the same volume each time. If you restrict services,
 enable Lambda, S3 and IAM. Keep STS and Logs available for invocation.
 Use synthetic data and a trusted Docker daemon.
@@ -10,7 +10,7 @@ Use synthetic data and a trusted Docker daemon.
 From the repository root, run the following after pulling the image.
 
 ```bash
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.17.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.18.0
 bash scripts/test_lambda_persistence.sh
 ```
 
@@ -33,7 +33,7 @@ PASS deletion after recreation
 ```
 
 For a separate offline test of encrypted snapshots, scheduled backups,
-mirror recovery and rollback, follow the [alpha.2 recovery checks](workflow-persistence.md#test-recovery).
+mirror recovery and rollback, follow the [workflow recovery checks](workflow-persistence.md#test-recovery).
 It downloads the restored ZIP through the local gateway without executing it.
 
 ## What survives
@@ -71,4 +71,4 @@ excluded. Attached layer references are kept, but the standalone layer
 catalog, function URLs, event source mappings, signing configurations,
 provisioned concurrency, running containers and pending invocations are
 outside this milestone. [CloudWatch log history](stack-and-log-persistence.md)
-persists separately in 4.17.0.
+persists separately in 4.18.0.
