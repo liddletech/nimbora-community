@@ -143,8 +143,10 @@ RUN --mount=type=cache,target=/root/.cache\
     . .venv/bin/activate && pip3 install -r requirements-runtime.txt
 
 # Patch the Netty, Guava and Jackson modules bundled in kclpy-ext.
-COPY scripts/patch_kcl.sh scripts/kcl-netty.sha256 scripts/kcl-jackson.sha256 scripts/kcl-guava.sha256 /tmp/
-RUN cat /tmp/kcl-netty.sha256 /tmp/kcl-jackson.sha256 /tmp/kcl-guava.sha256 | bash /tmp/patch_kcl.sh
+COPY scripts/patch_kcl.sh scripts/kcl-netty.sha256 scripts/kcl-jackson.sha256 scripts/kcl-guava.sha256 scripts/lpm-maven.sha256 /tmp/
+RUN --mount=type=cache,target=/root/.cache/maven,sharing=locked \
+    cat /tmp/kcl-netty.sha256 /tmp/kcl-jackson.sha256 /tmp/kcl-guava.sha256 > /tmp/kcl.sha256 && \
+    MAVEN_CACHE=/root/.cache/maven bash /tmp/patch_kcl.sh /tmp/lpm-maven.sha256 /tmp/maven < /tmp/kcl.sha256
 
 #
 # final stage: Builds upon base stage and copies resources from builder stages
@@ -152,7 +154,7 @@ RUN cat /tmp/kcl-netty.sha256 /tmp/kcl-jackson.sha256 /tmp/kcl-guava.sha256 | ba
 FROM base
 COPY --from=builder /opt/code/localstack/.venv /opt/code/localstack/.venv
 # The build version is set in the docker-helper.sh script to be the output of setuptools_scm
-ARG LOCALSTACK_BUILD_VERSION=4.18.0
+ARG LOCALSTACK_BUILD_VERSION=4.19.0a1
 
 # add project files necessary to install all dependencies
 ADD Makefile pyproject.toml plux.ini ./
@@ -179,8 +181,9 @@ RUN . .venv/bin/activate && python3 -m localstack.aws.spec
 COPY scripts/lambda-init.sha256 /tmp/
 RUN --mount=type=cache,target=/root/.cache \
     --mount=type=cache,target=/var/lib/localstack/cache \
+    --mount=type=bind,from=builder,source=/tmp/maven,target=/tmp/maven \
     source .venv/bin/activate && \
-    python -m localstack.cli.lpm install \
+    LOCALSTACK_BUILD_MAVEN_DIR=/tmp/maven python -m localstack.cli.lpm install \
       lambda-runtime \
       jpype-jsonata \
       dynamodb-local && \

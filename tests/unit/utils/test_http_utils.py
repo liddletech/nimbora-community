@@ -150,3 +150,20 @@ def test_download_with_headers(httpserver):
     http_endpoint = httpserver.url_for("/")
     tmp_file = new_tmp_file()
     download(http_endpoint, tmp_file, request_headers=test_headers)
+
+
+def test_offline_maven_build(tmp_path, monkeypatch):
+    from localstack.constants import MAVEN_REPO_URL
+
+    monkeypatch.setenv("LOCALSTACK_BUILD_MAVEN_DIR", str(tmp_path))
+    jar = tmp_path / "org/example.jar"
+    jar.parent.mkdir()
+    jar.write_bytes(b"verified")
+    target = tmp_path / "target.jar"
+    monkeypatch.setattr("requests.Session.get", lambda *_args, **_kwargs: pytest.fail("network"))
+    download(f"{MAVEN_REPO_URL}/org/example.jar", str(target))
+    assert target.read_bytes() == b"verified"
+    with pytest.raises(FileNotFoundError):
+        download(f"{MAVEN_REPO_URL}/org/missing.jar", str(target))
+    with pytest.raises(ValueError):
+        download(f"{MAVEN_REPO_URL}/../other.jar", str(target))

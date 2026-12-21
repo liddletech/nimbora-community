@@ -1,6 +1,31 @@
 #!/usr/bin/env bash
 # Replace only the expected bundled libraries, verifying every downloaded jar.
 set -euo pipefail
+# Try the other endpoint immediately on rate limiting. curl backs off on transient errors.
+central=https://repo.maven.apache.org/maven2
+mirror=https://maven-central.storage-download.googleapis.com/maven2
+fetch_maven() {
+    local digest=$1 path=$2 dest=$3 cache="${MAVEN_CACHE:-}/$1"
+    [[ $digest =~ ^[0-9a-f]{64}$ && $path != *..* && $path != /* ]]
+    if [[ -n ${MAVEN_CACHE:-} && -f $cache ]] && echo "$digest  $cache" | sha256sum --check --status; then
+        cp "$cache" "$dest"
+    else
+        echo "Downloading Maven artifact $path"
+        if ! curl -fsSL --connect-timeout 10 --max-time 90 "$central/$path" -o "$dest"; then
+            echo "Retrying $path via $mirror" >&2
+            curl -fsSL --retry 3 --retry-max-time 180 --connect-timeout 10 --max-time 90 "$mirror/$path" -o "$dest"
+            local previous=$central
+            central=$mirror
+            mirror=$previous
+        fi
+        echo "$digest  $dest" | sha256sum --check -
+        if [[ -n ${MAVEN_CACHE:-} ]]; then
+            mkdir -p "$MAVEN_CACHE"
+            cp "$dest" "$cache"
+        fi
+    fi
+}
+
 cd .venv/lib/python*/site-packages/amazon_kclpy/jars
 while read -r digest jar; do
     case "$jar" in
@@ -14,8 +39,14 @@ while read -r digest jar; do
     version=${jar#"$module"-}
     path="$group/$module/${version%.jar}/$jar"
     test -f "$module-$old.jar"
-    curl -fsSL --retry 4 --retry-delay 5 --max-time 90 "https://repo.maven.apache.org/maven2/$path" -o "$jar" ||
-        curl -fsSL --retry 3 --max-time 90 "https://maven-central.storage-download.googleapis.com/maven2/$path" -o "$jar"
-    echo "$digest  $jar" | sha256sum --check -
+    fetch_maven "$digest" "$path" "$jar"
     rm "$module-$old.jar"
 done
+
+# Stage pinned JSONata and DynamoDB dependencies for the offline Maven install.
+if [[ $# -eq 2 ]]; then
+    while read -r digest path; do
+        mkdir -p "$2/${path%/*}"
+        fetch_maven "$digest" "$path" "$2/$path"
+    done < "$1"
+fi
