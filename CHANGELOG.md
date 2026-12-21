@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.19.0-alpha.2
+
+- Persist KMS keys, previous key material, aliases, policies, grants, tags and rotation settings in encrypted snapshots. See [KMS setup](docs/kms-persistence.md) for the required key file.
+- Check KMS identity and alias targets during strict backup verification. Exercise ciphertext recovery through SSM and Secrets Manager across rotation, restore and forced restart.
+
 ## 4.19.0-alpha.1
 
 - Verify and cache Maven downloads for Kinesis, JSONata and DynamoDB Local. Use a mirror with bounded retries on download failures.
