@@ -1,23 +1,26 @@
 # Releasing Nimbora-Community
 
-## Preview 4.19.0-rc.1
+## Preview 4.19.0
 
 Use the [branch policy](BRANCHING.md) to merge the milestone into
 `release/4.19.0`. After the post-merge checks pass, select **Actions →
 Nimbora release → Run workflow**. Select **release/4.19.0** in the branch
-picker and enter `v4.19.0-rc.1`. A manual run is
+picker and enter `v4.19.0`. A manual run is
 always a preview. It does not require a tag, production secrets or approval.
 It runs the release checks and exports the image without pushing it or
 creating a GitHub release.
 
-After a successful preview, tag the verified release branch commit.
-Prereleases leave `latest` and the Docker Hub overview unchanged.
+After a successful release-branch preview, open the promotion PR into
+`main` and use a merge commit. Wait for the checks on that commit, repeat
+the preview with **main** selected, and tag only the verified `main` commit
+as `v4.19.0`. The stable publication updates `latest` and the Docker Hub
+overview after approval.
 
-For a local check, [build the image](../README.md#test-4190-rc1-locally)
+For a local check, [build the image](../README.md#test-4190-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.18.0
@@ -30,8 +33,10 @@ docker pull liddletech/nimbora-community:4.19.0-alpha.3
 SEED_IMAGE=liddletech/nimbora-community:4.19.0-alpha.3 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.19.0-beta.1
 SEED_IMAGE=liddletech/nimbora-community:4.19.0-beta.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4190-rc1
-python3 scripts/release_metadata.py v4.19.0-rc.1 --dockerfile Dockerfile --report target/security-4190-rc1/trivy.json
+docker pull liddletech/nimbora-community:4.19.0-rc.1
+SEED_IMAGE=liddletech/nimbora-community:4.19.0-rc.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4190
+python3 scripts/release_metadata.py v4.19.0 --dockerfile Dockerfile --report target/security-4190/trivy.json
 ```
 
 For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)
@@ -40,9 +45,9 @@ mounts the Docker socket to start the Lambda runtime.
 
 ## 4.19.0 promotion checklist
 
-- [ ] Verify the RC.1 release-branch preview and published prerelease. Confirm
+- [x] Verify the RC.1 release-branch preview and published prerelease. Confirm
   that `latest` still matches 4.18.0 and the public overview remains unchanged.
-- [ ] Prepare stable metadata on the [final adjustments branch](BRANCHING.md).
+- [x] Prepare stable metadata on the [final adjustments branch](BRANCHING.md).
   Set the image and runtime to 4.19.0, update the Compose and example defaults,
   finalize the changelog and change the versioned example in `DOCKER.md` to
   4.19.0. Keep 4.18.0 as the stable upgrade source and include RC.1 as a seed.
@@ -122,6 +127,7 @@ defaults, changelog and build examples for each milestone.
 | `v4.19.0-alpha.3` | `4.19.0-alpha.3` | `4.19.0a3` | No |
 | `v4.19.0-beta.1` | `4.19.0-beta.1` | `4.19.0b1` | No |
 | `v4.19.0-rc.1` | `4.19.0-rc.1` | `4.19.0rc1` | No |
+| `v4.19.0` | `4.19.0` | `4.19.0` | Yes |
 | `v4.18.0` | `4.18.0` | `4.18.0` | Yes |
 | `v4.18.0-rc.1` | `4.18.0-rc.1` | `4.18.0rc1` | No |
 | `v4.18.0-beta.1` | `4.18.0-beta.1` | `4.18.0b1` | No |

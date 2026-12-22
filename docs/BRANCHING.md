@@ -12,7 +12,7 @@ Confirm the stable image and release assets before publishing prereleases.
 | `feature/4.19.0-beta.1` | `release/4.19.0` | Stabilization |
 | `feature/4.19.0-rc.1` | `release/4.19.0` | Release candidate |
 | `feature/4.19.0-rc.2` | `release/4.19.0` | Stable metadata and final verification |
-| `dependabot/...` | `release/4.19.0` | Routine dependency PRs from Dependabot |
+| `dependabot/...` | `release/4.20.0` | Routine dependency PRs from Dependabot |
 | `release/4.19.0` | `main` | Stable promotion |
 | `hotfix/4.18.1` | `main` | Urgent stable fix |
 | `main` | `release/4.19.0` | Sync a stable fix into development |
@@ -25,8 +25,8 @@ release contents and testing evidence before merging.
 
 ## Stable handoff
 
-Both Dependabot version update entries target `release/4.19.0`. Keep `main`
-as the default branch. Follow the [promotion checklist](RELEASING.md#subsequent-cycles)
+Both Dependabot version update entries target `release/4.20.0`. Create that branch from the verified `v4.19.0` tag after publication. Keep `main`
+as the default branch. Follow the [promotion checklist](RELEASING.md#4190-promotion-checklist)
 once the release candidate has passed verification.
 
 ## First rollout after 4.16.0

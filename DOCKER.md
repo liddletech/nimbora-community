@@ -83,7 +83,7 @@ for service limitations, save strategies, backups, restore and upgrade instructi
   container to refresh the local cache. Existing containers use their original
   image until you recreate them.
 - Pin a [versioned tag](https://hub.docker.com/r/liddletech/nimbora-community/tags)
-  such as `liddletech/nimbora-community:4.18.0` for repeatable builds. Back up your volume before upgrading.
+  such as `liddletech/nimbora-community:4.19.0` for repeatable builds. Back up your volume before upgrading.
 - Test alpha, beta and RC images with separate volumes.
 
 [Source and Compose setup](https://github.com/liddletech/nimbora-community) ·
