@@ -1,9 +1,74 @@
 # Nimbora-Community roadmap
 
+## 4.19.0 — Build reliability, release automation and persistence
+
+Develop on `release/4.19.0` from `v4.18.0`. Keep Linux AMD64 as the supported
+platform for this cycle. Follow the [branching guide](docs/BRANCHING.md)
+and [review documentation before each tag](docs/RELEASING.md#documentation-review-before-every-tag).
+
+| Milestone | Deliverable | How to verify |
+| --- | --- | --- |
+| Alpha.1 | Improve build reliability, address security findings and automate the Docker Hub overview. | Run the checks below and preview the release without publishing. |
+| Alpha.2 | Persist KMS keys, aliases, policies, tags, key state and rotation configuration. | Protect key material at rest. Verify that ciphertext created before restart or restore still decrypts, including through SSM and Secrets Manager. Test missing and incorrect persistence keys. |
+| Alpha.3 | Persist Route 53 hosted zones and record sets, plus SES identities, templates and configuration sets. | Check restart, backup, restore and deletion for each resource. Verify DNS responses and template rendering after recovery. |
+| Beta.1 | Test all 16 services together. | Exercise encrypted upgrade from 4.18.0, rollback from a pre-upgrade backup, mirror recovery, forced restarts and supported CloudFormation resource lifecycles. |
+| RC.1 | Freeze features and review security, compatibility and documentation. | Run regression tests and the hosted preview. Check the service matrix, upgrade instructions, changelog and Docker Hub overview. |
+| Stable | Prepare 4.19.0 metadata and promote the release branch to `main` with a merge commit. | Verify the published runtime, release assets, matching version and `latest` digests, and live Docker Hub overview. |
+
+### Alpha.1 local checks
+
+- [x] Simulate Maven rate limits and transient failures. Verify bounded retries,
+  backoff, mirror fallback and checksum rejection. Exercise cold and cached
+  builds and identify failed downloads in logs without exposing credentials.
+- [x] Make the analytics test wait for the worker to process the session response.
+  Test delayed responses including HTTP 403 and review similar asynchronous tests.
+- [x] Compare the candidate and published 4.18.0 image with the same advisory
+  database. Review the 104 high findings in the release report, starting with
+  the 22 with listed fixes. Recheck npm, pip, Java and OS packages. Keep the
+  zero-critical publication requirement.
+- [x] Test publishing only the reviewed `DOCKER.md` from the approved stable tag to
+  `liddletech/nimbora-community` after verifying `latest`. Read back the
+  public overview and compare it with the tagged file. Test unchanged content,
+  failed updates and safe retries without republishing the image. Verify that
+  previews, prereleases and older release lines leave the overview unchanged.
+
+### Alpha.2 verification
+
+- [x] Add [encrypted KMS snapshots](docs/kms-persistence.md) with key state, rotation history, aliases, policies, grants and tags.
+- [x] Test missing and incorrect keys, reject plaintext snapshots and check alias targets during strict verification.
+- [x] Recover ciphertext stored in SSM and Secrets Manager after key rotation and mirror recovery.
+
+### Alpha.3 verification
+
+- [x] Persist [Route 53 and SES configuration](docs/dns-email-persistence.md) using the shared snapshot and backup framework.
+- [x] Query the container resolver before the first Route 53 request and render an SES template after recreation.
+- [x] Verify updates and deletions survive a subsequent restart.
+
+### Beta.1 verification
+
+- [x] Verify KMS key and alias references before modifying restored CloudFormation stacks. Test deletion with a changed alias target and retry after repair.
+- [x] Exercise matching KMS aliases, SSM parameters and SES templates across two accounts and two regions.
+- [x] Reject a damaged backup without creating the restore destination. Verify the intact backup can then be restored.
+- [x] Add encrypted upgrade and rollback coverage for alpha.3 alongside 4.18.0 and the earlier alphas.
+
+### RC.1 verification
+
+- [x] Freeze service behavior and compare [image findings](docs/IMAGE-REPORTS.md#4190-rc1-security-review) with the published beta.1 image.
+- [x] Review the 16-service support matrix, recovery examples and Docker Hub overview. Keep stable installation defaults on 4.18.0.
+- [x] Include beta.1 in the encrypted upgrade and rollback workflow.
+- [x] Verify the hosted release preview at the merged RC commit before tagging. Follow the [promotion checklist](docs/RELEASING.md#4190-promotion-checklist) for stable release preparation.
+
+### Stable promotion
+
+Use `feature/4.19.0-rc.2` for the 4.19.0 build and documentation. Promote
+`release/4.19.0` to `main` with a merge commit after verification. After
+publication, verify `latest` and the overview, then branch `release/4.20.0`
+from the stable tag for Dependabot.
+
 ## 4.18.0 — Security and persistence
 
-Promote `release/4.18.0` to `main` after verification. Start `release/4.19.0` from the published stable tag.
-Target Linux AMD64. Multi-architecture publishing remains in the [backlog](#backlog).
+Published [4.18.0](https://github.com/liddletech/nimbora-community/releases/tag/v4.18.0)
+for Linux AMD64 with persistence for 13 services.
 
 | Milestone | Deliverable |
 | --- | --- |
@@ -60,7 +125,7 @@ before each milestone tag.
 
 ### CloudFormation persistence acceptance criteria
 
-Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4180) and verifies stack-managed log groups.
+Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4190) and verifies stack-managed log groups.
 See [verification and recovery limits](docs/stack-and-log-persistence.md).
 
 - [x] Define supported stack states and resource types. Preserve stack IDs, templates,
@@ -135,6 +200,8 @@ port 4566, environment variables, volume paths and saved data.
 
 ## Backlog
 
-- [ ] Defer multi-architecture builds and publishing beyond 4.18.0. Include native
-  Linux ARM64 and AMD64 builds, per-platform persistence tests, SBOMs, scans
-  and combined manifest verification when this work resumes.
+### 4.20.0 — Multi-architecture support
+
+- [ ] Build native Linux ARM64 and AMD64 images with platform-specific runtime checksums.
+- [ ] Run persistence and recovery tests, generate SBOMs and scan each platform.
+- [ ] Verify the combined manifest and pulls of the versioned and `latest` tags on both architectures.

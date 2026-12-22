@@ -56,6 +56,18 @@ Version 4.18.0 also persists EventBridge rules and targets, Step
 Functions Standard execution history and API Gateway REST deployments.
 Interrupted executions are marked aborted on recovery.
 
+The 4.19.0 release line brings the total to 16 services. Route 53 retains
+hosted zones and records. SES v1 retains verified identities, templates and
+configuration sets. KMS retains keys, aliases, policies, grants and rotation
+history only when snapshot encryption is enabled. The example above keeps
+KMS keys in memory.
+
+To retain KMS keys, mount a file containing 32 random bytes read-only and
+set `PERSISTENCE_KEY_FILE` to its path inside the container. Keep the original
+file separate from the volume and backups. See the [encryption guide](https://github.com/liddletech/nimbora-community/blob/main/docs/persistence.md#optional-json-encryption).
+Local Route 53 answers are opt-in with `ROUTE53_LOCAL_DNS=1` for simple public
+A, AAAA and CNAME records in the default account.
+
 Use one running container per volume and synthetic test data. Enable
 snapshot encryption to retain IAM access keys. Protect Lambda deployment
 packages and backups with encrypted storage.
@@ -71,7 +83,7 @@ for service limitations, save strategies, backups, restore and upgrade instructi
   container to refresh the local cache. Existing containers use their original
   image until you recreate them.
 - Pin a [versioned tag](https://hub.docker.com/r/liddletech/nimbora-community/tags)
-  such as `liddletech/nimbora-community:4.18.0` for repeatable builds. Back up your volume before upgrading.
+  such as `liddletech/nimbora-community:4.19.0` for repeatable builds. Back up your volume before upgrading.
 - Test alpha, beta and RC images with separate volumes.
 
 [Source and Compose setup](https://github.com/liddletech/nimbora-community) ·

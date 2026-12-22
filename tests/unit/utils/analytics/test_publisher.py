@@ -6,7 +6,7 @@ from localstack.utils.analytics import GlobalAnalyticsBus
 from localstack.utils.analytics.client import AnalyticsClient
 from localstack.utils.analytics.events import Event, EventMetadata
 from localstack.utils.analytics.metadata import get_session_id
-from localstack.utils.sync import retry
+from localstack.utils.sync import poll_condition, retry
 
 
 def new_event(payload=None) -> Event:
@@ -59,7 +59,7 @@ class TestGlobalAnalyticsBus:
         request, response = retry(httpserver.log.pop, sleep=0.2, retries=10)
         assert request.path == "/v1/session"
         assert not response.json["track_events"]
-        assert bus.tracking_disabled
+        assert poll_condition(lambda: bus.tracking_disabled, timeout=3, interval=0.01)
 
     def test_with_session_error_response(self, httpserver):
         httpserver.expect_request("/v1/session").respond_with_data(b"oh noes", status=418)
@@ -74,4 +74,4 @@ class TestGlobalAnalyticsBus:
         # first event should trigger registration
         request, response = retry(httpserver.log.pop, sleep=0.2, retries=10)
         assert request.path == "/v1/session"
-        assert bus.tracking_disabled
+        assert poll_condition(lambda: bus.tracking_disabled, timeout=3, interval=0.01)

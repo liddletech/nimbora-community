@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Generate one set of reports from the exact local image under test.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.18.0}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.19.0}
 out=${1:-target/security}
 mkdir -p "$out"
-read -r id size < <(docker image inspect --format '{{.Id}} {{.Size}}' "$image")
+metadata=$(docker image inspect --format '{{.Id}} {{.Size}}' "$image")
+read -r id size <<< "$metadata"
 export TRIVY_DISABLE_TELEMETRY=true
 trivy image --image-src docker --scanners vuln --list-all-pkgs --exit-code 0 \
   --timeout 15m --no-progress --format json --output "$out/trivy.json" "$id"

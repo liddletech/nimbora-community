@@ -207,10 +207,15 @@ def kinesis():
 
 @aws_provider()
 def kms():
+    from localstack import config
     from localstack.services.kms.provider import KmsProvider
 
-    provider = KmsProvider()
-    return Service.for_provider(provider)
+    service = Service.for_provider(KmsProvider())
+    if config.PERSISTENCE:
+        from localstack.services.kms.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider(api="lambda")
@@ -275,11 +280,17 @@ def redshift():
 
 @aws_provider()
 def route53():
+    from localstack import config
     from localstack.services.moto import MotoFallbackDispatcher
     from localstack.services.route53.provider import Route53Provider
 
     provider = Route53Provider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.route53.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()
@@ -340,11 +351,17 @@ def secretsmanager():
 
 @aws_provider()
 def ses():
+    from localstack import config
     from localstack.services.moto import MotoFallbackDispatcher
     from localstack.services.ses.provider import SesProvider
 
     provider = SesProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.ses.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()

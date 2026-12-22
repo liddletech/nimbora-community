@@ -7,6 +7,7 @@ setup() {
   export GITHUB_EVENT_NAME=push GITHUB_REF_TYPE=tag GH_REPO=liddletech/nimbora-community
   export digest="liddletech/nimbora-community@sha256:$(printf '%064d' 1)"
   export GITHUB_SHA=commit IMAGE_ID=sha256:tested RUNNER_TEMP="$PWD"
+  export GITHUB_OUTPUT="$PWD/outputs"
   export DOCKERHUB_USERNAME=example DOCKERHUB_TOKEN=placeholder
   export GITHUB_REF_NAME=v4.16.0-beta.1 PRERELEASE=true
   echo 'ARG LOCALSTACK_BUILD_VERSION=4.16.0b1' > Dockerfile
@@ -66,6 +67,7 @@ stable() {
   grep -q 'docker push liddletech/nimbora-community:4.16.0-beta.1' calls
   grep -q 'release create v4.16.0-beta.1 .*--latest=false --prerelease .*sbom.cdx.json .*trivy.sarif' calls
   ! grep -q ':latest' calls
+  [ ! -s "$GITHUB_OUTPUT" ]
 }
 
 @test "newest stable release advances both stable aliases" {
@@ -74,6 +76,7 @@ stable() {
   [ "$status" -eq 0 ]
   grep -q -- '--latest=true' calls
   grep -q 'docker push liddletech/nimbora-community:latest' calls
+  grep -Fxq "stable_digest=${digest#*@}" "$GITHUB_OUTPUT"
 }
 
 @test "older stable release cannot move latest backwards" {
@@ -83,6 +86,7 @@ stable() {
   [ "$status" -eq 0 ]
   grep -q -- '--latest=false' calls
   ! grep -q ':latest' calls
+  [ ! -s "$GITHUB_OUTPUT" ]
 }
 
 @test "manual dispatch cannot publish" {
@@ -115,6 +119,7 @@ stable() {
   grep -Fq "$digest" calls
   grep -q -- '--latest=false --prerelease' calls
   ! grep -q ':latest' calls
+  [ ! -s "$GITHUB_OUTPUT" ]
 }
 
 @test "missing Docker Hub digest blocks GitHub release creation" {
@@ -131,4 +136,5 @@ stable() {
   [ "$status" -ne 0 ]
   grep -q 'docker pull liddletech/nimbora-community:latest' calls
   [[ "$output" == *"latest does not match"* ]]
+  [ ! -s "$GITHUB_OUTPUT" ]
 }

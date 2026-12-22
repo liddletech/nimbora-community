@@ -1,7 +1,7 @@
 services:
   localstack:
     container_name: "${LOCALSTACK_DOCKER_NAME:-nimbora-community}"
-    image: "${LOCALSTACK_IMAGE:-liddletech/nimbora-community:4.18.0}"
+    image: "${LOCALSTACK_IMAGE:-liddletech/nimbora-community:4.19.0}"
     ports:
       - "127.0.0.1:4566:4566"            # LocalStack Gateway
       - "127.0.0.1:4510-4559:4510-4559"  # external services port range
@@ -19,6 +19,7 @@ services:
       - DNS_ADDRESS
       - DNS_SERVER
       - DNS_VERIFICATION_DOMAIN
+      - ROUTE53_LOCAL_DNS=${ROUTE53_LOCAL_DNS:-0}
       - PERSISTENCE=${PERSISTENCE:-0}
       - SNAPSHOT_SAVE_STRATEGY=${SNAPSHOT_SAVE_STRATEGY:-ON_REQUEST}
       - SNAPSHOT_FLUSH_INTERVAL=${SNAPSHOT_FLUSH_INTERVAL:-15}

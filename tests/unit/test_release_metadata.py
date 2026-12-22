@@ -103,6 +103,19 @@ def test_stable_preview_matches_compose_default():
         f"${{LOCALSTACK_IMAGE:-liddletech/nimbora-community:{tag}}}"
     )
 
+    image = f"liddletech/nimbora-community:{tag}"
+    assert f"LOCALSTACK_IMAGE={image}" in (ROOT / ".env.example").read_text().splitlines()
+    for path in ("README.md", "DOCKER.md"):
+        assert image in (ROOT / path).read_text(), path
+
+    updates = yaml.safe_load((ROOT / ".github/dependabot.yml").read_text())["updates"]
+    assert {item["package-ecosystem"] for item in updates} >= {"docker", "github-actions"}
+    (target,) = {item["target-branch"] for item in updates}
+    assert target.startswith("release/")
+    assert tuple(map(int, target.removeprefix("release/").split("."))) > tuple(
+        map(int, tag.split("."))
+    )
+
 
 def test_prerelease_uses_stable_upgrade_source_and_matching_dependency_branch():
     import yaml

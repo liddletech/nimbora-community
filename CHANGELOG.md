@@ -4,6 +4,45 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.19.0
+
+- Expand persistence from 13 to 16 services with [KMS](docs/kms-persistence.md), [Route 53 and SES](docs/dns-email-persistence.md). KMS requires a snapshot key. Local DNS answers are opt-in.
+- Check KMS key identity and alias targets before modifying restored CloudFormation stacks. Verify encrypted recovery, rollback and isolation across accounts and regions.
+- Verify Maven downloads, retry transient failures and automate Docker Hub overview updates for the newest stable release.
+
+Before upgrading from 4.18.0, [back up the volume](docs/persistence.md#build-and-upgrade)
+and retain the original snapshot key. Resources held only in memory in the
+previous version cannot be recovered from its snapshots.
+
+## 4.19.0-rc.1
+
+- Freeze functionality for the 16-service persistence release. Add encrypted upgrade and rollback checks from beta.1.
+- Stop the image scan immediately if Docker cannot inspect the candidate image.
+- Stop the scheduler cancellation test after the fourth callback and wait for the worker pool before checking both invocation counts.
+- Update recovery examples and prepare the Docker Hub overview. Stable Compose defaults remain on 4.18.0.
+
+## 4.19.0-beta.1
+
+- Verify KMS key IDs, ARNs and alias targets before changing restored CloudFormation stacks.
+- Test account and region isolation, rejection of damaged backups and encrypted upgrades from all three alphas and 4.18.0.
+
+## 4.19.0-alpha.3
+
+- Persist Route 53 hosted zones and records, plus SES v1 identities, templates and configuration sets. See [DNS and email persistence](docs/dns-email-persistence.md) for scope and local DNS setup.
+- Exercise DNS resolution and SES rendering across backup recovery, forced restart and deletion. Add encrypted upgrades from alpha.2.
+
+## 4.19.0-alpha.2
+
+- Persist KMS keys, previous key material, aliases, policies, grants, tags and rotation settings in encrypted snapshots. See [KMS setup](docs/kms-persistence.md) for the required key file.
+- Check KMS identity and alias targets during strict backup verification. Exercise ciphertext recovery through SSM and Secrets Manager across rotation, restore and forced restart.
+
+## 4.19.0-alpha.1
+
+- Verify and cache Maven downloads for Kinesis, JSONata and DynamoDB Local. Use a mirror with bounded retries on download failures.
+- Wait for asynchronous analytics registration in tests covering disabled tracking.
+- Automate Docker Hub overview updates after verified stable publication. Allow retrying the overview job independently.
+- Keep 4.18.0 as the Compose default and encrypted upgrade source.
+
 ## 4.18.0
 
 - Add [EventBridge, Step Functions and API Gateway persistence](docs/workflow-persistence.md), bringing coverage to 13 services. Interrupted Standard executions become aborted on recovery. REST stages retain their deployed configuration separately from draft edits.

@@ -2,9 +2,12 @@
 
 [Quickstart](../README.md#quickstart) · [Operations](persistence.md) · [Troubleshooting](persistence-troubleshooting.md)
 
+Since 4.19.0-alpha.2, [KMS](kms-persistence.md) uses the same save strategies
+and requires both persistence and a snapshot key to retain keys.
+
 ## Configure Compose
 
-Pull the [4.18.0 image](../README.md#install) first. From the
+Pull the [4.19.0 image](../README.md#install) first. From the
 repository root, copy the example once for a fresh installation.
 
 ```sh
@@ -13,7 +16,7 @@ docker compose config --images
 docker compose config --format json | jq '.services.localstack.environment | {PERSISTENCE, SNAPSHOT_SAVE_STRATEGY, SNAPSHOT_FLUSH_INTERVAL, PERSISTENCE_BACKUP_INTERVAL, PERSISTENCE_BACKUP_RETENTION}'
 ```
 
-The example enables persistence and selects `liddletech/nimbora-community:4.18.0`.
+The example enables persistence and selects `liddletech/nimbora-community:4.19.0`.
 If a file already exists, merge the values you need. Exported shell
 variables override `.env`. Keep the file local. Inspect the resolved image
 and volume before recreating an existing instance.
@@ -24,7 +27,7 @@ The defaults below apply without the example file or shell overrides.
 
 | Variable | Default | How it works |
 | --- | --- | --- |
-| `LOCALSTACK_IMAGE` | `liddletech/nimbora-community:4.18.0` | Override to test a local image. |
+| `LOCALSTACK_IMAGE` | `liddletech/nimbora-community:4.19.0` | Override to test a local image. |
 | `LOCALSTACK_VOLUME_DIR` | `./volume` | Host directory mounted at `/var/lib/localstack`. Keep it across recreations. |
 | `LOCALSTACK_DOCKER_NAME` | `nimbora-community` | Compose container name. Changing it leaves the port mappings unchanged. |
 | `DISABLE_EVENTS` | `1` | Disable built-in event reporting. Other network requests can still occur. |
@@ -35,6 +38,7 @@ The defaults below apply without the example file or shell overrides.
 | `PERSISTENCE_BACKUP_RETENTION` | `5` | Positive number of automatic copies to retain. Rotation follows a successful backup. |
 | `LOCALSTACK_SNAPSHOT_KEY` | Unset | Host path to the key file for the encrypted Compose overlay. |
 | `PERSISTENCE_KEY_FILE` | Unset | Path inside the container. The overlay sets `/run/secrets/snapshot_key`. |
+| `ROUTE53_LOCAL_DNS` | `0` | Starting in 4.19.0-alpha.3 with persistence enabled, set to `1` to [publish simple public records locally](dns-email-persistence.md). |
 | `COMPOSE_FILE` | Compose discovery | Use `docker-compose.yml:docker-compose.encrypted.yml` on Linux/macOS to mount the key. |
 
 The base Compose file only forwards its listed runtime variables. Use the
@@ -53,7 +57,9 @@ still need protected storage.
 | `ON_SHUTDOWN` | During graceful shutdown | A forced stop can lose every change since the last flush. |
 | `MANUAL` | Only on an explicit flush | A normal stop also discards unflushed changes. |
 
-These options apply to SSM, Secrets Manager, SQS and SNS, plus [IAM](iam-persistence.md), [Lambda](lambda-persistence.md) and [CloudFormation and Logs](stack-and-log-persistence.md). They also cover [EventBridge, Step Functions and API Gateway](workflow-persistence.md). S3 saves
+These options apply to SSM, Secrets Manager, SQS and SNS, plus [IAM](iam-persistence.md), [Lambda](lambda-persistence.md) and [CloudFormation and Logs](stack-and-log-persistence.md). They also cover [EventBridge, Step Functions and API Gateway](workflow-persistence.md).
+In 4.19.0 they also apply to [KMS](kms-persistence.md) with a snapshot key
+and to [Route 53 and SES](dns-email-persistence.md). S3 saves
 synchronously. DynamoDB Local manages its own database and normally writes
 metadata synchronously. Avoid MANUAL when relying on DynamoDB persistence.
 It uses a temporary database location and skips automatic metadata storage.

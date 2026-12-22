@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4180-locally). Then run:
+[build the release image](../README.md#test-4190-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.18.0
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,89 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.19.0 security review
+
+The local Linux AMD64 4.19.0 build and published RC.1 image were scanned
+with the same December 21, 2026 Trivy database. All 1,168 findings matched
+by advisory ID, package, installed version, severity and listed fix. Both
+images had zero critical, 104 high, 227 medium, 812 low and 25 unknown
+findings. The [RC.1 dependency review](#4190-rc1-security-review) explains
+the 22 high findings with listed fixes. Review the hosted scan before
+creating the stable tag.
+
+## 4.19.0-rc.1 security review
+
+Trivy scanned the published beta.1 image and the local Linux AMD64 RC.1
+build with the same advisory database dated December 21, 2026. Both
+reported zero critical, 104 high, 227 medium, 812 low and 25 unknown
+findings. All 1,168 occurrences matched by advisory ID, package, installed
+version, severity and listed fix.
+
+Of the 104 high findings, 82 had no listed fix. The other 22 remain open.
+
+- 21 concern tar 7.5.24. The listed fixes require tar 8. The
+  [npm 12.2.3 package](https://registry.npmjs.org/npm/12.2.3) declares
+  `^7.5.22`. The registry had no newer compatible tar 7 release at review time.
+- One concerns setuptools 70.3.0 bundled inside
+  [pip 26.3.1](https://pypi.org/project/pip/26.3.1/). Updating standalone
+  setuptools would leave that copy in place. Recheck pip's bundled version
+  when a new release is available.
+
+Keep the runtime pins for this candidate. Review the hosted preview's
+fresh scan before tagging. The scanner now stops on Docker inspection
+failure so the original image error is visible.
+
+## 4.19.0-beta.1 security review
+
+Trivy reported zero critical, 104 high (22 with fixes), 227 medium, 812 low
+and 25 unknown findings on the local Linux AMD64 image. The cached scan
+matched alpha.3 by vulnerability ID, package, installed version, severity
+and listed fix. Recheck with the release workflow’s current database before
+publishing.
+
+## 4.19.0-alpha.3 security review
+
+Trivy scanned the local Linux AMD64 image using the cached advisory database.
+Findings matched alpha.2 by vulnerability ID, package, installed version,
+severity and listed fix. The scan reported zero critical, 104 high (22 with
+fixes), 227 medium, 812 low and 25 unknown findings. Refresh the scan
+before release.
+
+## 4.19.0-alpha.2 security review
+
+The local Linux AMD64 preview matched the alpha.1 report by vulnerability ID,
+package, installed version, severity and listed fix. Trivy reported zero
+critical, 104 high (22 with fixes), 227 medium, 812 low and 25 unknown
+findings with the cached advisory database. Refresh the scan before release.
+
+## 4.19.0-alpha.1 security review
+
+On December 21, 2026, Trivy scanned the [published 4.18.0 image](https://github.com/liddletech/nimbora-community/releases/tag/v4.18.0)
+and local Linux AMD64 alpha.1 image with the same advisory database.
+Both had zero critical, 104 high, 227 medium, 812 low and 25 unknown
+findings. Vulnerability IDs, package names, installed versions, severities
+and listed fixes matched, including the Java and OS packages.
+
+Of the 104 high findings, 21 list tar 8 fixes. The installed npm 12.2.3
+declares tar `^7.5.22` and bundles the patched tar 7.5.24 in this image.
+The remaining high finding with a listed fix concerns setuptools 70.3.0
+vendored by pip 26.3.1. A standalone setuptools upgrade leaves that copy
+in place. Keep these findings visible and recheck upstream releases before
+stable promotion. No dependency versions changed for alpha.1.
+
+### Maven downloads
+
+The builder verifies the KCL manifests and [installer JARs](../scripts/lpm-maven.sha256)
+against pinned SHA-256 hashes. The installer hashes come from the verified
+4.18.0 release line. When a version changes, verify the new artifact and
+update the manifest before rebuilding. The builder tries the alternate
+Maven Central endpoint after a download failure, uses curl backoff for
+transient errors and keeps the working endpoint for subsequent files.
+A checksum mismatch fails the build. BuildKit caches verified artifacts
+by digest and rechecks them before reuse. The final installation step
+reads Maven artifacts from a read-only mount. Java and other non-Maven
+downloads still need network access.
 
 ## 4.18.0 stable build
 
