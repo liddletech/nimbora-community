@@ -48,13 +48,13 @@ curl -fsS http://localhost:4566/_localstack/persistence |
 
 ## Test recovery
 
-Run these checks from the repository root after [building the image](../README.md#test-4190-locally).
+Run these checks from the repository root after [building the image](../README.md#test-4200-alpha1-locally).
 The script creates isolated volumes and uses the local emulator only.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.1
 bash scripts/test_persistence.sh
-for version in 4.19.0 4.19.0-beta.1; do
+for version in 4.18.0 4.19.0; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -64,7 +64,7 @@ Strict verification rejects missing active REST deployments, mismatched
 EventBridge target IDs and out-of-order execution histories. External target
 availability is checked by the integration test through delivery.
 
-The encrypted test seeds thirteen services on 4.18.0 and sixteen on 4.19.0-beta.1. It exercises scheduled backups, strict restore,
+The encrypted test seeds thirteen services on 4.18.0 and sixteen on 4.19.0. It exercises scheduled backups, strict restore,
 mirror recovery, a forced restart, deletion and rollback. It checks delivery
 to both SQS and Step Functions, successful and interrupted execution histories, and invocation of a
 deployed MOCK integration before the first API Gateway management request.

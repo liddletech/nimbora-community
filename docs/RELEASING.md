@@ -1,62 +1,51 @@
 # Releasing Nimbora-Community
 
-## Preview 4.19.0
+## Preview 4.20.0-alpha.1
 
 Use the [branch policy](BRANCHING.md) to merge the milestone into
-`release/4.19.0`. After the post-merge checks pass, select **Actions →
-Nimbora release → Run workflow**. Select **release/4.19.0** in the branch
-picker and enter `v4.19.0`. A manual run is
+`release/4.20.0`. After the post-merge checks pass, select **Actions →
+Nimbora release → Run workflow**. Select **release/4.20.0** in the branch
+picker and enter `v4.20.0-alpha.1`. A manual run is
 always a preview. It does not require a tag, production secrets or approval.
 It runs the release checks and exports the image without pushing it or
 creating a GitHub release.
 
-After a successful release-branch preview, open the promotion PR into
-`main` and use a merge commit. Wait for the checks on that commit, repeat
-the preview with **main** selected, and tag only the verified `main` commit
-as `v4.19.0`. The stable publication updates `latest` and the Docker Hub
-overview after approval.
+After the preview passes, tag the verified release-branch commit with
+`v4.20.0-alpha.1`. Check that the published prerelease leaves `latest`
+on 4.19.0 and the Docker Hub overview unchanged. Reserve promotion to
+`main` for the stable release.
 
-For a local check, [build the image](../README.md#test-4190-locally)
+For a local check, [build the image](../README.md#test-4200-alpha1-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.1
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.18.0
-SEED_IMAGE=liddletech/nimbora-community:4.18.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.19.0-alpha.1
-SEED_IMAGE=liddletech/nimbora-community:4.19.0-alpha.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.19.0-alpha.2
-SEED_IMAGE=liddletech/nimbora-community:4.19.0-alpha.2 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.19.0-alpha.3
-SEED_IMAGE=liddletech/nimbora-community:4.19.0-alpha.3 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.19.0-beta.1
-SEED_IMAGE=liddletech/nimbora-community:4.19.0-beta.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.19.0-rc.1
-SEED_IMAGE=liddletech/nimbora-community:4.19.0-rc.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4190
-python3 scripts/release_metadata.py v4.19.0 --dockerfile Dockerfile --report target/security-4190/trivy.json
+docker pull liddletech/nimbora-community:4.19.0
+SEED_IMAGE=liddletech/nimbora-community:4.19.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4200-alpha1
+python3 scripts/release_metadata.py v4.20.0-alpha.1 --dockerfile Dockerfile --report target/security-4200-alpha1/trivy.json
 ```
 
 For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)
 with `bash scripts/test_lambda_persistence.sh`. This separate local test
 mounts the Docker socket to start the Lambda runtime.
 
-## 4.19.0 promotion checklist
+## 4.20.0 promotion checklist
 
-- [x] Verify the RC.1 release-branch preview and published prerelease. Confirm
-  that `latest` still matches 4.18.0 and the public overview remains unchanged.
-- [x] Prepare stable metadata on the [final adjustments branch](BRANCHING.md).
-  Set the image and runtime to 4.19.0, update the Compose and example defaults,
+- [ ] Verify the RC.1 release-branch preview and published prerelease. Confirm
+  that `latest` still matches 4.19.0 and the public overview remains unchanged.
+- [ ] Prepare stable metadata on the [final adjustments branch](BRANCHING.md).
+  Set the image and runtime to 4.20.0, update the Compose and example defaults,
   finalize the changelog and change the versioned example in `DOCKER.md` to
-  4.19.0. Keep 4.18.0 as the stable upgrade source and include RC.1 as a seed.
-- [ ] Review all 16 service guides and support entries, the rollback example,
+  4.20.0. Keep 4.19.0 as the stable upgrade source and include RC.1 as a seed.
+- [ ] Review all supported service guides and support entries, the rollback example,
   the security report and the next Dependabot target. Run the complete test
   suite and verify the stable build on the release branch.
 - [ ] Promote to `main` with a merge commit. Verify the merged files, checks
   and stable preview before tagging the exact commit.
-- [ ] Verify the release assets, 4.19.0 and `latest` digests, and the published
+- [ ] Verify the release assets, 4.20.0 and `latest` digests, and the published
   overview against the tagged `DOCKER.md`.
 
 ## Configure publishing before pushing a tag
@@ -65,9 +54,15 @@ mounts the Docker socket to start the Lambda runtime.
    named `production`. Add at least one required reviewer and restrict
    deployment to tags matching `v*`. A solo maintainer who approves their
    own runs must allow self-review. Disable administrator bypass.
-2. Add `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` as environment secrets.
-   Use a Docker Hub identity with read and write access to
-   `liddletech/nimbora-community`. The token does not need delete access.
+2. Configure three environment secrets in `production` for releases starting with 4.20.0.
+   - `DOCKERHUB_USERNAME` identifies the Docker Hub account for both jobs.
+   - `DOCKERHUB_TOKEN` needs Read & Write for image publication.
+   - `DOCKERHUB_OVERVIEW_TOKEN` is a separate Read, Write & Delete token for
+     editing the repository description. Only the overview step receives it.
+     During 4.19.0 publication, Read & Write alone returned HTTP 403 on PATCH.
+
+   Create the overview token first, then reduce the image token to Read & Write.
+   Re-running the original 4.19.0 workflow still uses the shared token.
    GitHub release creation uses the job's built-in token.
 3. Review the preview and the [image reports](IMAGE-REPORTS.md). Confirm
    that the image architecture is Linux AMD64. Multi-architecture
@@ -122,6 +117,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.20.0-alpha.1` | `4.20.0-alpha.1` | `4.20.0a1` | No |
 | `v4.19.0-alpha.1` | `4.19.0-alpha.1` | `4.19.0a1` | No |
 | `v4.19.0-alpha.2` | `4.19.0-alpha.2` | `4.19.0a2` | No |
 | `v4.19.0-alpha.3` | `4.19.0-alpha.3` | `4.19.0a3` | No |
@@ -185,13 +181,13 @@ Existing containers keep their original image until recreated.
 
    ```bash
    git fetch origin
-   git switch -c feature/4.19.0-alpha.1 origin/release/4.19.0
+   git switch -c feature/4.20.0-alpha.1 origin/release/4.20.0
    ```
 
-2. Open the milestone PR against `release/4.19.0`. Review CI and squash
+2. Open the milestone PR against `release/4.20.0`. Review CI and squash
    merge. Verify the merged commit passes the encrypted upgrade and
    rollback check before tagging it as a prerelease, such as
-   `v4.19.0-alpha.1`. Repeat for any additional release candidates.
+   `v4.20.0-alpha.1`. Repeat for any additional release candidates.
 3. Prepare stable metadata, release notes and the next Dependabot target on the final RC
    branch before its merge, or use the next numbered RC branch for
    final adjustments. Verify the exact stable build before promotion.
@@ -206,5 +202,5 @@ Existing containers keep their original image until recreated.
    retire the old branch after verifying its tags.
 
 For an urgent patch, branch from stable `main`, use a branch such as
-`hotfix/4.18.1` and complete the same stable checks. Sync the released fix
+`hotfix/4.19.1` and complete the same stable checks. Sync the released fix
 back into the active release branch through a PR from `main`.

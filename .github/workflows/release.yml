@@ -9,7 +9,7 @@ on:
         description: 'Preview only. Enter the candidate tag including v'
         type: string
         required: true
-        default: v4.19.0
+        default: v4.20.0-alpha.1
 
 permissions:
   contents: read
@@ -147,5 +147,5 @@ jobs:
         env:
           STABLE_DIGEST: ${{ needs.publish.outputs.stable_digest }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          DOCKERHUB_OVERVIEW_TOKEN: ${{ secrets.DOCKERHUB_OVERVIEW_TOKEN }}
         run: python3 scripts/publish_overview.py

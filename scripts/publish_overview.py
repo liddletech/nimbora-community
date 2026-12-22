@@ -37,9 +37,12 @@ def publish(tag: str, digest: str, overview: str) -> None:
     if hub("GET", ROOT)["full_description"] == overview:
         print("Docker Hub overview already current")
         return
+    secret = os.environ.get("DOCKERHUB_OVERVIEW_TOKEN")
+    if not secret:
+        raise RuntimeError("Configure DOCKERHUB_OVERVIEW_TOKEN in the production environment")
     credentials = {
         "identifier": os.environ["DOCKERHUB_USERNAME"],
-        "secret": os.environ["DOCKERHUB_TOKEN"],
+        "secret": secret,
     }
     token = hub("POST", "/v2/auth/token", credentials)["access_token"]
     hub("PATCH", ROOT, {"full_description": overview}, token)
