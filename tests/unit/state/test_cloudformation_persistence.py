@@ -144,3 +144,27 @@ def test_missing_log_group_rejects_prefix_match(stack, tmp_path, monkeypatch):
     monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
     with pytest.raises(ValidationError, match="Audit"):
         reader.validate(store.stacks_v2[stack.stack_id])
+
+
+@pytest.mark.parametrize("kind", ["Key", "Alias"])
+def test_restored_kms_reference_mismatch(stack, tmp_path, monkeypatch, kind):
+    from unittest.mock import Mock
+
+    from localstack.services.cloudformation.v2 import persistence
+
+    props = (
+        {"KeyId": "original", "Arn": "original-arn"}
+        if kind == "Key"
+        else {"AliasName": "alias/test", "TargetKeyId": "original"}
+    )
+    stack.resolved_resources["Encryption"] = {"Type": f"AWS::KMS::{kind}", "Properties": props}
+    reader, store = restore(stack, tmp_path)
+    clients = Mock()
+    clients.kms.describe_key.return_value = {"KeyMetadata": {"Arn": "changed", "KeyId": "other"}}
+    monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
+    with pytest.raises(ValidationError, match="Encryption"):
+        reader.validate(store.stacks_v2[stack.stack_id])
+    clients.kms.describe_key.return_value = {
+        "KeyMetadata": {"Arn": "original-arn", "KeyId": "original"}
+    }
+    reader.validate(store.stacks_v2[stack.stack_id])

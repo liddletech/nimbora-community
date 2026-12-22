@@ -56,20 +56,20 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.18.0`. Exported shell variables override values in `.env`.
 
-### Test 4.19.0-alpha.3 locally
+### Test 4.19.0-beta.1 locally
 
-This preview adds [Route 53 and SES persistence](docs/dns-email-persistence.md)
-alongside [encrypted KMS persistence](docs/kms-persistence.md). The test uses
-disposable volumes and a temporary key. Compose still defaults to 4.18.0.
+This beta tests recovery across all 16 [persistent services](docs/persistence.md),
+including [CloudFormation key and alias references](docs/stack-and-log-persistence.md#cloudformation).
+The test uses disposable volumes and a temporary key. Compose still defaults to 4.18.0.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0-alpha.3
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0-beta.1
 docker build -t "$LOCALSTACK_IMAGE" .
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
 ```
 
-The runtime reports `4.19.0a3`. See the [release checks](docs/CONTRIBUTING.md#release-checks)
+The runtime reports `4.19.0b1`. See the [release checks](docs/CONTRIBUTING.md#release-checks)
 for the encrypted upgrade test. Unset `LOCALSTACK_IMAGE` before returning
 to stable Compose examples.
 

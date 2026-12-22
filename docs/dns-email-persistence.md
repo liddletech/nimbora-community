@@ -37,11 +37,11 @@ SES v2 changes are outside this preview.
 
 ## Run the isolated checks
 
-[Build the preview](../README.md#test-4190-alpha3-locally), then run from
+[Build the preview](../README.md#test-4190-beta1-locally), then run from
 the repository root.
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0-alpha.3
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0-beta.1
 bash scripts/test_persistence.sh
 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 ```

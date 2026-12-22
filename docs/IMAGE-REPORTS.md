@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4190-alpha3-locally). Then run:
+[build the release image](../README.md#test-4190-beta1-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0-alpha.3
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0-beta.1
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,14 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.19.0-beta.1 security review
+
+Trivy reported zero critical, 104 high (22 with fixes), 227 medium, 812 low
+and 25 unknown findings on the local Linux AMD64 image. The cached scan
+matched alpha.3 by vulnerability ID, package, installed version, severity
+and listed fix. Recheck with the release workflow’s current database before
+publishing.
 
 ## 4.19.0-alpha.3 security review
 

@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.19.0-beta.1
+
+- Verify KMS key IDs, ARNs and alias targets before changing restored CloudFormation stacks.
+- Test account and region isolation, rejection of damaged backups and encrypted upgrades from all three alphas and 4.18.0.
+
 ## 4.19.0-alpha.3
 
 - Persist Route 53 hosted zones and records, plus SES v1 identities, templates and configuration sets. See [DNS and email persistence](docs/dns-email-persistence.md) for scope and local DNS setup.
