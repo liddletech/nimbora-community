@@ -29,7 +29,7 @@ states, action settings and timestamps. CloudFormation checks the name
 and ARN of each restored `AWS::CloudWatch::Alarm` before stack changes.
 Restore SNS topics and subscriptions with their own service state.
 
-After [building the candidate](../README.md#test-4200-alpha3-locally),
+After [building the candidate](../README.md#test-4200-alpha4-locally),
 run `bash scripts/test_persistence.sh`. The test restores a muted stack
 alarm and an enabled alarm, submits a fresh metric, checks the SNS
 notification in SQS, and verifies that restart does not replay it.

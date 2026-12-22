@@ -1,7 +1,7 @@
 # KMS persistence
 
 KMS is the fourteenth service with persistence support. Use a fresh test
-volume and the [local image](../README.md#test-4200-alpha3-locally).
+volume and the [local image](../README.md#test-4200-alpha4-locally).
 Compose defaults to the published 4.19.0 image.
 
 ## Enable encrypted storage
@@ -16,7 +16,7 @@ these commands from the repository root. Keep the exported paths for
 subsequent launches.
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.3
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.4
 export LOCALSTACK_DOCKER_NAME=nimbora-kms-preview
 export LOCALSTACK_VOLUME_DIR="$(mktemp -d)"
 export LOCALSTACK_SNAPSHOT_KEY="$(mktemp)"

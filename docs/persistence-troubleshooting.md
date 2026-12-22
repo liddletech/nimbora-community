@@ -70,6 +70,14 @@ the entire volume.
   stays in ALARM does not resend its previous notification. Check the metric
   dimensions, evaluation period and SNS subscription before testing a new transition.
 
+## Missing EC2 resources after restart
+
+On 4.20.0-alpha.4, check the original account, region and volume. Compare
+`awslocal ec2 describe-vpcs` and `awslocal ec2 describe-subnets` with the
+saved IDs. Use `awslocal ec2 describe-security-group-rules` for rule IDs.
+[EC2 network recovery](ec2-persistence.md) rebuilds local routes and default
+ACL entries. Custom routes, gateways and ACL rules are outside Alpha.4.
+
 ## Empty response, HTTP 404 or connection refused
 
 Use `curl -iS http://localhost:4566/_localstack/persistence` to see the
