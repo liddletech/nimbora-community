@@ -327,11 +327,17 @@ def s3control():
 
 @aws_provider()
 def scheduler():
+    from localstack import config
     from localstack.services.moto import MotoFallbackDispatcher
     from localstack.services.scheduler.provider import SchedulerProvider
 
     provider = SchedulerProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.scheduler.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()

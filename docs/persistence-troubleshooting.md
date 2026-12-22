@@ -54,6 +54,10 @@ the entire volume.
   Check `ROUTE53_LOCAL_DNS=1` and query the container resolver directly.
   Only simple public A, AAAA and CNAME records in the default account and
   commercial partition are published locally.
+- For [Scheduler](scheduler-persistence.md) on 4.20.0-alpha.2 or later, use
+  `awslocal scheduler get-schedule --group-name GROUP --name NAME` with the
+  original account and region. Check the target ARN and enabled state. A
+  missed invocation during downtime is not replayed on restore.
 - For [SES](dns-email-persistence.md), list templates in the original account
   and region with the SES v1 client. Use `test-render-template` with the
   expected template data to check rendering independently of message delivery.

@@ -168,3 +168,27 @@ def test_restored_kms_reference_mismatch(stack, tmp_path, monkeypatch, kind):
         "KeyMetadata": {"Arn": "original-arn", "KeyId": "original"}
     }
     reader.validate(store.stacks_v2[stack.stack_id])
+
+
+@pytest.mark.parametrize("kind", ["ScheduleGroup", "Schedule"])
+def test_restored_scheduler_reference_mismatch(stack, tmp_path, monkeypatch, kind):
+    from unittest.mock import Mock
+
+    from localstack.services.cloudformation.v2 import persistence
+
+    props = {"Name": "jobs", "Arn": "original"}
+    if kind == "Schedule":
+        props.update(GroupName="group", Target={"Arn": "queue"})
+    stack.resolved_resources["Jobs"] = {"Type": f"AWS::Scheduler::{kind}", "Properties": props}
+    reader, store = restore(stack, tmp_path)
+    clients = Mock()
+    clients.scheduler.get_schedule_group.return_value = {"Arn": "changed"}
+    clients.scheduler.get_schedule.return_value = {"Arn": "original", "Target": {"Arn": "other"}}
+    monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
+    with pytest.raises(ValidationError, match="Jobs"):
+        reader.validate(store.stacks_v2[stack.stack_id])
+    clients.scheduler.get_schedule_group.return_value = props
+    clients.scheduler.get_schedule.return_value = props
+    reader.validate(store.stacks_v2[stack.stack_id])
+    if kind == "Schedule":
+        clients.scheduler.get_schedule.assert_called_with(Name="jobs", GroupName="group")

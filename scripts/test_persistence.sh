@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.20.0-alpha.1}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.20.0-alpha.2}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -22,7 +22,7 @@ python=/opt/code/localstack/.venv/bin/python
 
 start() {
     container=$(docker run --pull never -d --network none -v "$volume:/var/lib/localstack" \
-        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns,iam,lambda,logs,cloudformation,events,stepfunctions,apigateway,kms,route53,ses -e ROUTE53_LOCAL_DNS=1 \
+        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns,iam,lambda,logs,cloudformation,events,stepfunctions,apigateway,kms,route53,ses,scheduler -e ROUTE53_LOCAL_DNS=1 \
         "${@:2}" "$1")
     for ((i=0; i<90; i++)); do
         if docker exec "$container" curl -fsS http://localhost:4566/_localstack/health >/dev/null 2>&1; then
@@ -66,6 +66,10 @@ check_dns_email() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_dns_email_persistence.py"
 }
 
+check_scheduler() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_scheduler_persistence.py"
+}
+
 check_stack_key() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_stack_key_persistence.py"
 }
@@ -78,13 +82,15 @@ exercise() {
             if (( seed_count >= 10 )); then check_stack "$action"; fi
             if (( seed_count >= 13 )); then check_workflow "$action"; fi
             if (( seed_count >= 14 )); then check_kms "$action"; fi
-            if (( seed_count == 16 )); then check_dns_email "$action"; fi
+            if (( seed_count >= 16 )); then check_dns_email "$action"; fi
+            if (( seed_count >= 17 )); then check_scheduler "$action"; fi
             ;;
         upgrade)
             if (( seed_count >= 10 )); then check_stack baseline; else check_stack upgrade; fi
             if (( seed_count >= 13 )); then check_workflow baseline; else check_workflow upgrade; fi
             if (( seed_count >= 14 )); then check_kms baseline; else check_kms upgrade; fi
-            if (( seed_count == 16 )); then check_dns_email baseline; else check_dns_email upgrade; fi
+            if (( seed_count >= 16 )); then check_dns_email baseline; else check_dns_email upgrade; fi
+            if (( seed_count >= 17 )); then check_scheduler baseline; else check_scheduler upgrade; fi
             check_stack_key upgrade
             ;;
         recover|restart)
@@ -92,6 +98,7 @@ exercise() {
             check_workflow "$1"
             check_kms "$1"
             check_dns_email "$1"
+            check_scheduler "$1"
             check_stack_key "$1"
             ;;
     esac
@@ -109,7 +116,7 @@ import boto3
 phase = sys.argv[1]
 seed_count = int(sys.argv[5])
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.20.0a1" if sys.argv[3] == "nimbora-community:4.20.0-alpha.1" else "")
+expected_version = sys.argv[4] or ("4.20.0a2" if sys.argv[3] == "nimbora-community:4.20.0-alpha.2" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
@@ -225,8 +232,11 @@ else:
     if seed_count >= 14:
         seeded.add("kms")
     expected.update({"route53", "ses"})
-    if seed_count == 16:
+    if seed_count >= 16:
         seeded.update(expected)
+    expected.add("scheduler")
+    if seed_count >= 17:
+        seeded.add("scheduler")
     if set(services) != expected:
         raise RuntimeError(
             f"{sys.argv[3]} reported {sorted(services)}, expected {sorted(expected)}. "
@@ -298,7 +308,8 @@ with urllib.request.urlopen("http://localhost:4566/_localstack/persistence", tim
         *:4.18.0-alpha.2|*:4.18.0-beta.1|*:4.18.0-rc.1|*:4.18.0|*:4.19.0-alpha.1) [[ $seed_count == 13 ]] ;;
         *:4.19.0-alpha.2) [[ $seed_count == 14 ]] ;;
         *:4.19.0-alpha.3|*:4.19.0-beta.1|*:4.19.0-rc.1|*:4.19.0|*:4.20.0-alpha.1) [[ $seed_count == 16 ]] ;;
-        *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 || $seed_count == 14 || $seed_count == 16 ]] ;;
+        *:4.20.0-alpha.2) [[ $seed_count == 17 ]] ;;
+        *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 || $seed_count == 14 || $seed_count == 16 || $seed_count == 17 ]] ;;
     esac
     if (( seed_count > 6 )); then exercise provision; fi
 fi
@@ -422,6 +433,7 @@ check_stack deleted
 check_workflow deleted
 check_kms deleted
 check_dns_email deleted
+check_scheduler deleted
 check_stack_key deleted
 stop
 # Restore the pre-upgrade backup on its original image without reusing upgraded state.
@@ -438,4 +450,4 @@ volume=$rollback
 start "$seed" "${seed_options[@]}"
 exercise rollback
 stop
-echo "PASS all sixteen services"
+echo "PASS all seventeen services"
