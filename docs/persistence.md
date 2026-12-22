@@ -359,20 +359,20 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building the image](../README.md#test-4190-locally).
+Run from the repository root after [building the image](../README.md#test-4200-alpha1-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.1
 bash scripts/test_persistence.sh
 ```
 
 The upgrade test seeds ten services on 4.17.0, thirteen on 4.18.0 and
-4.19.0-alpha.1, fourteen on alpha.2 and all sixteen on alpha.3, beta.1 and RC.1.
+4.19.0-alpha.1, fourteen on alpha.2 and all sixteen on alpha.3, beta.1, RC.1 and stable 4.19.0.
 Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3 4.19.0-beta.1 4.19.0-rc.1; do
+for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3 4.19.0-beta.1 4.19.0-rc.1 4.19.0; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done

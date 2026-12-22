@@ -62,23 +62,27 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.19.0`. Exported shell variables override values in `.env`.
 
-### Test 4.19.0 locally
+### Test 4.20.0-alpha.1 locally
+
+This prerelease separates the Docker Hub image and overview credentials.
+The 16 supported persistence services are unchanged. See the
+[4.20.0 roadmap](ROADMAP.md) for upcoming additions.
 
 Build from the repository root to run the [16-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
 These tests use disposable volumes and a temporary encryption key.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.1
 docker build -t "$LOCALSTACK_IMAGE" .
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
 ```
 
 See the [release checks](docs/CONTRIBUTING.md#release-checks) for upgrades
-from 4.19.0 and the prereleases. Unset `LOCALSTACK_IMAGE` before using
+from stable 4.19.0. Unset `LOCALSTACK_IMAGE` before using
 the published image in Compose.
 
-Follow the quickstart below. The image reports the Python package version `4.19.0`
+The local candidate reports `4.20.0a1` and the stable image reports `4.19.0`
 at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).
