@@ -119,6 +119,12 @@ class StackPersistence:
                     key = clients.kms.describe_key(KeyId=props["AliasName"])["KeyMetadata"]
                     if props["TargetKeyId"] not in (key["KeyId"], key["Arn"]):
                         raise ValidationError(f"Restored alias target changed for {logical_id}")
+                elif resource["Type"] == "AWS::CloudWatch::Alarm":
+                    alarms = clients.cloudwatch.describe_alarms(AlarmNames=[props["AlarmName"]])[
+                        "MetricAlarms"
+                    ]
+                    if len(alarms) != 1 or alarms[0]["AlarmArn"] != props["Arn"]:
+                        raise ValidationError(f"Restored alarm reference changed for {logical_id}")
                 elif resource["Type"] == "AWS::Scheduler::ScheduleGroup":
                     group = clients.scheduler.get_schedule_group(Name=props["Name"])
                     if group["Arn"] != props["Arn"]:

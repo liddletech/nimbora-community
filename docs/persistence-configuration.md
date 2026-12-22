@@ -59,7 +59,7 @@ still need protected storage.
 
 These options apply to SSM, Secrets Manager, SQS and SNS, plus [IAM](iam-persistence.md), [Lambda](lambda-persistence.md) and [CloudFormation and Logs](stack-and-log-persistence.md). They also cover [EventBridge, Step Functions and API Gateway](workflow-persistence.md).
 In 4.19.0 they also apply to [KMS](kms-persistence.md) with a snapshot key
-and to [Route 53 and SES](dns-email-persistence.md). Starting in 4.20.0-alpha.2, they also apply to [Scheduler](scheduler-persistence.md). S3 saves
+and to [Route 53 and SES](dns-email-persistence.md). Starting in 4.20.0-alpha.2, they also apply to [Scheduler](scheduler-persistence.md). Alpha.3 adds [CloudWatch metric alarms](cloudwatch-persistence.md). S3 saves
 synchronously. DynamoDB Local manages its own database and normally writes
 metadata synchronously. Avoid MANUAL when relying on DynamoDB persistence.
 It uses a temporary database location and skips automatic metadata storage.

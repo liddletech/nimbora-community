@@ -2,6 +2,7 @@ import json
 import logging
 import math
 import threading
+import time
 from datetime import UTC, datetime, timedelta
 from typing import TYPE_CHECKING
 
@@ -60,10 +61,13 @@ class AlarmScheduler:
         if self.thread:
             self.thread.join(10)
 
-    def schedule_metric_alarm(self, alarm_arn: str) -> None:
+    def schedule_metric_alarm(self, alarm_arn: str, *, restored: MetricAlarm | None = None) -> None:
         """(Re-)schedules the alarm, if the alarm is re-scheduled, the running alarm scheduler will be cancelled before
         starting a new one"""
-        alarm_details = get_metric_alarm_details_for_alarm_arn(alarm_arn)
+        # During startup the provider cannot yet answer DescribeAlarms.
+        alarm_details = (
+            restored if restored is not None else get_metric_alarm_details_for_alarm_arn(alarm_arn)
+        )
         self.delete_scheduler_for_alarm(alarm_arn)
         if not alarm_details:
             LOG.warning("Scheduling alarm failed: could not find alarm %s", alarm_arn)
@@ -88,6 +92,7 @@ class AlarmScheduler:
         task = self.scheduler.schedule(
             func=calculate_alarm_state,
             period=schedule_period,
+            start=time.time() + schedule_period if restored is not None else None,
             fixed_rate=True,
             args=[alarm_arn],
             on_error=on_error,
