@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Requires a trusted local Docker daemon and access to the Python Lambda runtime image.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.20.0-alpha.1}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.20.0-alpha.2}
 docker image inspect "$image" >/dev/null
 volume=$(docker volume create)
 name="lambda-test-${volume:0:12}"

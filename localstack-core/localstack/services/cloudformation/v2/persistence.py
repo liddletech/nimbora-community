@@ -119,6 +119,21 @@ class StackPersistence:
                     key = clients.kms.describe_key(KeyId=props["AliasName"])["KeyMetadata"]
                     if props["TargetKeyId"] not in (key["KeyId"], key["Arn"]):
                         raise ValidationError(f"Restored alias target changed for {logical_id}")
+                elif resource["Type"] == "AWS::Scheduler::ScheduleGroup":
+                    group = clients.scheduler.get_schedule_group(Name=props["Name"])
+                    if group["Arn"] != props["Arn"]:
+                        raise ValidationError(f"Restored schedule group changed for {logical_id}")
+                elif resource["Type"] == "AWS::Scheduler::Schedule":
+                    schedule = clients.scheduler.get_schedule(
+                        Name=props["Name"], GroupName=props.get("GroupName") or "default"
+                    )
+                    if (
+                        schedule["Arn"] != props["Arn"]
+                        or schedule["Target"]["Arn"] != props["Target"]["Arn"]
+                    ):
+                        raise ValidationError(
+                            f"Restored schedule reference changed for {logical_id}"
+                        )
                 elif resource["Type"] == "AWS::SQS::Queue":
                     url = clients.sqs.get_queue_url(QueueName=props["QueueName"])["QueueUrl"]
                     if url != props["QueueUrl"]:

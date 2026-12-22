@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.20.0-alpha.2
+
+- Persist [EventBridge Scheduler](docs/scheduler-persistence.md) groups, tags, schedules and target configuration across restarts and restores. Missed executions are not replayed.
+- Validate Scheduler references in recovered CloudFormation stacks. Test encrypted upgrades from 4.19.0 and Alpha.1 with 17 services on the candidate.
+
 ## 4.20.0-alpha.1
 
 - Use a dedicated Docker Hub overview credential for stable releases. Follow the [production secret setup](docs/RELEASING.md#configure-publishing-before-pushing-a-tag) to restrict the image token to Read & Write.

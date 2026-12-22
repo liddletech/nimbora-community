@@ -48,11 +48,11 @@ curl -fsS http://localhost:4566/_localstack/persistence |
 
 ## Test recovery
 
-Run these checks from the repository root after [building the image](../README.md#test-4200-alpha1-locally).
+Run these checks from the repository root after [building the image](../README.md#test-4200-alpha2-locally).
 The script creates isolated volumes and uses the local emulator only.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.1
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.2
 bash scripts/test_persistence.sh
 for version in 4.18.0 4.19.0; do
   docker pull "liddletech/nimbora-community:$version"

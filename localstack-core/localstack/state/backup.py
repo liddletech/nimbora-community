@@ -90,6 +90,7 @@ _SNAPSHOTS = {
     "kms/state.json",
     "route53/state.json",
     "ses/state.json",
+    "scheduler/state.json",
 }
 
 
@@ -153,12 +154,16 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                 state = JsonSnapshot(root / name).verify_copy()
                 if name == "lambda/state.json":
                     archives = _lambda_archives(state)
-                elif name in {"route53/state.json", "ses/state.json"}:
+                elif name in {"route53/state.json", "ses/state.json", "scheduler/state.json"}:
                     # Reconstruct in isolation to check the serialized models without changing live state.
                     if name == "route53/state.json":
                         from moto.route53.models import Route53Backend as Backend
 
                         from localstack.services.route53.persistence import load_backend
+                    elif name == "scheduler/state.json":
+                        from moto.scheduler.models import EventBridgeSchedulerBackend as Backend
+
+                        from localstack.services.scheduler.persistence import load_backend
                     else:
                         from moto.ses.models import SESBackend as Backend
 
