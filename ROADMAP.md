@@ -51,6 +51,13 @@ and [review documentation before each tag](docs/RELEASING.md#documentation-revie
 - [x] Reject a damaged backup without creating the restore destination. Verify the intact backup can then be restored.
 - [x] Add encrypted upgrade and rollback coverage for alpha.3 alongside 4.18.0 and the earlier alphas.
 
+### RC.1 verification
+
+- [x] Freeze service behavior and compare [image findings](docs/IMAGE-REPORTS.md#4190-rc1-security-review) with the published beta.1 image.
+- [x] Review the 16-service support matrix, recovery examples and Docker Hub overview. Keep stable installation defaults on 4.18.0.
+- [x] Include beta.1 in the encrypted upgrade and rollback workflow.
+- [ ] Verify the hosted release preview at the merged RC commit before tagging. Follow the [promotion checklist](docs/RELEASING.md#4190-promotion-checklist) for stable release preparation.
+
 ## 4.18.0 — Security and persistence
 
 Published [4.18.0](https://github.com/liddletech/nimbora-community/releases/tag/v4.18.0)

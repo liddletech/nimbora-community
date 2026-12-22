@@ -4,6 +4,13 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.19.0-rc.1
+
+- Freeze functionality for the 16-service persistence release. Add encrypted upgrade and rollback checks from beta.1.
+- Stop the image scan immediately if Docker cannot inspect the candidate image.
+- Stop the scheduler cancellation test after the fourth callback and wait for the worker pool before checking both invocation counts.
+- Update recovery examples and prepare the Docker Hub overview. Stable Compose defaults remain on 4.18.0.
+
 ## 4.19.0-beta.1
 
 - Verify KMS key IDs, ARNs and alias targets before changing restored CloudFormation stacks.
