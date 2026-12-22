@@ -44,6 +44,13 @@ and [review documentation before each tag](docs/RELEASING.md#documentation-revie
 - [x] Query the container resolver before the first Route 53 request and render an SES template after recreation.
 - [x] Verify updates and deletions survive a subsequent restart.
 
+### Beta.1 verification
+
+- [x] Verify KMS key and alias references before modifying restored CloudFormation stacks. Test deletion with a changed alias target and retry after repair.
+- [x] Exercise matching KMS aliases, SSM parameters and SES templates across two accounts and two regions.
+- [x] Reject a damaged backup without creating the restore destination. Verify the intact backup can then be restored.
+- [x] Add encrypted upgrade and rollback coverage for alpha.3 alongside 4.18.0 and the earlier alphas.
+
 ## 4.18.0 — Security and persistence
 
 Published [4.18.0](https://github.com/liddletech/nimbora-community/releases/tag/v4.18.0)

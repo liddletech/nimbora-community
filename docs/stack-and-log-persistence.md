@@ -8,11 +8,11 @@ If you set `SERVICES`, include the services that own your stack resources.
 
 ## Verify a restart
 
-After [pulling 4.18.0](../README.md#test-4180-locally), run these
+After [building the beta](../README.md#test-4190-beta1-locally), run these
 commands from the repository root. Both tests use temporary volumes.
 
 ```bash
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.18.0
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0-beta.1
 unset SEED_IMAGE ALPHA_IMAGE SEED_ENCRYPTED EXPECTED_RUNTIME_VERSION
 bash scripts/test_persistence.sh
 ```
@@ -61,7 +61,12 @@ services own the actual resources. Restore the entire volume together.
   the matching backup. A replacement with the same name or URL cannot be
   distinguished from the original by these checks.
 - The verified resource types are `AWS::SSM::Parameter`, `AWS::SQS::Queue`
-  and `AWS::Logs::LogGroup`.
+  and `AWS::Logs::LogGroup`. Starting in 4.19.0-beta.1, the provider also
+  checks the ID and ARN of `AWS::KMS::Key` and the target of `AWS::KMS::Alias`.
+  Enable [encrypted KMS persistence](kms-persistence.md) for these stacks.
+  If an alias has moved to a different key, restore its original target
+  before retrying the operation. The test checks that deletion stops before
+  scheduling the original key for deletion, then restores the alias and retries.
   Other types may retain metadata without a matching persisted resource.
   Pending change sets, StackSets, standalone macros and the legacy engine
   are outside this release. Create a new change set after restarting.

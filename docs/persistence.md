@@ -9,7 +9,7 @@ Persistence defaults to off.
 
 ## Persistence support
 
-Version 4.18.0 supports 13 services. The 4.19.0-alpha.3 preview adds
+Version 4.18.0 supports 13 services. The 4.19.0-beta.1 preview adds
 [encrypted KMS persistence](kms-persistence.md) and [Route 53 and SES](dns-email-persistence.md) for a total of 16.
 KMS requires a snapshot key to persist data.
 
@@ -350,19 +350,20 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building the preview](../README.md#test-4190-alpha3-locally).
+Run from the repository root after [building the preview](../README.md#test-4190-beta1-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0-alpha.3
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0-beta.1
 bash scripts/test_persistence.sh
 ```
 
-Seed ten services on 4.17.0 or thirteen on 4.18.0 and 4.19.0-alpha.1, or fourteen on 4.19.0-alpha.2.
+The upgrade test seeds ten services on 4.17.0, thirteen on 4.18.0 and
+4.19.0-alpha.1, fourteen on alpha.2 and all sixteen on alpha.3.
 Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2; do
+for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -372,7 +373,10 @@ The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
 recovery for 16 services. The plaintext test starts with six services. Each path adds any remaining
 services after upgrade and checks the original data again after rollback. The [stack and log checks](stack-and-log-persistence.md)
-verify restored references and deletion. The test waits for 64 concurrent SSM writes to
+verify restored references and deletion. The beta also checks independent KMS aliases,
+SSM parameters and SES templates with matching names in two accounts and two
+regions. It damages a disposable backup and verifies that restore leaves the
+destination available for the intact copy. The test waits for 64 concurrent SSM writes to
 succeed and kills its own container while another parameter is being updated.
 After restart, it checks every acknowledged value and compares the active
 parameter version with the latest acknowledgement recorded outside the

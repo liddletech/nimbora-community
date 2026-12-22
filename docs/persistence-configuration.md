@@ -38,7 +38,7 @@ The defaults below apply without the example file or shell overrides.
 | `PERSISTENCE_BACKUP_RETENTION` | `5` | Positive number of automatic copies to retain. Rotation follows a successful backup. |
 | `LOCALSTACK_SNAPSHOT_KEY` | Unset | Host path to the key file for the encrypted Compose overlay. |
 | `PERSISTENCE_KEY_FILE` | Unset | Path inside the container. The overlay sets `/run/secrets/snapshot_key`. |
-| `ROUTE53_LOCAL_DNS` | `0` | In 4.19.0-alpha.3 with persistence enabled, set to `1` to [publish simple public records locally](dns-email-persistence.md). |
+| `ROUTE53_LOCAL_DNS` | `0` | Starting in 4.19.0-alpha.3 with persistence enabled, set to `1` to [publish simple public records locally](dns-email-persistence.md). |
 | `COMPOSE_FILE` | Compose discovery | Use `docker-compose.yml:docker-compose.encrypted.yml` on Linux/macOS to mount the key. |
 
 The base Compose file only forwards its listed runtime variables. Use the

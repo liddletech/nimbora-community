@@ -111,6 +111,14 @@ class StackPersistence:
                     groups = clients.logs.describe_log_groups(logGroupNamePrefix=name)["logGroups"]
                     if not any(group["logGroupName"] == name for group in groups):
                         raise ValidationError(f"Cannot verify restored resource {logical_id}")
+                elif resource["Type"] == "AWS::KMS::Key":
+                    key = clients.kms.describe_key(KeyId=props["KeyId"])["KeyMetadata"]
+                    if key["Arn"] != props["Arn"] or key["KeyId"] != props["KeyId"]:
+                        raise ValidationError(f"Restored key reference changed for {logical_id}")
+                elif resource["Type"] == "AWS::KMS::Alias":
+                    key = clients.kms.describe_key(KeyId=props["AliasName"])["KeyMetadata"]
+                    if props["TargetKeyId"] not in (key["KeyId"], key["Arn"]):
+                        raise ValidationError(f"Restored alias target changed for {logical_id}")
                 elif resource["Type"] == "AWS::SQS::Queue":
                     url = clients.sqs.get_queue_url(QueueName=props["QueueName"])["QueueUrl"]
                     if url != props["QueueUrl"]:
