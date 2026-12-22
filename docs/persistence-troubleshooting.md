@@ -41,9 +41,23 @@ curl -fsS http://localhost:4566/_localstack/persistence | jq .
 ```
 
 The first command shows the configured image. The second shows the
-container actually created. The health endpoint should report `4.18.0`.
+container actually created. The health endpoint reports `4.18.0` for the stable
+image and `4.19.0rc1` for the release candidate.
 The persistence endpoint reports runtime counters. It does not verify
 the entire volume.
+
+## Missing keys, DNS answers or templates in 4.19.0
+
+- For [KMS](kms-persistence.md), check that the original 32-byte snapshot key
+  is mounted at `PERSISTENCE_KEY_FILE`. Preserve the volume and both snapshot
+  copies if loading fails. Without a key, new keys stay in memory.
+- For [Route 53](dns-email-persistence.md), list records through the API first.
+  Check `ROUTE53_LOCAL_DNS=1` and query the container resolver directly.
+  Only simple public A, AAAA and CNAME records in the default account and
+  commercial partition are published locally.
+- For [SES](dns-email-persistence.md), list templates in the original account
+  and region with the SES v1 client. Use `test-render-template` with the
+  expected template data to check rendering independently of message delivery.
 
 ## Empty response, HTTP 404 or connection refused
 

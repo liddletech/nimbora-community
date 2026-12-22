@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4190-beta1-locally). Then run:
+[build the release image](../README.md#test-4190-rc1-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0-rc.1
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,28 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.19.0-rc.1 security review
+
+Trivy scanned the published beta.1 image and the local Linux AMD64 RC.1
+build with the same advisory database dated December 21, 2026. Both
+reported zero critical, 104 high, 227 medium, 812 low and 25 unknown
+findings. All 1,168 occurrences matched by advisory ID, package, installed
+version, severity and listed fix.
+
+Of the 104 high findings, 82 had no listed fix. The other 22 remain open.
+
+- 21 concern tar 7.5.24. The listed fixes require tar 8. The
+  [npm 12.2.3 package](https://registry.npmjs.org/npm/12.2.3) declares
+  `^7.5.22`. The registry had no newer compatible tar 7 release at review time.
+- One concerns setuptools 70.3.0 bundled inside
+  [pip 26.3.1](https://pypi.org/project/pip/26.3.1/). Updating standalone
+  setuptools would leave that copy in place. Recheck pip's bundled version
+  when a new release is available.
+
+Keep the runtime pins for this candidate. Review the hosted preview's
+fresh scan before tagging. The scanner now stops on Docker inspection
+failure so the original image error is visible.
 
 ## 4.19.0-beta.1 security review
 

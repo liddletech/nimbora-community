@@ -56,36 +56,36 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.18.0`. Exported shell variables override values in `.env`.
 
-### Test 4.19.0-beta.1 locally
+### Test 4.19.0-rc.1 locally
 
-This beta tests recovery across all 16 [persistent services](docs/persistence.md),
-including [CloudFormation key and alias references](docs/stack-and-log-persistence.md#cloudformation).
+This release candidate covers all 16 [persistent services](docs/persistence.md).
+It adds [encrypted KMS snapshots](docs/kms-persistence.md) and
+[Route 53 and SES persistence](docs/dns-email-persistence.md) to 4.18.0.
+The recovery checks include [CloudFormation key and alias references](docs/stack-and-log-persistence.md#cloudformation).
 The test uses disposable volumes and a temporary key. Compose still defaults to 4.18.0.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0-rc.1
 docker build -t "$LOCALSTACK_IMAGE" .
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
 ```
 
-The runtime reports `4.19.0b1`. See the [release checks](docs/CONTRIBUTING.md#release-checks)
+The runtime reports `4.19.0rc1`. See the [release checks](docs/CONTRIBUTING.md#release-checks)
 for the encrypted upgrade test. Unset `LOCALSTACK_IMAGE` before returning
 to stable Compose examples.
 
 ### Test 4.18.0 locally
 
 Pull the published Linux AMD64 image and use a separate test volume.
-The [recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery)
-cover all 13 services. Interrupted Step Functions executions are marked aborted
-on recovery.
+Use the scripts from the [4.18.0 source tree](https://github.com/liddletech/nimbora-community/tree/v4.18.0)
+to test that version on its own. The current branch expects 16 services.
+To test an upgrade from the stable image, use the [RC upgrade checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
 
 ```bash
 docker pull liddletech/nimbora-community:4.18.0
 export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.18.0
 export LOCALSTACK_VOLUME_DIR=./volume-test/4.18.0 PERSISTENCE=1
-bash scripts/test_runtime_dependencies.sh
-bash scripts/test_persistence.sh
 ```
 
 Follow the quickstart below. The image reports the Python package version `4.18.0`

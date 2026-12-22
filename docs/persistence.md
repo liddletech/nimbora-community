@@ -9,7 +9,7 @@ Persistence defaults to off.
 
 ## Persistence support
 
-Version 4.18.0 supports 13 services. The 4.19.0-beta.1 preview adds
+Version 4.18.0 supports 13 services. The 4.19.0-rc.1 preview adds
 [encrypted KMS persistence](kms-persistence.md) and [Route 53 and SES](dns-email-persistence.md) for a total of 16.
 KMS requires a snapshot key to persist data.
 
@@ -28,7 +28,7 @@ KMS requires a snapshot key to persist data.
 | [EventBridge](workflow-persistence.md) | Buses, user rules and targets | Entire snapshot | Configurable | Yes |
 | [Step Functions](workflow-persistence.md) | State machines, versions, aliases and Standard execution history | Entire snapshot | Configurable | Yes |
 | [API Gateway](workflow-persistence.md) | REST APIs, resources, stages and frozen deployments | Entire snapshot | Configurable | Yes |
-| [KMS (4.19.0-alpha.2)](kms-persistence.md) | Keys, aliases, grants, policies, tags and rotation history | Required | Configurable | Yes |
+| [KMS (preview)](kms-persistence.md) | Keys, aliases, grants, policies, tags and rotation history | Required | Configurable | Yes |
 | [Route 53 (preview)](dns-email-persistence.md) | Hosted zones, record sets and tags | Entire snapshot | Configurable | Yes |
 | [SES (preview)](dns-email-persistence.md) | Verified identities, templates and configuration sets | Entire snapshot | Configurable | Yes |
 
@@ -108,7 +108,7 @@ pre-upgrade backup. Keep the original encryption settings.
 The example below changes the default save policy for the current shell.
 Skip it to keep synchronous writes.
 
-The following options apply to SSM, Secrets Manager, SQS and SNS, plus IAM, Lambda, CloudFormation, Logs, EventBridge, Step Functions and API Gateway.
+The following options apply to SSM, Secrets Manager, SQS and SNS, plus IAM, Lambda, CloudFormation, Logs, EventBridge, Step Functions and API Gateway. The 4.19.0 candidate also supports them for KMS, Route 53 and SES.
 Set them before recreating the container. Leave PERSISTENCE=1 enabled.
 
 | SNAPSHOT_SAVE_STRATEGY | When pending changes reach disk |
@@ -183,7 +183,10 @@ curl -fsS http://localhost:4566/_localstack/persistence |
 ```
 
 The `services` section always includes SSM, Secrets Manager, DynamoDB, S3,
-SQS and SNS. It also includes IAM, Lambda, CloudFormation, Logs, EventBridge, Step Functions and API Gateway. The existing `snapshots` section still reports aggregate activity.
+SQS and SNS. It also includes IAM, Lambda, CloudFormation, Logs, EventBridge, Step Functions and API Gateway. In the 4.19.0 candidate, `kms`, `route53` and `ses` bring the count to 16.
+A service entry alone does not confirm that any data has been saved. Check
+`saves` and `disk_bytes` after writing and flushing. The `snapshots` section
+reports aggregate activity.
 
 | Field | Meaning |
 | --- | --- |
@@ -252,6 +255,12 @@ active REST deployment references, EventBridge target IDs and the order of
 Step Functions history IDs. A recorded CloudFormation
 operation in progress prevents strict publication or restore. Use a completed
 backup for recovery. Verification never repairs the source.
+
+When verifying a 4.19.0 backup, use the matching 4.19.0 image and the
+original snapshot key. Its strict checks also validate KMS key identities
+and alias targets and reconstruct Route 53 and SES configuration in isolation.
+For rollback to 4.18.0, restore the pre-upgrade backup with the original
+image and key into a fresh volume.
 
 A successful check cannot prove a service directory was never lost or
 guarantee a single point in time across services. Keep an independent
@@ -350,20 +359,20 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building the preview](../README.md#test-4190-beta1-locally).
+Run from the repository root after [building the preview](../README.md#test-4190-rc1-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0-rc.1
 bash scripts/test_persistence.sh
 ```
 
 The upgrade test seeds ten services on 4.17.0, thirteen on 4.18.0 and
-4.19.0-alpha.1, fourteen on alpha.2 and all sixteen on alpha.3.
+4.19.0-alpha.1, fourteen on alpha.2 and all sixteen on alpha.3 and beta.1.
 Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3; do
+for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3 4.19.0-beta.1; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -373,7 +382,7 @@ The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
 recovery for 16 services. The plaintext test starts with six services. Each path adds any remaining
 services after upgrade and checks the original data again after rollback. The [stack and log checks](stack-and-log-persistence.md)
-verify restored references and deletion. The beta also checks independent KMS aliases,
+verify restored references and deletion. The release candidate also checks independent KMS aliases,
 SSM parameters and SES templates with matching names in two accounts and two
 regions. It damages a disposable backup and verifies that restore leaves the
 destination available for the intact copy. The test waits for 64 concurrent SSM writes to

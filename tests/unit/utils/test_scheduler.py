@@ -122,14 +122,22 @@ class TestScheduler:
         task2 = DummyTask()
         scheduler, thread = self.create_and_start(dispatcher)
 
-        scheduler.schedule(task2.invoke, period=0.5)
-        stask = scheduler.schedule(task1.invoke, period=0.5)
+        def run_until_fourth_invocation():
+            task2.invoke()
+            if len(task2.invocations) == 4:
+                scheduler.close()
 
+        scheduler.schedule(run_until_fourth_invocation, period=0.5)
+        stask = scheduler.schedule(task1.invoke, period=0.5)
         scheduler.schedule(stask.cancel, start=time.time() + 0.75)
-        scheduler.schedule(scheduler.close, start=time.time() + 1.5)
 
         thread.join(5)
-
+        if thread.is_alive():
+            scheduler.close()
+            thread.join(5)
+            pytest.fail("Scheduler did not stop after the fourth invocation")
+        # The scheduler thread submits callbacks to a separate worker pool.
+        dispatcher.shutdown(wait=True)
         assert len(task1.invocations) == 2
         assert len(task2.invocations) == 4
 

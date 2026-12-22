@@ -4,6 +4,7 @@ setup() {
   export reports="$BATS_TEST_TMPDIR/reports"
 
   function docker() {
+    [[ -z "${inspect_error:-}" ]] || return 6
     echo "sha256:example 5242880"
   }
 
@@ -52,4 +53,11 @@ setup() {
   export scan_error=1
   run bash scripts/scan_image.sh "$reports"
   [ "$status" -eq 7 ]
+}
+
+@test "scan stops when Docker cannot inspect the image" {
+  export inspect_error=1
+  run bash scripts/scan_image.sh "$reports"
+  [ "$status" -eq 6 ]
+  [ ! -f "$reports/trivy.json" ]
 }
