@@ -32,7 +32,7 @@ jobs:
     outputs:
       image_id: ${{ steps.package.outputs.image_id }}
     env:
-      LOCALSTACK_IMAGE: nimbora-community:4.19.0-rc.1
+      LOCALSTACK_IMAGE: nimbora-community:4.19.0
     steps:
       - uses: actions/checkout@v7
         with:
@@ -83,6 +83,14 @@ jobs:
         if: github.event_name != 'pull_request' || github.base_ref == 'main'
         env:
           SEED_IMAGE: liddletech/nimbora-community:4.19.0-beta.1
+          SEED_ENCRYPTED: '1'
+        run: |
+          docker pull "$SEED_IMAGE"
+          bash scripts/test_persistence.sh
+      - name: Test rc.1 encrypted upgrade and rollback
+        if: github.event_name != 'pull_request' || github.base_ref == 'main'
+        env:
+          SEED_IMAGE: liddletech/nimbora-community:4.19.0-rc.1
           SEED_ENCRYPTED: '1'
         run: |
           docker pull "$SEED_IMAGE"

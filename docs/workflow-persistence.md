@@ -1,10 +1,9 @@
-# Workflow and REST API persistence in 4.18.0
+# Workflow and REST API persistence in 4.19.0
 
-[Pull 4.18.0](../README.md#test-4180-locally) and use a separate
+[Pull 4.19.0](../README.md#install) and use a separate
 volume. Set `PERSISTENCE=1` and mount the same volume at
-`/var/lib/localstack` across recreations. Version 4.17.0
-supports ten of the [13 services](persistence.md#persistence-support).
-The three additional services use the default providers. If you restrict
+`/var/lib/localstack` across recreations. These three [persistent services](persistence.md#persistence-support)
+use the default providers. If you restrict
 `SERVICES`, include `events,stepfunctions,apigateway` and the services
 your rules, workflows and integrations call.
 
@@ -49,13 +48,13 @@ curl -fsS http://localhost:4566/_localstack/persistence |
 
 ## Test recovery
 
-Run these checks from the repository root after [building the release candidate](../README.md#test-4190-rc1-locally).
+Run these checks from the repository root after [building the image](../README.md#test-4190-locally).
 The script creates isolated volumes and uses the local emulator only.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0
 bash scripts/test_persistence.sh
-for version in 4.18.0 4.19.0-beta.1; do
+for version in 4.19.0 4.19.0-beta.1; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done

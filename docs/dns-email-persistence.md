@@ -12,7 +12,7 @@ services. Recreate any resources that lived only in memory.
 The snapshot stores hosted zones by account and partition. It includes
 zone IDs, comments, tags, VPC associations, delegation sets, record sets
 and the changes needed to validate later deletions. Health checks and query
-logging configurations are outside this preview. VPC associations retain
+logging configurations are outside this release. VPC associations retain
 references only.
 
 The Route 53 API works independently of local DNS publication. With
@@ -33,15 +33,15 @@ SES v1 stores verified domain and email identities, templates, configuration
 sets and their supported event destinations per account and region.
 Template contents and addresses can contain sensitive data. Enable snapshot
 encryption before creating them. Sent message history, receipt rules and
-SES v2 changes are outside this preview.
+SES v2 changes are outside this release.
 
 ## Run the isolated checks
 
-[Build the preview](../README.md#test-4190-rc1-locally), then run from
+[Build the image](../README.md#test-4190-locally), then run from
 the repository root.
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0
 bash scripts/test_persistence.sh
 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 ```

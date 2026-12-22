@@ -1,8 +1,8 @@
 # KMS persistence
 
 KMS is the fourteenth service with persistence support. Use a fresh test
-volume and the [local preview image](../README.md#test-4190-rc1-locally).
-The stable Compose default remains 4.18.0.
+volume and the [local image](../README.md#test-4190-locally).
+Compose defaults to the published 4.19.0 image.
 
 ## Enable encrypted storage
 
@@ -16,7 +16,7 @@ these commands from the repository root. Keep the exported paths for
 subsequent launches.
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.19.0
 export LOCALSTACK_DOCKER_NAME=nimbora-kms-preview
 export LOCALSTACK_VOLUME_DIR="$(mktemp -d)"
 export LOCALSTACK_SNAPSHOT_KEY="$(mktemp)"
@@ -47,7 +47,7 @@ restarting. Keep both snapshot copies intact.
 
 ## Verify recovery
 
-Run `bash scripts/test_persistence.sh` with the preview image exported.
+Run `bash scripts/test_persistence.sh` with the local image exported.
 The script uses isolated containers, volumes and a disposable key.
 It encrypts two values around an on-demand rotation and stores the
 ciphertexts in an SSM SecureString and a Secrets Manager binary secret.
@@ -57,7 +57,7 @@ and ciphertext compatibility. It does not change how either service
 encrypts its own values.
 
 Use `SEED_ENCRYPTED=1 bash scripts/test_persistence.sh` with the same
-preview image to include KMS in the pre-upgrade backup and rollback check.
+local image to include KMS in the pre-upgrade backup and rollback check.
 For other volumes follow the [backup guide](persistence.md). Strict
 verification needs the original snapshot key and checks key identities
 and alias targets. Restore into a fresh volume.

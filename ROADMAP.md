@@ -56,7 +56,14 @@ and [review documentation before each tag](docs/RELEASING.md#documentation-revie
 - [x] Freeze service behavior and compare [image findings](docs/IMAGE-REPORTS.md#4190-rc1-security-review) with the published beta.1 image.
 - [x] Review the 16-service support matrix, recovery examples and Docker Hub overview. Keep stable installation defaults on 4.18.0.
 - [x] Include beta.1 in the encrypted upgrade and rollback workflow.
-- [ ] Verify the hosted release preview at the merged RC commit before tagging. Follow the [promotion checklist](docs/RELEASING.md#4190-promotion-checklist) for stable release preparation.
+- [x] Verify the hosted release preview at the merged RC commit before tagging. Follow the [promotion checklist](docs/RELEASING.md#4190-promotion-checklist) for stable release preparation.
+
+### Stable promotion
+
+Use `feature/4.19.0-rc.2` for the 4.19.0 build and documentation. Promote
+`release/4.19.0` to `main` with a merge commit after verification. After
+publication, verify `latest` and the overview, then branch `release/4.20.0`
+from the stable tag for Dependabot.
 
 ## 4.18.0 — Security and persistence
 
@@ -118,7 +125,7 @@ before each milestone tag.
 
 ### CloudFormation persistence acceptance criteria
 
-Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4180) and verifies stack-managed log groups.
+Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4190) and verifies stack-managed log groups.
 See [verification and recovery limits](docs/stack-and-log-persistence.md).
 
 - [x] Define supported stack states and resource types. Preserve stack IDs, templates,

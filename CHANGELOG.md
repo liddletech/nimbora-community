@@ -4,6 +4,16 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.19.0
+
+- Expand persistence from 13 to 16 services with [KMS](docs/kms-persistence.md), [Route 53 and SES](docs/dns-email-persistence.md). KMS requires a snapshot key. Local DNS answers are opt-in.
+- Check KMS key identity and alias targets before modifying restored CloudFormation stacks. Verify encrypted recovery, rollback and isolation across accounts and regions.
+- Verify Maven downloads, retry transient failures and automate Docker Hub overview updates for the newest stable release.
+
+Before upgrading from 4.18.0, [back up the volume](docs/persistence.md#build-and-upgrade)
+and retain the original snapshot key. Resources held only in memory in the
+previous version cannot be recovered from its snapshots.
+
 ## 4.19.0-rc.1
 
 - Freeze functionality for the 16-service persistence release. Add encrypted upgrade and rollback checks from beta.1.
