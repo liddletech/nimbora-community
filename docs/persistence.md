@@ -13,8 +13,9 @@ Version 4.19.0 adds
 [encrypted KMS persistence](kms-persistence.md) and [Route 53 and SES](dns-email-persistence.md) for a total of 16.
 KMS requires a snapshot key to persist data.
 
-The table describes stable 4.19.0. The 4.20.0-alpha.2 candidate adds
-[EventBridge Scheduler](scheduler-persistence.md) as service 17, with
+The table describes stable 4.19.0. The 4.20.0-alpha.3 candidate also supports
+[EventBridge Scheduler](scheduler-persistence.md) and [CloudWatch metric alarms](cloudwatch-persistence.md)
+for a total of 18 services. Both additions support
 configurable saves, optional snapshot encryption and scheduled backups.
 
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
@@ -363,20 +364,20 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building the image](../README.md#test-4200-alpha2-locally).
+Run from the repository root after [building the image](../README.md#test-4200-alpha3-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.2
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.3
 bash scripts/test_persistence.sh
 ```
 
 The upgrade test seeds ten services on 4.17.0, thirteen on 4.18.0 and
 4.19.0-alpha.1, fourteen on alpha.2 and all sixteen on alpha.3, beta.1, RC.1, stable 4.19.0 and 4.20.0-alpha.1.
-Each command creates new test data. The encrypted cases use the
+Alpha.2 of 4.20.0 seeds 17 services. Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3 4.19.0-beta.1 4.19.0-rc.1 4.19.0 4.20.0-alpha.1; do
+for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3 4.19.0-beta.1 4.19.0-rc.1 4.19.0 4.20.0-alpha.1 4.20.0-alpha.2; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -384,7 +385,7 @@ done
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
-recovery for 17 services on the candidate. The plaintext test starts with six services. Each path adds any remaining
+recovery for 18 services on the candidate. The plaintext test starts with six services. Each path adds any remaining
 services after upgrade and checks the original data again after rollback. The [stack and log checks](stack-and-log-persistence.md)
 verify restored references and deletion. The test also checks independent KMS aliases,
 SSM parameters, SES templates and schedules with matching names in two accounts and two

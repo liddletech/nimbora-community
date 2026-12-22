@@ -44,6 +44,7 @@ JSON primary has a sibling with the suffix `.mirror`.
 | [EventBridge](../localstack-core/localstack/services/events/persistence.py) | `events/state.json` | Bus, rule, permission, target and tag mutations. Rebuild senders and schedules on startup. |
 | [Step Functions](../localstack-core/localstack/services/stepfunctions/persistence.py) | `stepfunctions/state.json` | Definition, version, alias, tag and execution changes, including asynchronous completion. |
 | [Route 53](../localstack-core/localstack/services/route53/persistence.py) | `route53/state.json` | Hosted zones and record changes by account and partition. Rebuild optional local DNS answers during startup. |
+| [CloudWatch](../localstack-core/localstack/services/cloudwatch/persistence.py) (4.20.0-alpha.3) | `cloudwatch/state.json` | Metric alarm definitions, tags, state and timestamps by account and region. |
 | [Scheduler](../localstack-core/localstack/services/scheduler/persistence.py) (4.20.0-alpha.2) | `scheduler/state.json` | Group tags and schedule configuration by account and region. |
 | [SES](../localstack-core/localstack/services/ses/persistence.py) | `ses/state.json` | SES v1 identities, configuration sets and templates by account and region. |
 | [KMS](../localstack-core/localstack/services/kms/persistence.py) | `kms/state.json` | Encrypted only since 4.19.0-alpha.2. Restore key material, aliases, grants and rotation history. |
@@ -105,8 +106,9 @@ Scheduled copies and offline operations with [strict verification](persistence.m
 validate snapshot pairs, encrypted records, S3 bodies, Lambda package
 references, REST deployment links, EventBridge target IDs, execution history
 order and SQLite databases. Version 4.19.0 also checks KMS key identity
-and alias targets and reconstructs Route 53, SES and Scheduler configuration in isolated
-backends. Recorded in-progress stacks block publication. Publication
+and alias targets and reconstructs Route 53 and SES configuration in isolated
+backends. In the 4.20.0 series, Alpha.2 adds Scheduler reconstruction and
+Alpha.3 checks CloudWatch alarm identity, action settings and timestamps. Recorded in-progress stacks block publication. Publication
 precedes retention pruning. Keep offline backups for coordinated recovery
 across services.
 

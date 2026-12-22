@@ -192,3 +192,25 @@ def test_restored_scheduler_reference_mismatch(stack, tmp_path, monkeypatch, kin
     reader.validate(store.stacks_v2[stack.stack_id])
     if kind == "Schedule":
         clients.scheduler.get_schedule.assert_called_with(Name="jobs", GroupName="group")
+
+
+def test_restored_alarm_reference(stack, tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    from localstack.services.cloudformation.v2 import persistence
+
+    stack.resolved_resources["Requests"] = {
+        "Type": "AWS::CloudWatch::Alarm",
+        "Properties": {"AlarmName": "requests", "Arn": "saved"},
+    }
+    reader, store = restore(stack, tmp_path)
+    clients = Mock()
+    monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
+    describe = clients.cloudwatch.describe_alarms
+    for alarms in ([], [{"AlarmArn": "changed"}]):
+        describe.return_value = {"MetricAlarms": alarms}
+        with pytest.raises(ValidationError, match="Requests"):
+            reader.validate(store.stacks_v2[stack.stack_id])
+    describe.return_value = {"MetricAlarms": [{"AlarmArn": "saved"}]}
+    reader.validate(store.stacks_v2[stack.stack_id])
+    describe.assert_called_with(AlarmNames=["requests"])

@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.20.0-alpha.3
+
+- Persist [CloudWatch metric alarms](docs/cloudwatch-persistence.md), including tags, action settings and the last observed state. Resume supported evaluators without replaying actions on restore.
+- Check alarm references before modifying recovered CloudFormation stacks. Extend restart and encrypted rollback coverage to 18 services.
+
 ## 4.20.0-alpha.2
 
 - Persist [EventBridge Scheduler](docs/scheduler-persistence.md) groups, tags, schedules and target configuration across restarts and restores. Missed executions are not replayed.

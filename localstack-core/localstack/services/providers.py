@@ -72,12 +72,22 @@ def awsconfig():
     return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
 
 
-@aws_provider(api="cloudwatch", name="default")
-def cloudwatch():
+def _cloudwatch_service() -> Service:
+    from localstack import config
     from localstack.services.cloudwatch.provider_v2 import CloudwatchProvider
 
     provider = CloudwatchProvider()
-    return Service.for_provider(provider)
+    service = Service.for_provider(provider)
+    if config.PERSISTENCE:
+        from localstack.services.cloudwatch.persistence import enable_persistence
+
+        enable_persistence(service, provider.alarm_scheduler)
+    return service
+
+
+@aws_provider(api="cloudwatch", name="default")
+def cloudwatch():
+    return _cloudwatch_service()
 
 
 @aws_provider(api="cloudwatch", name="v1")
@@ -91,10 +101,7 @@ def cloudwatch_v1():
 
 @aws_provider(api="cloudwatch", name="v2")
 def cloudwatch_v2():
-    from localstack.services.cloudwatch.provider_v2 import CloudwatchProvider
-
-    provider = CloudwatchProvider()
-    return Service.for_provider(provider)
+    return _cloudwatch_service()
 
 
 def _dynamodb_service(provider) -> Service:
