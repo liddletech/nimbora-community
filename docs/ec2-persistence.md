@@ -13,11 +13,25 @@ The [stable 4.19.0 image](../README.md#install) predates this feature.
 - Tags on VPCs, subnets and groups. A saved network replaces the generated
   defaults for that account and region. An empty egress list stays empty.
 
-When EC2 first loads the snapshot, it reconstructs local routes, default
-network ACL entries and subnet associations. Default ACL IDs survive for
-CloudFormation references. Route table IDs and ACL association IDs can
-change. Custom routing, internet and NAT gateways, ACL rules, instances,
-network interfaces and allocated addresses are outside Alpha.4.
+## Routing in 4.20.0-alpha.6
+
+- Route tables retain IDs, main mappings, explicit subnet associations
+  and IPv4 or IPv6 CIDR routes to local, internet and NAT gateways.
+- Internet gateways retain VPC attachments. NAT gateways retain subnet,
+  creation time, connectivity type, private IP, interface ID and MAC address.
+  Public NAT gateways also retain their Elastic IP and association IDs.
+  Unattached VPC Elastic IP allocations survive independently.
+- Network ACLs retain default and custom IDs, subnet associations and
+  entries with their original directions, rule numbers, actions and filters.
+
+This scope excludes instances, standalone interfaces, prefix list routes
+and targets such as transit gateways, VPNs and VPC peering connections.
+A route to a deleted gateway is omitted on recovery. These settings
+describe the emulated EC2 resources and do not configure host networking.
+
+Alpha.4 and Alpha.5 snapshots contain only the base network. On upgrade,
+EC2 rebuilds local routes and default ACL entries and keeps the saved
+default ACL IDs. Recreate custom routing that the older version never saved.
 
 ## Backup and recovery
 
@@ -29,15 +43,19 @@ and rejects missing parent VPCs or lost local group references. A rule
 that already referenced a deleted group retains that ID without recreating it.
 
 CloudFormation checks restored VPC, subnet and group IDs before changing a
-stack, including parent VPC IDs when recorded. Restore a consistent backup
-if a dependency is missing. Earlier releases cannot read this EC2 snapshot.
+stack, including parent VPC IDs when recorded. Alpha.6 also checks route
+tables, internet and NAT gateways, network ACLs, internet gateway
+attachments and subnet route table associations. Restore a consistent backup
+if a dependency is missing. Earlier releases cannot restore custom routing.
 Use a pre-upgrade backup for rollback.
 
 ## Local checks
 
-After [building Alpha.4](../README.md#test-4200-alpha5-locally), run
+After [building Alpha.6](../README.md#test-4200-alpha6-locally), run
 `bash scripts/test_persistence.sh`. The disposable test creates a network
 stack, enables DNS hostnames through the EC2 API, authorizes an ingress
 rule between groups and revokes default egress. It checks restored IDs and
 tags, account and region isolation, tag updates, rule revocation and stack
-deletion after recreation. See the [encrypted upgrade checks](CONTRIBUTING.md#release-checks).
+deletion after recreation. It also restores a NAT route and custom ACL,
+changes the route to an internet gateway, replaces an ingress rule,
+then verifies the changes and removes the restored resources. See the [encrypted upgrade checks](CONTRIBUTING.md#release-checks).

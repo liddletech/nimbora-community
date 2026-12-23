@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4200-alpha5-locally). Then run:
+[build the release image](../README.md#test-4200-alpha6-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.5
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.6
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,15 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.20.0-alpha.6 security review
+
+Trivy scanned the local Alpha.6 and Alpha.5 Linux AMD64 images with the
+same advisory database on December 23, 2026. Both scans reported zero
+critical, 118 high (24 with listed fixes), 224 medium, 812 low and 27
+unknown findings. All matched by advisory ID, package, installed version,
+severity and listed fix. The five additional high findings relative to
+the earlier Alpha.5 report affect packages in both images.
 
 ## 4.20.0-alpha.5 security review
 

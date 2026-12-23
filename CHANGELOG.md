@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.20.0-alpha.6
+
+- Preserve [EC2 routes, gateways and network ACLs](docs/ec2-persistence.md) across restarts. Retain main table and subnet associations, NAT interface and address identities, rule numbers and tags.
+- Validate restored network dependencies and CloudFormation references. Test encrypted upgrades from Alpha.5, routing changes and deletion after recovery.
+
 ## 4.20.0-alpha.5
 
 - Restore [CloudWatch composite alarms and alarm history](docs/cloudwatch-persistence.md) without replaying actions. Record the time of each state change.

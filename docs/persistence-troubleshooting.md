@@ -79,11 +79,14 @@ the entire volume.
 
 ## Missing EC2 resources after restart
 
-On 4.20.0-alpha.4, check the original account, region and volume. Compare
+Starting with 4.20.0-alpha.4, check the original account, region and volume. Compare
 `awslocal ec2 describe-vpcs` and `awslocal ec2 describe-subnets` with the
 saved IDs. Use `awslocal ec2 describe-security-group-rules` for rule IDs.
 [EC2 network recovery](ec2-persistence.md) rebuilds local routes and default
-ACL entries. Custom routes, gateways and ACL rules are outside Alpha.4.
+ACL entries. For custom routing, use Alpha.6 or later and compare
+`awslocal ec2 describe-route-tables`, `awslocal ec2 describe-nat-gateways`
+and `awslocal ec2 describe-network-acls` with your saved IDs.
+Alpha.4 and Alpha.5 snapshots did not record custom routing.
 
 ## Empty response, HTTP 404 or connection refused
 

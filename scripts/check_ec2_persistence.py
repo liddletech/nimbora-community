@@ -98,6 +98,110 @@ if phase == "upgrade":
 ids = json.loads(ssm.get_parameter(Name=parameter)["Parameter"]["Value"])
 assert defaults(ec2) == ids["defaults"]
 filters = [{"Name": "vpc-id", "Values": [ids["Network"]]}]
+
+
+def routing() -> None:
+    vpc, subnet = ids["Network"], ids["Private"]
+    path = parameter + "/routing"
+    destination = "0.0.0.0/0"
+    rule = {"Protocol": "6", "CidrBlock": destination, "PortRange": {"From": 443, "To": 443}}
+    if phase == "routing":
+        (main,) = ec2.describe_route_tables(Filters=filters)["RouteTables"]
+        (default,) = ec2.describe_network_acls(Filters=filters)["NetworkAcls"]
+        gateway = ec2.create_internet_gateway()["InternetGateway"]["InternetGatewayId"]
+        ec2.attach_internet_gateway(InternetGatewayId=gateway, VpcId=vpc)
+        allocation = ec2.allocate_address(Domain="vpc")["AllocationId"]
+        nat = ec2.create_nat_gateway(
+            SubnetId=subnet, AllocationId=allocation, ConnectivityType="public"
+        )["NatGateway"]
+        table = ec2.create_route_table(VpcId=vpc)["RouteTable"]["RouteTableId"]
+        link = ec2.associate_route_table(RouteTableId=table, SubnetId=subnet)["AssociationId"]
+        ec2.create_route(
+            RouteTableId=table, DestinationCidrBlock=destination, NatGatewayId=nat["NatGatewayId"]
+        )
+        acl = ec2.create_network_acl(VpcId=vpc)["NetworkAcl"]["NetworkAclId"]
+        association = ec2.replace_network_acl_association(
+            AssociationId=default["Associations"][0]["NetworkAclAssociationId"], NetworkAclId=acl
+        )["NewAssociationId"]
+        for egress, number in [(False, 90), (False, 100), (True, 90)]:
+            ec2.create_network_acl_entry(
+                NetworkAclId=acl, Egress=egress, RuleNumber=number, RuleAction="allow", **rule
+            )
+        ec2.create_tags(
+            Resources=[table, acl, gateway, nat["NatGatewayId"]],
+            Tags=[{"Key": "role", "Value": "edge"}],
+        )
+        saved = {
+            "main": main["RouteTableId"],
+            "main_link": main["Associations"][0]["RouteTableAssociationId"],
+            "default": default["NetworkAclId"],
+            "gateway": gateway,
+            "nat": nat["NatGatewayId"],
+            "address": nat["NatGatewayAddresses"][0],
+            "table": table,
+            "link": link,
+            "acl": acl,
+            "association": association,
+        }
+        ssm.put_parameter(Name=path, Type="String", Value=json.dumps(saved))
+    saved = json.loads(ssm.get_parameter(Name=path)["Parameter"]["Value"])
+    table, acl, gateway, nat = (saved[k] for k in ("table", "acl", "gateway", "nat"))
+    tables = {
+        t["RouteTableId"]: t for t in ec2.describe_route_tables(Filters=filters)["RouteTables"]
+    }
+    acls = {a["NetworkAclId"]: a for a in ec2.describe_network_acls(Filters=filters)["NetworkAcls"]}
+    if phase == "deleted":
+        assert not tables and not acls
+        assert nat not in {n["NatGatewayId"] for n in ec2.describe_nat_gateways()["NatGateways"]}
+        assert gateway not in {
+            g["InternetGatewayId"] for g in ec2.describe_internet_gateways()["InternetGateways"]
+        }
+        assert saved["address"]["AllocationId"] not in {
+            a["AllocationId"] for a in ec2.describe_addresses()["Addresses"]
+        }
+        return
+    assert set(tables) == {table, saved["main"]} and set(acls) == {acl, saved["default"]}
+    assert tables[saved["main"]]["Associations"][0]["RouteTableAssociationId"] == saved["main_link"]
+    assert tables[table]["Associations"][0]["RouteTableAssociationId"] == saved["link"]
+    assert acls[acl]["Associations"][0]["NetworkAclAssociationId"] == saved["association"]
+    (igw,) = ec2.describe_internet_gateways(InternetGatewayIds=[gateway])["InternetGateways"]
+    assert igw["Attachments"][0]["VpcId"] == vpc
+    (restored,) = ec2.describe_nat_gateways(NatGatewayIds=[nat])["NatGateways"]
+    assert restored["NatGatewayAddresses"] == [saved["address"]]
+    for resource in (igw, restored, tables[table], acls[acl]):
+        assert {"Key": "role", "Value": "edge"} in resource["Tags"]
+    (eni,) = ec2.describe_network_interfaces(
+        NetworkInterfaceIds=[saved["address"]["NetworkInterfaceId"]]
+    )["NetworkInterfaces"]
+    assert eni["SubnetId"] == subnet and eni["PrivateIpAddress"] == saved["address"]["PrivateIp"]
+    (route,) = [r for r in tables[table]["Routes"] if r.get("DestinationCidrBlock") == destination]
+    updated = phase == "restart"
+    assert route["GatewayId" if updated else "NatGatewayId"] == (gateway if updated else nat)
+    entries = {(e["Egress"], e["RuleNumber"]): e["RuleAction"] for e in acls[acl]["Entries"]}
+    assert entries[(False, 90)] == ("deny" if updated else "allow")
+    assert entries[(True, 90)] == entries[(False, 100)] == "allow"
+    if phase == "recover":
+        ec2.replace_route(RouteTableId=table, DestinationCidrBlock=destination, GatewayId=gateway)
+        ec2.replace_network_acl_entry(
+            NetworkAclId=acl, Egress=False, RuleNumber=90, RuleAction="deny", **rule
+        )
+    if updated:
+        ec2.replace_network_acl_association(
+            AssociationId=saved["association"], NetworkAclId=saved["default"]
+        )
+        ec2.delete_network_acl(NetworkAclId=acl)
+        ec2.disassociate_route_table(AssociationId=saved["link"])
+        ec2.delete_route_table(RouteTableId=table)
+        ec2.delete_nat_gateway(NatGatewayId=nat)
+        ec2.release_address(AllocationId=saved["address"]["AllocationId"])
+        ec2.detach_internet_gateway(InternetGatewayId=gateway, VpcId=vpc)
+        ec2.delete_internet_gateway(InternetGatewayId=gateway)
+
+
+if phase in ("routing", "recover", "restart", "deleted"):
+    routing()
+    print("PASS EC2 routing, gateways and ACLs", phase)
+
 if phase == "deleted":
     assert ids["Network"] not in {v["VpcId"] for v in ec2.describe_vpcs()["Vpcs"]}
     assert not ec2.describe_subnets(Filters=filters)["Subnets"]

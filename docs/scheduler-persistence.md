@@ -37,7 +37,7 @@ cannot recover Scheduler configuration from this snapshot.
 
 ## Verify locally
 
-After [building the candidate](../README.md#test-4200-alpha5-locally), run
+After [building the candidate](../README.md#test-4200-alpha6-locally), run
 `bash scripts/test_persistence.sh`. The disposable test uses a disabled
 CloudFormation schedule targeting an SQS queue, exercises matching schedule
 names in two accounts and regions, restores a scheduled backup, updates
