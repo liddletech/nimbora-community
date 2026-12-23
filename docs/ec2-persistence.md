@@ -35,7 +35,7 @@ Use a pre-upgrade backup for rollback.
 
 ## Local checks
 
-After [building Alpha.4](../README.md#test-4200-alpha4-locally), run
+After [building Alpha.4](../README.md#test-4200-alpha5-locally), run
 `bash scripts/test_persistence.sh`. The disposable test creates a network
 stack, enables DNS hostnames through the EC2 API, authorizes an ingress
 rule between groups and revokes default egress. It checks restored IDs and

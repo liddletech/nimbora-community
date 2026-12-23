@@ -10,7 +10,7 @@ Confirm the stable image and release assets before publishing prereleases.
 | `feature/4.20.0-alpha.2` | `release/4.20.0` | EventBridge Scheduler |
 | `feature/4.20.0-alpha.3` | `release/4.20.0` | CloudWatch metric alarms |
 | `feature/4.20.0-alpha.4` | `release/4.20.0` | EC2 networking foundations |
-| `feature/4.20.0-alpha.5` | `release/4.20.0` | CloudWatch composite alarms and metric history |
+| `feature/4.20.0-alpha.5` | `release/4.20.0` | CloudWatch composite alarms, alarm history and metric history |
 | `feature/4.20.0-alpha.6` | `release/4.20.0` | Advanced EC2 networking |
 | `feature/4.20.0-alpha.7` | `release/4.20.0` | Kinesis Data Streams |
 | `feature/4.20.0-beta.1` | `release/4.20.0` | Stabilization |

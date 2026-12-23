@@ -70,6 +70,13 @@ the entire volume.
   stays in ALARM does not resend its previous notification. Check the metric
   dimensions, evaluation period and SNS subscription before testing a new transition.
 
+- On Alpha.5, check the composite rule with
+  `awslocal cloudwatch describe-alarms --alarm-types CompositeAlarm`.
+  Confirm that each child ARN exists in the same account and region.
+  Use `awslocal cloudwatch describe-alarm-history --alarm-name NAME`
+  to check transitions. If metric samples are missing, verify that
+  `cloudwatch/metrics.db` was restored with the snapshot.
+
 ## Missing EC2 resources after restart
 
 On 4.20.0-alpha.4, check the original account, region and volume. Compare
