@@ -214,3 +214,30 @@ def test_restored_alarm_reference(stack, tmp_path, monkeypatch):
     describe.return_value = {"MetricAlarms": [{"AlarmArn": "saved"}]}
     reader.validate(store.stacks_v2[stack.stack_id])
     describe.assert_called_with(AlarmNames=["requests"])
+
+
+@pytest.mark.parametrize(
+    "kind,method,collection,key",
+    [
+        ("VPC", "describe_vpcs", "Vpcs", "VpcId"),
+        ("Subnet", "describe_subnets", "Subnets", "SubnetId"),
+        ("SecurityGroup", "describe_security_groups", "SecurityGroups", "GroupId"),
+    ],
+)
+def test_restored_ec2_reference(stack, tmp_path, monkeypatch, kind, method, collection, key):
+    from unittest.mock import Mock
+
+    from localstack.services.cloudformation.v2 import persistence
+
+    props = {key: "resource", "VpcId": "parent"}
+    stack.resolved_resources["Network"] = {"Type": f"AWS::EC2::{kind}", "Properties": props}
+    reader, store = restore(stack, tmp_path)
+    clients = Mock()
+    monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
+    describe = getattr(clients.ec2, method)
+    for resources in ([], [{**props, "VpcId": "other"}]):
+        describe.return_value = {collection: resources}
+        with pytest.raises(ValidationError, match="Network"):
+            reader.validate(store.stacks_v2[stack.stack_id])
+    describe.return_value = {collection: [props]}
+    reader.validate(store.stacks_v2[stack.stack_id])

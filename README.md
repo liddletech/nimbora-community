@@ -62,27 +62,27 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.19.0`. Exported shell variables override values in `.env`.
 
-### Test 4.20.0-alpha.3 locally
+### Test 4.20.0-alpha.4 locally
 
-This prerelease adds [CloudWatch metric alarm persistence](docs/cloudwatch-persistence.md)
-for a total of 18 services. Stable 4.19.0 supports 16. See the
+This prerelease adds [EC2 network persistence](docs/ec2-persistence.md)
+for a total of 19 services. Stable 4.19.0 supports 16. See the
 [4.20.0 roadmap](ROADMAP.md) for upcoming additions.
 
-Build from the repository root to run the [18-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
+Build from the repository root to run the [19-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
 These tests use disposable volumes and a temporary encryption key.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.3
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.4
 docker build -t "$LOCALSTACK_IMAGE" .
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
 ```
 
 See the [release checks](docs/CONTRIBUTING.md#release-checks) for upgrades
-from stable 4.19.0 and both earlier 4.20.0 alphas. Unset `LOCALSTACK_IMAGE` before using
+from stable 4.19.0 and the previous three 4.20.0 alphas. Unset `LOCALSTACK_IMAGE` before using
 the published image in Compose.
 
-The local candidate reports `4.20.0a3` and the stable image reports `4.19.0`
+The local candidate reports `4.20.0a4` and the stable image reports `4.19.0`
 at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).

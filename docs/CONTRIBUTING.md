@@ -40,12 +40,12 @@ PR checks and manual previews require no publishing credentials. Only
 
 See [image reports](IMAGE-REPORTS.md) for local scans and CI artifacts.
 
-After [building the release image](../README.md#test-4200-alpha3-locally), run
+After [building the release image](../README.md#test-4200-alpha4-locally), run
 the same Docker checks from the repository root. The script uses disposable
 volumes and does not mount your Compose data directory.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.3
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.4
 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.19.0
 SEED_IMAGE=liddletech/nimbora-community:4.19.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
@@ -53,6 +53,8 @@ docker pull liddletech/nimbora-community:4.20.0-alpha.1
 SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.20.0-alpha.2
 SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.2 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+docker pull liddletech/nimbora-community:4.20.0-alpha.3
+SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.3 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 ```
 
 For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)

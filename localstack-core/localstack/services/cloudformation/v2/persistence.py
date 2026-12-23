@@ -119,6 +119,27 @@ class StackPersistence:
                     key = clients.kms.describe_key(KeyId=props["AliasName"])["KeyMetadata"]
                     if props["TargetKeyId"] not in (key["KeyId"], key["Arn"]):
                         raise ValidationError(f"Restored alias target changed for {logical_id}")
+                elif resource["Type"] == "AWS::EC2::VPC":
+                    vpcs = clients.ec2.describe_vpcs(VpcIds=[props["VpcId"]])["Vpcs"]
+                    if len(vpcs) != 1 or vpcs[0]["VpcId"] != props["VpcId"]:
+                        raise ValidationError(f"Restored VPC changed for {logical_id}")
+                elif resource["Type"] in ("AWS::EC2::Subnet", "AWS::EC2::SecurityGroup"):
+                    if resource["Type"] == "AWS::EC2::Subnet":
+                        key = "SubnetId"
+                        items = clients.ec2.describe_subnets(SubnetIds=[props[key]])["Subnets"]
+                    else:
+                        key = "GroupId"
+                        items = clients.ec2.describe_security_groups(GroupIds=[props[key]])[
+                            "SecurityGroups"
+                        ]
+                    if (
+                        len(items) != 1
+                        or items[0][key] != props[key]
+                        or (props.get("VpcId") and items[0]["VpcId"] != props["VpcId"])
+                    ):
+                        raise ValidationError(
+                            f"Restored network reference changed for {logical_id}"
+                        )
                 elif resource["Type"] == "AWS::CloudWatch::Alarm":
                     alarms = clients.cloudwatch.describe_alarms(AlarmNames=[props["AlarmName"]])[
                         "MetricAlarms"

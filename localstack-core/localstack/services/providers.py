@@ -152,11 +152,17 @@ def dynamodbstreams():
 
 @aws_provider()
 def ec2():
+    from localstack import config
     from localstack.services.ec2.provider import Ec2Provider
     from localstack.services.moto import MotoFallbackDispatcher
 
     provider = Ec2Provider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.ec2.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()

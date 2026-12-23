@@ -8,11 +8,11 @@ If you set `SERVICES`, include the services that own your stack resources.
 
 ## Verify a restart
 
-After [building the image](../README.md#test-4200-alpha3-locally), run these
+After [building the image](../README.md#test-4200-alpha4-locally), run these
 commands from the repository root. Both tests use temporary volumes.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.3
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.4
 unset SEED_IMAGE ALPHA_IMAGE SEED_ENCRYPTED EXPECTED_RUNTIME_VERSION
 bash scripts/test_persistence.sh
 ```
@@ -70,6 +70,8 @@ services own the actual resources. Restore the entire volume together.
   In the 4.20.0 prereleases, Alpha.2 adds checks for [Scheduler](scheduler-persistence.md)
   group and schedule ARNs and the target ARN. Alpha.3 checks the name and ARN
   of each [CloudWatch metric alarm](cloudwatch-persistence.md).
+  Alpha.4 verifies the IDs of [EC2](ec2-persistence.md) VPCs, subnets and security groups,
+  including saved parent VPC references.
   Other types may retain metadata without a matching persisted resource.
   Pending change sets, StackSets, standalone macros and the legacy engine
   are outside this release. Create a new change set after restarting.

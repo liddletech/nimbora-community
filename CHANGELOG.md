@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.20.0-alpha.4
+
+- Add [EC2 network persistence](docs/ec2-persistence.md) for VPCs, subnets, security groups, ingress and egress rules and tags. Preserve network identities and reconcile generated defaults on restart.
+- Check restored CloudFormation network references and extend the encrypted recovery suite to 19 services. Custom routes, gateways and ACL rules remain planned for Alpha.6.
+
 ## 4.20.0-alpha.3
 
 - Persist [CloudWatch metric alarms](docs/cloudwatch-persistence.md), including tags, action settings and the last observed state. Resume supported evaluators without replaying actions on restore.
