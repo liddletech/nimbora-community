@@ -790,7 +790,7 @@ class CloudwatchProvider(CloudwatchApi, ServiceLifecycleHook):
         old_state = alarm.alarm["StateValue"]
         old_state_reason = alarm.alarm["StateReason"]
         store = self.get_store(context.account_id, context.region)
-        current_time = datetime.datetime.now()
+        current_time = datetime.datetime.now(datetime.UTC)
         # version is not present in state reason data for composite alarm, hence the check
         if state_reason_data and isinstance(alarm, LocalStackMetricAlarm):
             state_reason_data["version"] = HISTORY_VERSION
@@ -804,7 +804,7 @@ class CloudwatchProvider(CloudwatchApi, ServiceLifecycleHook):
             },
         }
         alarm_history_item = AlarmHistoryItem(
-            Timestamp=alarm.alarm["StateUpdatedTimestamp"],
+            Timestamp=current_time,
             HistoryItemType=HistoryItemType.StateUpdate,
             AlarmName=alarm.alarm["AlarmName"],
             HistoryData=json.dumps(history_data),

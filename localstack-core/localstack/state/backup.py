@@ -219,13 +219,24 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                 ) from exc
             except (TypeError, KeyError, AttributeError) as exc:
                 raise SnapshotCorrupt("Invalid snapshot metadata") from exc
-        if name.startswith("dynamodb/") and name.endswith(".db"):
+        if name == "cloudwatch/metrics.db" or (
+            name.startswith("dynamodb/") and name.endswith(".db")
+        ):
+            service = "CloudWatch" if name == "cloudwatch/metrics.db" else "DynamoDB"
             if not (root / name).stat().st_size:
-                raise sqlite3.DatabaseError("Empty DynamoDB database")
+                raise sqlite3.DatabaseError(f"Empty {service} database")
             uri = (root / name).resolve().as_uri() + "?immutable=1"
             with closing(sqlite3.connect(uri, uri=True)) as database:
                 if database.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-                    raise sqlite3.DatabaseError("DynamoDB database integrity check failed")
+                    raise sqlite3.DatabaseError(f"{service} database integrity check failed")
+                if service == "CloudWatch":
+                    for table, columns in (
+                        ("SINGLE_METRICS", "value"),
+                        ("AGGREGATED_METRICS", "sample_count, sum, min, max"),
+                    ):
+                        database.execute(
+                            f"SELECT account_id, region, metric_name, namespace, timestamp, dimensions, unit, storage_resolution, {columns} FROM {table} LIMIT 0"
+                        )
 
     if archives:
         raise SnapshotCorrupt("Missing Lambda deployment package in S3")

@@ -102,15 +102,72 @@ def test_alarm_persistence_disabled(provider, monkeypatch):
     assert persistence.MUTATIONS <= service.skeleton.dispatch_table.keys()
 
 
-def test_composites_excluded(store):
+@pytest.fixture
+def composite_store(store):
     from localstack.services.cloudwatch.models import LocalStackCompositeAlarm
-    from localstack.services.cloudwatch.persistence import dump_store
 
+    child = next(iter(store.alarms))
     item = LocalStackCompositeAlarm(
-        store._account_id, store._region_name, {"AlarmName": "composite", "AlarmRule": "TRUE"}
+        store._account_id,
+        store._region_name,
+        {"AlarmName": "parent", "AlarmRule": f'ALARM("{child}")', "ActionsEnabled": False},
     )
-    store.alarms[item.alarm["AlarmArn"]] = item
-    assert item.alarm["AlarmArn"] not in dump_store(store)["alarms"]
+    arn = item.alarm["AlarmArn"]
+    store.alarms[arn] = item
+    store.tags.update_tags(arn, {"kind": "parent"})
+    item.alarm["StateValue"] = "ALARM"
+    store.histories.append(
+        {
+            "AlarmName": "parent",
+            "AlarmType": "CompositeAlarm",
+            "HistoryItemType": "StateUpdate",
+            "Timestamp": item.alarm["StateUpdatedTimestamp"],
+            "HistoryData": "{}",
+            "HistorySummary": "Alarm updated",
+        }
+    )
+    return store
+
+
+@pytest.mark.parametrize("deleted", [False, True])
+def test_composite_recovery(composite_store, deleted):
+    from localstack.services.cloudwatch.persistence import dump_store, load_store
+
+    store = composite_store
+    if deleted:
+        store.alarms.clear()
+    restored = AccountRegionBundle("cloudwatch", CloudWatchStore)[store._account_id][
+        store._region_name
+    ]
+    load_store(restored, json.loads(json.dumps(dump_store(store))))
+    assert restored.histories == store.histories
+    assert restored.alarms.keys() == store.alarms.keys()
+    for arn, alarm in store.alarms.items():
+        assert isinstance(restored.alarms[arn], type(alarm))
+        assert restored.alarms[arn].alarm == alarm.alarm
+        assert restored.tags.get_tags(arn) == store.tags.get_tags(arn)
+
+
+def test_invalid_history(composite_store):
+    from localstack.services.cloudwatch.persistence import dump_store, validate_store
+
+    data = dump_store(composite_store)
+    data["histories"][0]["Timestamp"] = "invalid"
+    with pytest.raises(SnapshotCorrupt):
+        validate_store(data, composite_store._account_id, composite_store._region_name)
+
+
+def test_invalid_metrics_database(tmp_path):
+    import sqlite3
+
+    from localstack.state.backup import backup, verify
+
+    root = tmp_path / "state"
+    (root / "cloudwatch").mkdir(parents=True)
+    (root / "cloudwatch/metrics.db").write_bytes(b"broken")
+    backup(root, tmp_path / "copy")
+    with pytest.raises(sqlite3.DatabaseError):
+        verify(tmp_path / "copy", strict=True)
 
 
 @pytest.mark.parametrize("filename", ["state.json", "state.json.mirror"])
