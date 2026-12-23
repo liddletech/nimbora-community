@@ -1,4 +1,4 @@
-"""Persist EC2 network definitions without instances or live IP allocations."""
+"""Persist EC2 network definitions without instances."""
 
 from moto.ec2 import ec2_backends
 from moto.ec2.models import EC2Backend
@@ -7,11 +7,12 @@ from moto.ec2.models.security_groups import SecurityGroup, SecurityGroupRule
 from moto.ec2.models.subnets import Subnet
 from moto.ec2.models.vpcs import VPC
 
+from localstack.services.ec2 import routing_persistence
 from localstack.services.plugins import Service
 from localstack.state.persistence import persist_moto_backends
 from localstack.state.snapshot_io import SnapshotCorrupt
 
-MUTATIONS = {
+MUTATIONS = routing_persistence.MUTATIONS | {
     "CreateVpc",
     "CreateDefaultVpc",
     "ModifyVpcAttribute",
@@ -108,9 +109,14 @@ def dump_backend(backend: EC2Backend) -> dict:
         for rule in group["rules"].values()
         if (source := rule["source_group"].get("GroupId"))
     }
+    routing = routing_persistence.dump_routing(backend, subnets)
+    for resources in routing.values():
+        ids.update(resources)
+    ids.update(n["eni"] for n in routing["nat_gateways"].values())
     # Keep an empty network explicit so a deleted default VPC stays deleted.
     return {
         "vpcs": vpcs,
+        "routing": routing,
         "subnets": subnets,
         "groups": groups,
         "external_groups": sorted(references - groups.keys()),
@@ -137,12 +143,18 @@ def load_backend(backend: EC2Backend, data: dict) -> None:
     backend.network_acls.clear()
     backend.subnets.clear()
     backend.groups.clear()
+    backend.internet_gateways.clear()
+    backend.nat_gateways.clear()
+    backend.enis.clear()
+    backend.addresses.clear()
     for uid, fields in vpcs.items():
         vpc = VPC(backend, uid, fields["cidr"], fields["default"], fields["tenancy"])
         vpc._cidr_block_association_set = fields["associations"]
         for key in VPC_ATTRIBUTES:
             setattr(vpc, key, fields["attributes"][key])
         backend.vpcs[uid] = vpc
+        if "routing" in data:
+            continue
         backend.create_route_table(uid, main=True)
         # CloudFormation stores the default ACL ID alongside the VPC.
         if acl_id := fields["acl"]:
@@ -175,7 +187,8 @@ def load_backend(backend: EC2Backend, data: dict) -> None:
             if key in fields["attributes"]:
                 setattr(subnet, key, fields["attributes"][key])
         backend.subnets[zone.name][uid] = subnet
-        backend.associate_default_network_acl_with_subnet(uid, subnet.vpc_id)
+        if "routing" not in data:
+            backend.associate_default_network_acl_with_subnet(uid, subnet.vpc_id)
 
     for uid, fields in groups.items():
         group = SecurityGroup(
@@ -194,6 +207,8 @@ def load_backend(backend: EC2Backend, data: dict) -> None:
             rules = group.egress_rules if rule.is_egress else group.ingress_rules
             rules.append(rule)
         backend.groups[group.vpc_id][uid] = group
+    if "routing" in data:
+        routing_persistence.load_routing(backend, data)
     backend.tags.update(data["tags"])
 
 

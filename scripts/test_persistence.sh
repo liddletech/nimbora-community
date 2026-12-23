@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.20.0-alpha.5}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.20.0-alpha.6}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -104,6 +104,7 @@ exercise() {
             if (( seed_count >= 18 )); then check_cloudwatch baseline; else check_cloudwatch upgrade; fi
             check_cloudwatch advanced
             if (( seed_count >= 19 )); then check_ec2 baseline; else check_ec2 upgrade; fi
+            check_ec2 routing
             check_stack_key upgrade
             ;;
         recover|restart)
@@ -131,7 +132,7 @@ import boto3
 phase = sys.argv[1]
 seed_count = int(sys.argv[5])
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.20.0a5" if sys.argv[3] == "nimbora-community:4.20.0-alpha.5" else "")
+expected_version = sys.argv[4] or ("4.20.0a6" if sys.argv[3] == "nimbora-community:4.20.0-alpha.6" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
@@ -331,7 +332,7 @@ with urllib.request.urlopen("http://localhost:4566/_localstack/persistence", tim
         *:4.19.0-alpha.3|*:4.19.0-beta.1|*:4.19.0-rc.1|*:4.19.0|*:4.20.0-alpha.1) [[ $seed_count == 16 ]] ;;
         *:4.20.0-alpha.2) [[ $seed_count == 17 ]] ;;
         *:4.20.0-alpha.3) [[ $seed_count == 18 ]] ;;
-        *:4.20.0-alpha.4|*:4.20.0-alpha.5) [[ $seed_count == 19 ]] ;;
+        *:4.20.0-alpha.4|*:4.20.0-alpha.5|*:4.20.0-alpha.6) [[ $seed_count == 19 ]] ;;
         *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 || $seed_count == 14 || $seed_count == 16 || $seed_count == 17 || $seed_count == 18 || $seed_count == 19 ]] ;;
     esac
     if (( seed_count > 6 )); then exercise provision; fi

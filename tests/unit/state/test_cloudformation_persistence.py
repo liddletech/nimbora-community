@@ -221,6 +221,7 @@ def test_restored_alarm_reference(stack, tmp_path, monkeypatch):
     [
         ("VPC", "describe_vpcs", "Vpcs", "VpcId"),
         ("Subnet", "describe_subnets", "Subnets", "SubnetId"),
+        ("RouteTable", "describe_route_tables", "RouteTables", "RouteTableId"),
         ("SecurityGroup", "describe_security_groups", "SecurityGroups", "GroupId"),
     ],
 )
@@ -241,3 +242,60 @@ def test_restored_ec2_reference(stack, tmp_path, monkeypatch, kind, method, coll
             reader.validate(store.stacks_v2[stack.stack_id])
     describe.return_value = {collection: [props]}
     reader.validate(store.stacks_v2[stack.stack_id])
+
+
+@pytest.mark.parametrize(
+    "kind,props,method,collection,record",
+    [
+        (
+            "NetworkAcl",
+            {"Id": "acl", "VpcId": "vpc"},
+            "describe_network_acls",
+            "NetworkAcls",
+            {"NetworkAclId": "acl", "VpcId": "vpc"},
+        ),
+        (
+            "NatGateway",
+            {"NatGatewayId": "nat", "SubnetId": "subnet", "AllocationId": "address"},
+            "describe_nat_gateways",
+            "NatGateways",
+            {
+                "NatGatewayId": "nat",
+                "SubnetId": "subnet",
+                "State": "available",
+                "NatGatewayAddresses": [{"AllocationId": "address"}],
+            },
+        ),
+        (
+            "SubnetRouteTableAssociation",
+            {"Id": "association", "SubnetId": "subnet", "RouteTableId": "table"},
+            "describe_route_tables",
+            "RouteTables",
+            {"Associations": [{"RouteTableAssociationId": "association", "SubnetId": "subnet"}]},
+        ),
+        (
+            "VPCGatewayAttachment",
+            {"VpcId": "vpc", "InternetGatewayId": "gateway"},
+            "describe_internet_gateways",
+            "InternetGateways",
+            {"Attachments": [{"VpcId": "vpc"}]},
+        ),
+    ],
+)
+def test_restored_routing_dependency(
+    stack, tmp_path, monkeypatch, kind, props, method, collection, record
+):
+    from unittest.mock import Mock
+
+    from localstack.services.cloudformation.v2 import persistence
+
+    stack.resolved_resources["Network"] = {"Type": f"AWS::EC2::{kind}", "Properties": props}
+    reader, store = restore(stack, tmp_path)
+    clients = Mock()
+    monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
+    describe = getattr(clients.ec2, method)
+    describe.return_value = {collection: [record]}
+    reader.validate(store.stacks_v2[stack.stack_id])
+    describe.return_value = {collection: []}
+    with pytest.raises(ValidationError, match="Network"):
+        reader.validate(store.stacks_v2[stack.stack_id])

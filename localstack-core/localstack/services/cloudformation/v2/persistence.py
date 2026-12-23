@@ -67,6 +67,20 @@ def _restore(account: str, region: str, record: dict) -> Stack:
     return stack
 
 
+_EC2_LOOKUPS = {
+    "AWS::EC2::Subnet": ("describe_subnets", "Subnets", "SubnetId"),
+    "AWS::EC2::SecurityGroup": ("describe_security_groups", "SecurityGroups", "GroupId"),
+    "AWS::EC2::RouteTable": ("describe_route_tables", "RouteTables", "RouteTableId"),
+    "AWS::EC2::NetworkAcl": ("describe_network_acls", "NetworkAcls", "NetworkAclId"),
+    "AWS::EC2::InternetGateway": (
+        "describe_internet_gateways",
+        "InternetGateways",
+        "InternetGatewayId",
+    ),
+    "AWS::EC2::NatGateway": ("describe_nat_gateways", "NatGateways", "NatGatewayId"),
+}
+
+
 class StackPersistence:
     def __init__(self, snapshot: JsonSnapshot):
         self.snapshot = snapshot
@@ -123,22 +137,60 @@ class StackPersistence:
                     vpcs = clients.ec2.describe_vpcs(VpcIds=[props["VpcId"]])["Vpcs"]
                     if len(vpcs) != 1 or vpcs[0]["VpcId"] != props["VpcId"]:
                         raise ValidationError(f"Restored VPC changed for {logical_id}")
-                elif resource["Type"] in ("AWS::EC2::Subnet", "AWS::EC2::SecurityGroup"):
-                    if resource["Type"] == "AWS::EC2::Subnet":
-                        key = "SubnetId"
-                        items = clients.ec2.describe_subnets(SubnetIds=[props[key]])["Subnets"]
-                    else:
-                        key = "GroupId"
-                        items = clients.ec2.describe_security_groups(GroupIds=[props[key]])[
-                            "SecurityGroups"
-                        ]
+                elif resource["Type"] in _EC2_LOOKUPS:
+                    method, collection, key = _EC2_LOOKUPS[resource["Type"]]
+                    uid = props["Id" if key == "NetworkAclId" else key]
+                    items = getattr(clients.ec2, method)(**{key + "s": [uid]})[collection]
                     if (
                         len(items) != 1
-                        or items[0][key] != props[key]
-                        or (props.get("VpcId") and items[0]["VpcId"] != props["VpcId"])
+                        or items[0][key] != uid
+                        or any(
+                            props.get(k) and items[0].get(k) != props[k]
+                            for k in ("VpcId", "SubnetId")
+                        )
+                        or (
+                            key == "NatGatewayId"
+                            and (
+                                items[0]["State"] == "deleted"
+                                or (
+                                    props.get("AllocationId")
+                                    and not any(
+                                        a.get("AllocationId") == props["AllocationId"]
+                                        for a in items[0]["NatGatewayAddresses"]
+                                    )
+                                )
+                            )
+                        )
                     ):
                         raise ValidationError(
                             f"Restored network reference changed for {logical_id}"
+                        )
+                elif resource["Type"] == "AWS::EC2::SubnetRouteTableAssociation":
+                    tables = clients.ec2.describe_route_tables(
+                        RouteTableIds=[props["RouteTableId"]]
+                    )["RouteTables"]
+                    if not any(
+                        a["RouteTableAssociationId"] == props["Id"]
+                        and a.get("SubnetId") == props["SubnetId"]
+                        for table in tables
+                        for a in table["Associations"]
+                    ):
+                        raise ValidationError(
+                            f"Restored route association changed for {logical_id}"
+                        )
+                elif resource["Type"] == "AWS::EC2::VPCGatewayAttachment" and props.get(
+                    "InternetGatewayId"
+                ):
+                    gateways = clients.ec2.describe_internet_gateways(
+                        InternetGatewayIds=[props["InternetGatewayId"]]
+                    )["InternetGateways"]
+                    if not any(
+                        a["VpcId"] == props["VpcId"]
+                        for gateway in gateways
+                        for a in gateway["Attachments"]
+                    ):
+                        raise ValidationError(
+                            f"Restored gateway attachment changed for {logical_id}"
                         )
                 elif resource["Type"] == "AWS::CloudWatch::Alarm":
                     alarms = clients.cloudwatch.describe_alarms(AlarmNames=[props["AlarmName"]])[

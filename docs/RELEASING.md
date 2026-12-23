@@ -1,25 +1,25 @@
 # Releasing Nimbora-Community
 
-## Preview 4.20.0-alpha.5
+## Preview 4.20.0-alpha.6
 
 Use the [branch policy](BRANCHING.md) to merge the milestone into
 `release/4.20.0`. After the post-merge checks pass, select **Actions →
 Nimbora release → Run workflow**. Select **release/4.20.0** in the branch
-picker and enter `v4.20.0-alpha.5`. A manual run is
+picker and enter `v4.20.0-alpha.6`. A manual run is
 always a preview. It does not require a tag, production secrets or approval.
 It runs the release checks and exports the image without pushing it or
 creating a GitHub release.
 
 After the preview passes, tag the verified release-branch commit with
-`v4.20.0-alpha.5`. Check that the published prerelease leaves `latest`
+`v4.20.0-alpha.6`. Check that the published prerelease leaves `latest`
 on 4.19.0 and the Docker Hub overview unchanged. Reserve promotion to
 `main` for the stable release.
 
-For a local check, [build the image](../README.md#test-4200-alpha5-locally)
+For a local check, [build the image](../README.md#test-4200-alpha6-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.5
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.6
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.19.0
@@ -32,8 +32,10 @@ docker pull liddletech/nimbora-community:4.20.0-alpha.3
 SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.3 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.20.0-alpha.4
 SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.4 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4200-alpha5
-python3 scripts/release_metadata.py v4.20.0-alpha.5 --dockerfile Dockerfile --report target/security-4200-alpha5/trivy.json
+docker pull liddletech/nimbora-community:4.20.0-alpha.5
+SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.5 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4200-alpha6
+python3 scripts/release_metadata.py v4.20.0-alpha.6 --dockerfile Dockerfile --report target/security-4200-alpha6/trivy.json
 ```
 
 For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)
@@ -125,6 +127,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.20.0-alpha.6` | `4.20.0-alpha.6` | `4.20.0a6` | No |
 | `v4.20.0-alpha.5` | `4.20.0-alpha.5` | `4.20.0a5` | No |
 | `v4.20.0-alpha.4` | `4.20.0-alpha.4` | `4.20.0a4` | No |
 | `v4.20.0-alpha.3` | `4.20.0-alpha.3` | `4.20.0a3` | No |
@@ -193,13 +196,13 @@ Existing containers keep their original image until recreated.
 
    ```bash
    git fetch origin
-   git switch -c feature/4.20.0-alpha.5 origin/release/4.20.0
+   git switch -c feature/4.20.0-alpha.6 origin/release/4.20.0
    ```
 
 2. Open the milestone PR against `release/4.20.0`. Review CI and squash
    merge. Verify the merged commit passes the encrypted upgrade and
    rollback check before tagging it as a prerelease, such as
-   `v4.20.0-alpha.5`. Repeat for any additional release candidates.
+   `v4.20.0-alpha.6`. Repeat for any additional release candidates.
 3. Prepare stable metadata, release notes and the next Dependabot target on the final RC
    branch before its merge, or use the next numbered RC branch for
    final adjustments. Verify the exact stable build before promotion.
