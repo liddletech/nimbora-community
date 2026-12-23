@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.20.0-alpha.7
+
+- Add [Kinesis Data Streams persistence](docs/kinesis-persistence.md), bringing the candidate to 20 persistent services. Restore shard topology, sequence numbers, retained records, retention settings and tags.
+- Bundle Kinesis Mock for offline use. Check stream references in restored CloudFormation stacks and validate Kinesis snapshots during strict backup verification.
+
 ## 4.20.0-alpha.6
 
 - Preserve [EC2 routes, gateways and network ACLs](docs/ec2-persistence.md) across restarts. Retain main table and subnet associations, NAT interface and address identities, rule numbers and tags.

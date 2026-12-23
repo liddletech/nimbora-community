@@ -154,7 +154,7 @@ RUN --mount=type=cache,target=/root/.cache/maven,sharing=locked \
 FROM base
 COPY --from=builder /opt/code/localstack/.venv /opt/code/localstack/.venv
 # The build version is set in the docker-helper.sh script to be the output of setuptools_scm
-ARG LOCALSTACK_BUILD_VERSION=4.20.0a6
+ARG LOCALSTACK_BUILD_VERSION=4.20.0a7
 
 # add project files necessary to install all dependencies
 ADD Makefile pyproject.toml plux.ini ./
@@ -185,6 +185,7 @@ RUN --mount=type=cache,target=/root/.cache \
     source .venv/bin/activate && \
     LOCALSTACK_BUILD_MAVEN_DIR=/tmp/maven python -m localstack.cli.lpm install \
       lambda-runtime \
+      kinesis-mock \
       jpype-jsonata \
       dynamodb-local && \
     sha256sum -c /tmp/lambda-init.sha256 && \

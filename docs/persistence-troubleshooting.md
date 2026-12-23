@@ -77,6 +77,14 @@ the entire volume.
   to check transitions. If metric samples are missing, verify that
   `cloudwatch/metrics.db` was restored with the snapshot.
 
+## Missing Kinesis records after restart
+
+Use [Alpha.7 or later](kinesis-persistence.md) with the original account,
+region and volume. Check `KINESIS_PERSISTENCE`, then call
+`awslocal kinesis describe-stream --stream-name NAME`. Check retention
+and obtain a new iterator for each shard, including closed parents.
+An iterator starting at `LATEST` will skip existing records.
+
 ## Missing EC2 resources after restart
 
 Starting with 4.20.0-alpha.4, check the original account, region and volume. Compare
