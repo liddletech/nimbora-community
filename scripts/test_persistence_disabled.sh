@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Reuse a disposable volume across two offline containers with persistence off.
+set -euo pipefail
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.20.0-rc.1}
+volume=$(docker volume create)
+container=
+cleanup() {
+    if [[ -n $container ]]; then docker rm -f "$container" >/dev/null || true; fi
+    docker volume rm "$volume" >/dev/null
+}
+trap cleanup EXIT
+
+for phase in create recreate; do
+    container=$(docker run --pull never --network none -d -v "$volume:/var/lib/localstack" \
+        -e PERSISTENCE=0 -e SERVICES=scheduler,cloudwatch,ec2,kinesis "$image")
+    docker exec -i "$container" /opt/code/localstack/.venv/bin/python - "$phase" <<'PY'
+import json
+import sys
+import time
+from urllib.request import urlopen
+
+import boto3
+
+endpoint = "http://localhost:4566"
+for _ in range(90):
+    try:
+        with urlopen(endpoint + "/_localstack/persistence", timeout=2) as response:
+            assert not json.load(response)["enabled"]
+        break
+    except OSError:
+        time.sleep(1)
+else:
+    raise RuntimeError("Gateway did not become ready")
+
+session = boto3.Session(aws_access_key_id="test", aws_secret_access_key="test")
+region = next(r for r in session.get_available_regions("kinesis") if r.startswith("eu-"))
+scheduler, cloudwatch, ec2, kinesis = [
+    session.client(service, region_name=region, endpoint_url=endpoint)
+    for service in ("scheduler", "cloudwatch", "ec2", "kinesis")
+]
+name = "transient-check"
+cidr = "10.82.0.0/16"
+creating = sys.argv[1] == "create"
+if creating:
+    scheduler.create_schedule_group(Name=name)
+    cloudwatch.put_metric_alarm(
+        AlarmName=name, Namespace="Recovery", MetricName="Writes", Statistic="Sum",
+        Period=60, EvaluationPeriods=1, Threshold=1, ComparisonOperator="GreaterThanThreshold",
+    )
+    ec2.create_vpc(CidrBlock=cidr)
+    kinesis.create_stream(StreamName=name, ShardCount=1)
+    kinesis.get_waiter("stream_exists").wait(
+        StreamName=name, WaiterConfig={"Delay": 1, "MaxAttempts": 30}
+    )
+
+observed = {
+    "scheduler": name in {g["Name"] for g in scheduler.list_schedule_groups()["ScheduleGroups"]},
+    "cloudwatch": bool(cloudwatch.describe_alarms(AlarmNames=[name])["MetricAlarms"]),
+    "ec2": cidr in {v["CidrBlock"] for v in ec2.describe_vpcs()["Vpcs"]},
+    "kinesis": name in kinesis.list_streams()["StreamNames"],
+}
+assert all(value == creating for value in observed.values()), observed
+print("PASS persistence disabled", sys.argv[1], observed)
+PY
+    docker stop "$container" >/dev/null
+    docker rm "$container" >/dev/null
+    container=
+done

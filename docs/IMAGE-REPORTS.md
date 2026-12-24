@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4200-beta1-locally). Then run:
+[build the release image](../README.md#test-4200-rc1-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-rc.1
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,26 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.20.0-rc.1 security review
+
+On December 24, 2026, Trivy scanned the local Linux AMD64 RC.1 build and
+published Beta.1 image with the same database. All 1,181 findings matched
+by advisory ID, package, installed version, severity and listed fix.
+Both scans reported zero critical, 118 high, 227 medium, 812 low and 24
+unknown findings.
+
+Of the 118 high findings, 94 had no listed fix. The other 24 remain open.
+We checked the installed dependency metadata before retaining these versions.
+
+| Package | High findings with a listed fix | Compatibility check |
+| --- | ---: | --- |
+| tar 7.5.24 | 21 | Trivy lists 8.0.0 or 8.0.2. The bundled npm requires `^7.5.22`. |
+| docutils 0.19 | 2 | Trivy lists 0.23.1. The installed AWS CLI requires versions from 0.18.1 through 0.19. |
+| setuptools 70.3.0 | 1 | Trivy lists 78.1.1. pip 26.3.1 vendors this copy, so changing standalone setuptools would leave it in place. |
+
+Review the hosted scan before tagging RC.1. Recheck the parent packages
+and the outstanding findings before stable promotion.
 
 ## 4.20.0-beta.1 security review
 

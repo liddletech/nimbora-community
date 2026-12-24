@@ -13,10 +13,7 @@ Version 4.19.0 adds
 [encrypted KMS persistence](kms-persistence.md) and [Route 53 and SES](dns-email-persistence.md) for a total of 16.
 KMS requires a snapshot key to persist data.
 
-The table describes stable 4.19.0. The 4.20.0-beta.1 candidate also supports
-[EventBridge Scheduler](scheduler-persistence.md), [CloudWatch alarms and history](cloudwatch-persistence.md),
-[EC2 networking](ec2-persistence.md) and [Kinesis Data Streams](kinesis-persistence.md) for a total of 20 services. All four support
-configurable saves, optional snapshot encryption and scheduled backups.
+### Stable 4.19.0
 
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
 | --- | --- | --- | --- | --- |
@@ -37,9 +34,22 @@ configurable saves, optional snapshot encryption and scheduled backups.
 | [Route 53](dns-email-persistence.md) | Hosted zones, record sets and tags | Entire snapshot | Configurable | Yes |
 | [SES](dns-email-persistence.md) | Verified identities, templates and configuration sets | Entire snapshot | Configurable | Yes |
 
+### Additional services in 4.20.0-rc.1
+
+RC.1 supports **20 services total**. The four below join the 16 above.
+They use configurable save strategies and support scheduled backups.
+Keep the stable image on its own volume when trying the candidate.
+
+| Service | What survives a restart | Encryption and limits |
+| --- | --- | --- |
+| [EventBridge Scheduler](scheduler-persistence.md) | Groups, schedules, time zones and target configuration | JSON snapshot. Missed invocations are not replayed. |
+| [CloudWatch](cloudwatch-persistence.md) | Metric and composite alarms, transitions and metric samples | JSON encryption covers alarms and history. Protect the SQLite metrics file separately. |
+| [EC2 networking](ec2-persistence.md) | VPCs, subnets, security groups, routes, gateways, NAT dependencies and network ACLs | JSON snapshot. Instances and standalone network interfaces are excluded. |
+| [Kinesis Data Streams](kinesis-persistence.md) | Streams, tags, shards and retained records with original sequence numbers | JSON snapshot. Temporary working files and legacy account files remain plaintext. Use fresh iterators. |
+
 **Use ON_REQUEST for immediate saves.** MANUAL disables automatic
 DynamoDB metadata persistence. Backups include only data already on disk.
-Protect S3 object bodies, DynamoDB files and backups with encrypted storage.
+Protect S3 object bodies, DynamoDB files, CloudWatch metrics, legacy Kinesis files and backups with encrypted storage.
 Use synthetic development data and one running instance per volume.
 
 ## Build and upgrade
@@ -161,7 +171,7 @@ curl -fsS http://localhost:4566/_localstack/health | jq .version
 curl -fsS http://localhost:4566/_localstack/persistence
 ```
 
-Check that the health endpoint reports `4.19.0`. The persistence
+Check that the health endpoint reports `4.19.0` for stable or `4.20.0rc1` for the local RC.1 build. The persistence
 endpoint reports whether persistence is enabled and a key path is
 configured. Snapshot counters reset at process start and appear after the
 first event. Services normally load on first use. Check recoveries,
@@ -188,7 +198,7 @@ curl -fsS http://localhost:4566/_localstack/persistence |
 ```
 
 The `services` section always includes SSM, Secrets Manager, DynamoDB, S3,
-SQS and SNS. It also includes IAM, Lambda, CloudFormation, Logs, EventBridge, Step Functions and API Gateway. In 4.19.0, `kms`, `route53` and `ses` bring the count to 16.
+SQS and SNS. It also includes IAM, Lambda, CloudFormation, Logs, EventBridge, Step Functions and API Gateway. In 4.19.0, `kms`, `route53` and `ses` bring the count to 16. RC.1 adds `scheduler`, `cloudwatch`, `ec2` and `kinesis` for 20 entries.
 A service entry alone does not confirm that any data has been saved. Check
 `saves` and `disk_bytes` after writing and flushing. The `snapshots` section
 reports aggregate activity.
@@ -266,6 +276,14 @@ original snapshot key. Its strict checks also validate KMS key identities
 and alias targets and reconstruct Route 53 and SES configuration in isolation.
 For rollback to 4.18.0, restore the pre-upgrade backup with the original
 image and key into a fresh volume.
+
+For RC.1 backups, use the RC.1 image for strict verification. It also
+checks Scheduler targets, CloudWatch alarms and the metrics database,
+EC2 network dependencies and Kinesis shard and record structure.
+To roll back from RC.1 to 4.19.0, restore the backup taken **before**
+the upgrade with the 4.19.0 image and original key into a fresh volume.
+Keep the RC.1 volume separate. Changes made after the backup will be
+absent from the restored volume.
 
 A successful check cannot prove a service directory was never lost or
 guarantee a single point in time across services. Keep an independent
@@ -364,20 +382,24 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building the image](../README.md#test-4200-beta1-locally).
+Run from the repository root after [building the image](../README.md#test-4200-rc1-locally).
+The disabled check creates resources in Scheduler, CloudWatch, EC2 and
+Kinesis, recreates the container with the same disposable volume and
+verifies that the resources are gone. The next check enables persistence.
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-rc.1
+bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
 The upgrade test seeds ten services on 4.17.0, thirteen on 4.18.0 and
 4.19.0-alpha.1, fourteen on alpha.2 and all sixteen on alpha.3, beta.1, RC.1, stable 4.19.0 and 4.20.0-alpha.1.
-In 4.20.0, Alpha.2 seeds 17 services, Alpha.3 seeds 18 and Alpha.4 through Alpha.6 seed 19. Alpha.7 seeds all 20. Each command creates new test data. The encrypted cases use the
+In 4.20.0, Alpha.2 seeds 17 services, Alpha.3 seeds 18 and Alpha.4 through Alpha.6 seed 19. Alpha.7 and Beta.1 seed all 20. Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3 4.19.0-beta.1 4.19.0-rc.1 4.19.0 4.20.0-alpha.1 4.20.0-alpha.2 4.20.0-alpha.3 4.20.0-alpha.4 4.20.0-alpha.5 4.20.0-alpha.6 4.20.0-alpha.7; do
+for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3 4.19.0-beta.1 4.19.0-rc.1 4.19.0 4.20.0-alpha.1 4.20.0-alpha.2 4.20.0-alpha.3 4.20.0-alpha.4 4.20.0-alpha.5 4.20.0-alpha.6 4.20.0-alpha.7 4.20.0-beta.1; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -390,7 +412,7 @@ and compares physical IDs and record contents. It forces a restart, verifies
 the update, deletes the stack and checks each service for leftover resources
 after another restart. The final message is `PASS all twenty services`.
 The rollback count reflects the source version. Expect 16 encrypted
-services for 4.19.0 and 20 for Alpha.7.
+services for 4.19.0 and 20 for Alpha.7 or Beta.1.
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
