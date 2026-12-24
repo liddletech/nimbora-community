@@ -8,11 +8,11 @@ If you set `SERVICES`, include the services that own your stack resources.
 
 ## Verify a restart
 
-After [building the image](../README.md#test-4200-alpha7-locally), run these
+After [building the image](../README.md#test-4200-beta1-locally), run these
 commands from the repository root. Both tests use temporary volumes.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.7
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-beta.1
 unset SEED_IMAGE ALPHA_IMAGE SEED_ENCRYPTED EXPECTED_RUNTIME_VERSION
 bash scripts/test_persistence.sh
 ```

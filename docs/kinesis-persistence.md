@@ -44,7 +44,7 @@ the managed Kinesis snapshot.
 
 ## Local checks
 
-After [building Alpha.7](../README.md#test-4200-alpha7-locally), run
+After [building the candidate](../README.md#test-4200-beta1-locally), run
 `bash scripts/test_persistence.sh`. The disposable test writes a record,
 splits its shard, writes individual and batched records, then restores an
 encrypted backup. It checks the original records with fresh iterators,

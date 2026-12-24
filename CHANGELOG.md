@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.20.0-beta.1
+
+- Test all 20 persistent services together. Verify CloudFormation updates and deletion across Scheduler, EC2, CloudWatch and Kinesis after recovery.
+- Add the encrypted Alpha.7 upgrade and rollback path to CI alongside the 4.19.0 stable upgrade and earlier alphas.
+
 ## 4.20.0-alpha.7
 
 - Add [Kinesis Data Streams persistence](docs/kinesis-persistence.md), bringing the candidate to 20 persistent services. Restore shard topology, sequence numbers, retained records, retention settings and tags.

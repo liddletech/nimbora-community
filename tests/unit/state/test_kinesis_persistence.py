@@ -112,3 +112,52 @@ def test_native_migration_and_snapshot_precedence(stream_state, tmp_path, monkey
     persistence.enable_persistence(service, manager)
     with manager.workspace as workspace:
         assert json.loads((Path(workspace) / legacy.name).read_bytes()) == {"streams": {}}
+
+
+@pytest.mark.parametrize("writer", ["cloudwatch", "kinesis"])
+def test_cross_service_backup_during_write(
+    stream_state, tmp_path, monkeypatch, state_account_id, state_region_name, writer
+):
+    from localstack.services.cloudwatch.cloudwatch_database_helper import CloudwatchDatabase
+    from localstack.state import backup as module
+    from localstack.state.scheduled import BackupScheduler
+    from localstack.state.snapshot_io import JsonSnapshot
+
+    root = tmp_path / "state"
+    metrics = root / "cloudwatch" / "metrics.db"
+    monkeypatch.setattr(CloudwatchDatabase, "CLOUDWATCH_DATA_ROOT", str(metrics.parent))
+    monkeypatch.setattr(CloudwatchDatabase, "METRICS_DB", str(metrics))
+    database = CloudwatchDatabase()
+    snapshot = JsonSnapshot(root / "kinesis" / "state.json")
+    state, _, records = stream_state
+    snapshot.save(state)
+    scheduler = BackupScheduler(root, interval=60, retention=1)
+    previous = scheduler.run_once()
+    copy = module._copy
+
+    def write_before_publication(*args):
+        copy(*args)
+        if writer == "cloudwatch":
+            database.add_metric_data(
+                state_account_id,
+                state_region_name,
+                "Recovery",
+                [{"MetricName": "Writes", "Value": 1}],
+            )
+        else:
+            records.append({**records[-1], "SequenceNumber": "26"})
+            snapshot.save(state)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(module, "_copy", write_before_publication)
+        with pytest.raises(module.StateChanged):
+            scheduler.run_once()
+    assert scheduler.last_error == "state_changed"
+    assert list(scheduler.root.iterdir()) == [previous]
+    module.verify(previous, strict=True)
+    current = scheduler.run_once()
+    assert current != previous and not previous.exists()
+    assert scheduler.last_error is None
+    module.restore(current, tmp_path / "restored", strict=True)
+    for path in (metrics, snapshot.path, snapshot.mirror):
+        assert (tmp_path / "restored" / path.relative_to(root)).read_bytes() == path.read_bytes()

@@ -13,7 +13,7 @@ Version 4.19.0 adds
 [encrypted KMS persistence](kms-persistence.md) and [Route 53 and SES](dns-email-persistence.md) for a total of 16.
 KMS requires a snapshot key to persist data.
 
-The table describes stable 4.19.0. The 4.20.0-alpha.7 candidate also supports
+The table describes stable 4.19.0. The 4.20.0-beta.1 candidate also supports
 [EventBridge Scheduler](scheduler-persistence.md), [CloudWatch alarms and history](cloudwatch-persistence.md),
 [EC2 networking](ec2-persistence.md) and [Kinesis Data Streams](kinesis-persistence.md) for a total of 20 services. All four support
 configurable saves, optional snapshot encryption and scheduled backups.
@@ -364,24 +364,33 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building the image](../README.md#test-4200-alpha7-locally).
+Run from the repository root after [building the image](../README.md#test-4200-beta1-locally).
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.7
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-beta.1
 bash scripts/test_persistence.sh
 ```
 
 The upgrade test seeds ten services on 4.17.0, thirteen on 4.18.0 and
 4.19.0-alpha.1, fourteen on alpha.2 and all sixteen on alpha.3, beta.1, RC.1, stable 4.19.0 and 4.20.0-alpha.1.
-In 4.20.0, Alpha.2 seeds 17 services, Alpha.3 seeds 18 and Alpha.4 through Alpha.6 seed 19. Each command creates new test data. The encrypted cases use the
+In 4.20.0, Alpha.2 seeds 17 services, Alpha.3 seeds 18 and Alpha.4 through Alpha.6 seed 19. Alpha.7 seeds all 20. Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3 4.19.0-beta.1 4.19.0-rc.1 4.19.0 4.20.0-alpha.1 4.20.0-alpha.2 4.20.0-alpha.3 4.20.0-alpha.4 4.20.0-alpha.5 4.20.0-alpha.6; do
+for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3 4.19.0-beta.1 4.19.0-rc.1 4.19.0 4.20.0-alpha.1 4.20.0-alpha.2 4.20.0-alpha.3 4.20.0-alpha.4 4.20.0-alpha.5 4.20.0-alpha.6 4.20.0-alpha.7; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
 ```
+
+Beta.1 creates a CloudFormation stack with a schedule group, a VPC and
+route table, a Kinesis stream, a CloudWatch alarm referencing that stream,
+and an SSM parameter. After backup recovery the test updates the parameter
+and compares physical IDs and record contents. It forces a restart, verifies
+the update, deletes the stack and checks each service for leftover resources
+after another restart. The final message is `PASS all twenty services`.
+The rollback count reflects the source version. Expect 16 encrypted
+services for 4.19.0 and 20 for Alpha.7.
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
