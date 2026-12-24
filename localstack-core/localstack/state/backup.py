@@ -93,6 +93,7 @@ _SNAPSHOTS = {
     "scheduler/state.json",
     "cloudwatch/state.json",
     "ec2/state.json",
+    "kinesis/state.json",
 }
 
 
@@ -192,6 +193,10 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                     for account, regions in state.items():
                         for region, data in regions.items():
                             validate_store(data, account, region)
+                elif name == "kinesis/state.json":
+                    from localstack.services.kinesis.persistence import validate_state
+
+                    validate_state(state)
                 elif name == "cloudformation/state.json":
                     _check_stacks(state)
                 elif name in {

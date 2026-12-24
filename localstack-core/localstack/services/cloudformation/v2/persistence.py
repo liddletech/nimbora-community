@@ -192,6 +192,12 @@ class StackPersistence:
                         raise ValidationError(
                             f"Restored gateway attachment changed for {logical_id}"
                         )
+                elif resource["Type"] == "AWS::Kinesis::Stream":
+                    stream = clients.kinesis.describe_stream_summary(StreamName=props["Name"])[
+                        "StreamDescriptionSummary"
+                    ]
+                    if stream["StreamARN"] != props["Arn"]:
+                        raise ValidationError(f"Restored stream reference changed for {logical_id}")
                 elif resource["Type"] == "AWS::CloudWatch::Alarm":
                     alarms = clients.cloudwatch.describe_alarms(AlarmNames=[props["AlarmName"]])[
                         "MetricAlarms"

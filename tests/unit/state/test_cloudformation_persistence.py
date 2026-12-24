@@ -299,3 +299,24 @@ def test_restored_routing_dependency(
     describe.return_value = {collection: []}
     with pytest.raises(ValidationError, match="Network"):
         reader.validate(store.stacks_v2[stack.stack_id])
+
+
+def test_restored_kinesis_reference(stack, tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    from localstack.services.cloudformation.v2 import persistence
+
+    stack.resolved_resources["Events"] = {
+        "Type": "AWS::Kinesis::Stream",
+        "Properties": {"Name": "events", "Arn": "saved"},
+    }
+    reader, store = restore(stack, tmp_path)
+    clients = Mock()
+    monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
+    describe = clients.kinesis.describe_stream_summary
+    describe.return_value = {"StreamDescriptionSummary": {"StreamARN": "changed"}}
+    with pytest.raises(ValidationError, match="Events"):
+        reader.validate(store.stacks_v2[stack.stack_id])
+    describe.return_value = {"StreamDescriptionSummary": {"StreamARN": "saved"}}
+    reader.validate(store.stacks_v2[stack.stack_id])
+    describe.assert_called_with(StreamName="events")

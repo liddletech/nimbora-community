@@ -207,15 +207,21 @@ def sts():
 
 @aws_provider()
 def kinesis():
+    from localstack import config
     from localstack.services.kinesis.provider import KinesisProvider
 
     provider = KinesisProvider()
-    return Service.for_provider(
+    service = Service.for_provider(
         provider,
         dispatch_table_factory=lambda _provider: HttpFallbackDispatcher(
             _provider, _provider.get_forward_url
         ),
     )
+    if config.PERSISTENCE and config.KINESIS_PERSISTENCE:
+        from localstack.services.kinesis.persistence import enable_persistence
+
+        enable_persistence(service, provider.server_manager)
+    return service
 
 
 @aws_provider()
