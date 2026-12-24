@@ -62,28 +62,29 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.19.0`. Exported shell variables override values in `.env`.
 
-### Test 4.20.0-alpha.7 locally
+### Test 4.20.0-beta.1 locally
 
-This prerelease adds [Kinesis Data Streams persistence](docs/kinesis-persistence.md)
-for stream definitions, shard relationships, retained records and tags.
-The candidate covers 20 services. Stable 4.19.0 supports 16. See the
-[4.20.0 roadmap](ROADMAP.md) for upcoming additions.
+Beta.1 tests all **20 persistent services** together. Stable 4.19.0 supports
+16. This release adds [EventBridge Scheduler](docs/scheduler-persistence.md),
+[CloudWatch](docs/cloudwatch-persistence.md), [EC2 networking](docs/ec2-persistence.md)
+and [Kinesis Data Streams](docs/kinesis-persistence.md). The recovery test
+updates and deletes a restored CloudFormation stack spanning all four.
 
 Build from the repository root to run the [20-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
 These tests use disposable volumes and a temporary encryption key.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-alpha.7
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0-beta.1
 docker build -t "$LOCALSTACK_IMAGE" .
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence.sh
 ```
 
 See the [release checks](docs/CONTRIBUTING.md#release-checks) for upgrades
-from stable 4.19.0 and the previous six 4.20.0 alphas. Unset `LOCALSTACK_IMAGE` before using
+from stable 4.19.0 and the previous seven 4.20.0 alphas. Unset `LOCALSTACK_IMAGE` before using
 the published image in Compose.
 
-The local candidate reports `4.20.0a7` and the stable image reports `4.19.0`
+The local candidate reports `4.20.0b1` and the stable image reports `4.19.0`
 at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).

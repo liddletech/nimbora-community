@@ -4,7 +4,7 @@
 
 Develop on `release/4.20.0` from `v4.19.0`. Keep Linux AMD64 as the
 supported platform. [Multi-architecture builds](#backlog) are deferred.
-Target 20 services if all four additions pass recovery testing. Keep the
+Beta.1 tests all 20 services, including four additions. Keep the
 [published support matrix](docs/persistence.md#persistence-support) at 16
 until the new capabilities are verified.
 
