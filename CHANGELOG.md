@@ -4,6 +4,12 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.20.0-rc.1
+
+- Freeze the release scope at 20 persistent services. Document the four additions and their storage limits separately from stable 4.19.0.
+- Check that Scheduler, CloudWatch, EC2 and Kinesis resources disappear on container recreation with persistence disabled.
+- Include encrypted upgrade and rollback from Beta.1 in release checks.
+
 ## 4.20.0-beta.1
 
 - Test all 20 persistent services together. Verify CloudFormation updates and deletion across Scheduler, EC2, CloudWatch and Kinesis after recovery.
