@@ -1,8 +1,8 @@
 # EC2 network persistence
 
-Starting in 4.20.0-alpha.4, set `PERSISTENCE=1` and reuse the same
+Starting in 4.20.0, set `PERSISTENCE=1` and reuse the same
 `/var/lib/localstack` volume. If you set `SERVICES`, include `ec2`.
-The [stable 4.19.0 image](../README.md#install) predates this feature.
+Use the [4.20.0 image](../README.md#install).
 
 ## What survives
 
@@ -13,7 +13,7 @@ The [stable 4.19.0 image](../README.md#install) predates this feature.
 - Tags on VPCs, subnets and groups. A saved network replaces the generated
   defaults for that account and region. An empty egress list stays empty.
 
-## Routing in 4.20.0-alpha.6
+## Routing in 4.20.0
 
 - Route tables retain IDs, main mappings, explicit subnet associations
   and IPv4 or IPv6 CIDR routes to local, internet and NAT gateways.
@@ -43,7 +43,7 @@ and rejects missing parent VPCs or lost local group references. A rule
 that already referenced a deleted group retains that ID without recreating it.
 
 CloudFormation checks restored VPC, subnet and group IDs before changing a
-stack, including parent VPC IDs when recorded. Alpha.6 also checks route
+stack, including parent VPC IDs when recorded. It also checks route
 tables, internet and NAT gateways, network ACLs, internet gateway
 attachments and subnet route table associations. Restore a consistent backup
 if a dependency is missing. Earlier releases cannot restore custom routing.
@@ -51,7 +51,7 @@ Use a pre-upgrade backup for rollback.
 
 ## Local checks
 
-After [building the candidate](../README.md#test-4200-rc1-locally), run
+After [building the image](../README.md#test-4200-locally), run
 `bash scripts/test_persistence.sh`. The disposable test creates a network
 stack, enables DNS hostnames through the EC2 API, authorizes an ingress
 rule between groups and revokes default egress. It checks restored IDs and

@@ -104,13 +104,15 @@ the [scheduler](../localstack-core/localstack/state/scheduled.py) when
 persistence and a backup interval are enabled. One worker runs at a time.
 The [backup tool](../localstack-core/localstack/state/backup.py) compares
 file inventories and SHA-256 hashes across the original and staged copy.
-Scheduled copies and offline operations with [strict verification](persistence.md#strict-verification-in-4190)
+Scheduled copies and offline operations with [strict verification](persistence.md#strict-verification-in-4200)
 validate snapshot pairs, encrypted records, S3 bodies, Lambda package
 references, REST deployment links, EventBridge target IDs, execution history
 order and SQLite databases. Version 4.19.0 also checks KMS key identity
 and alias targets and reconstructs Route 53 and SES configuration in isolated
-backends. In the 4.20.0 series, Alpha.2 adds Scheduler reconstruction and
-Alpha.3 checks CloudWatch alarm identity, action settings and timestamps. Alpha.4 rebuilds EC2 networks in isolation to check references. Alpha.5 checks composite rules, history timestamps and the CloudWatch SQLite database. Recorded in-progress stacks block publication. Publication
+backends. Version 4.20.0 reconstructs Scheduler configuration and EC2 networks
+to check references. It validates CloudWatch alarms, composite rules,
+history and the SQLite metrics database, plus Kinesis shards and records.
+Recorded in-progress stacks block publication. Publication
 precedes retention pruning. Keep offline backups for coordinated recovery
 across services.
 

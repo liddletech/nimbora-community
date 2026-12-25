@@ -1,6 +1,6 @@
-# Lambda persistence in 4.19.0
+# Lambda persistence in 4.20.0
 
-Use the [4.19.0 image](../README.md#install) with
+Use the [4.20.0 image](../README.md#install) with
 `PERSISTENCE=1` and the same volume each time. If you restrict services,
 enable Lambda, S3 and IAM. Keep STS and Logs available for invocation.
 Use synthetic data and a trusted Docker daemon.
@@ -10,7 +10,7 @@ Use synthetic data and a trusted Docker daemon.
 From the repository root, run the following after pulling the image.
 
 ```bash
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.19.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.20.0
 bash scripts/test_lambda_persistence.sh
 ```
 
@@ -71,4 +71,4 @@ excluded. Attached layer references are kept, but the standalone layer
 catalog, function URLs, event source mappings, signing configurations,
 provisioned concurrency, running containers and pending invocations are
 outside this milestone. [CloudWatch log history](stack-and-log-persistence.md)
-persists separately in 4.19.0.
+persists separately in 4.20.0.

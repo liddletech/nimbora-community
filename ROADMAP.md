@@ -2,11 +2,11 @@
 
 ## 4.20.0 — Infrastructure and automation persistence
 
-Develop on `release/4.20.0` from `v4.19.0`. Keep Linux AMD64 as the
-supported platform. [Multi-architecture builds](#backlog) are deferred.
-RC.1 freezes the scope at 20 persistent services. The
-[support matrix](docs/persistence.md#persistence-support) separates the four
-additions from the 16 services in stable 4.19.0.
+Version 4.20.0 adds four services to the 16 in 4.19.0.
+See the [support matrix](docs/persistence.md#persistence-support) for storage limits.
+Linux AMD64 remains the supported platform. [Multi-architecture builds](#backlog) are deferred.
+After publication, verify the release assets, Docker Hub overview and matching
+`latest` digest before creating `release/4.21.0` from `v4.20.0` for Dependabot.
 
 | Milestone | Deliverable | How to verify |
 | --- | --- | --- |
@@ -162,7 +162,7 @@ before each milestone tag.
 
 ### CloudFormation persistence acceptance criteria
 
-Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4190) and verifies stack-managed log groups.
+Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4200) and verifies stack-managed log groups.
 See [verification and recovery limits](docs/stack-and-log-persistence.md).
 
 - [x] Define supported stack states and resource types. Preserve stack IDs, templates,

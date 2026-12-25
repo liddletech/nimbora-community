@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4200-rc1-locally). Then run:
+[build the release image](../README.md#test-4200-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,19 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.20.0 security review
+
+On December 25, 2026, Trivy scanned the local Linux AMD64 stable build and
+the published RC.1 image with the same advisory database. All 1,200 findings
+matched by advisory ID, package, installed version, severity and listed fix.
+Each scan reported zero critical, 118 high, 227 medium, 812 low and 43 unknown
+findings. The stable build passed the critical severity gate.
+
+The 24 high findings with listed fixes still affect npm’s tar dependency,
+the AWS CLI’s docutils dependency and pip’s bundled setuptools. See the
+[RC.1 compatibility review](#4200-rc1-security-review). Review the hosted
+scan before tagging the merge commit.
 
 ## 4.20.0-rc.1 security review
 

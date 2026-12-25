@@ -62,6 +62,12 @@ configuration sets. KMS retains keys, aliases, policies, grants and rotation
 history only when snapshot encryption is enabled. The example above keeps
 KMS keys in memory.
 
+Version 4.20.0 supports 20 services. EventBridge Scheduler saves groups and
+schedule configuration without replaying missed runs. CloudWatch retains
+alarms, history and metric samples. EC2 restores VPC networking, including
+routes, gateways and network ACLs. Kinesis preserves stream settings, shards
+and retained records. Request fresh shard iterators after restarting.
+
 To retain KMS keys, mount a file containing 32 random bytes read-only and
 set `PERSISTENCE_KEY_FILE` to its path inside the container. Keep the original
 file separate from the volume and backups. See the [encryption guide](https://github.com/liddletech/nimbora-community/blob/main/docs/persistence.md#optional-json-encryption).
@@ -71,8 +77,8 @@ A, AAAA and CNAME records in the default account.
 Use one running container per volume and synthetic test data. Enable
 snapshot encryption to retain IAM access keys. Protect Lambda deployment
 packages and backups with encrypted storage.
-Optional JSON encryption leaves S3 object bodies and DynamoDB database files
-outside its coverage.
+Optional JSON encryption leaves S3 object bodies, DynamoDB database files,
+CloudWatch metrics and Kinesis working files outside its coverage.
 
 See the [persistence guide](https://github.com/liddletech/nimbora-community/blob/main/docs/persistence.md)
 for service limitations, save strategies, backups, restore and upgrade instructions.
@@ -83,7 +89,7 @@ for service limitations, save strategies, backups, restore and upgrade instructi
   container to refresh the local cache. Existing containers use their original
   image until you recreate them.
 - Pin a [versioned tag](https://hub.docker.com/r/liddletech/nimbora-community/tags)
-  such as `liddletech/nimbora-community:4.19.0` for repeatable builds. Back up your volume before upgrading.
+  such as `liddletech/nimbora-community:4.20.0` for repeatable builds. Back up your volume before upgrading.
 - Test alpha, beta and RC images with separate volumes.
 
 [Source and Compose setup](https://github.com/liddletech/nimbora-community) ·
