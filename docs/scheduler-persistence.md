@@ -1,6 +1,6 @@
 # EventBridge Scheduler persistence
 
-Available in 4.20.0-alpha.2. Set `PERSISTENCE=1` and reuse the same
+Available in 4.20.0. Set `PERSISTENCE=1` and reuse the same
 `/var/lib/localstack` volume. If you restrict services with `SERVICES`,
 include `scheduler`. The `events` service covers EventBridge rules and
 buses separately.
@@ -37,7 +37,7 @@ cannot recover Scheduler configuration from this snapshot.
 
 ## Verify locally
 
-After [building the candidate](../README.md#test-4200-rc1-locally), run
+After [building the image](../README.md#test-4200-locally), run
 `bash scripts/test_persistence.sh`. The disposable test uses a disabled
 CloudFormation schedule targeting an SQS queue, exercises matching schedule
 names in two accounts and regions, restores a scheduled backup, updates

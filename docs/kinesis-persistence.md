@@ -1,6 +1,6 @@
 # Kinesis Data Streams persistence
 
-In 4.20.0-alpha.7, run the default Node Kinesis provider with
+In 4.20.0, run the default Node Kinesis provider with
 `PERSISTENCE=1` and reuse the same `/var/lib/localstack` volume.
 Keep `KINESIS_PERSISTENCE` enabled (the default). If you set `SERVICES`,
 include `kinesis`. The image bundles the existing Kinesis Mock runtime
@@ -44,7 +44,7 @@ the managed Kinesis snapshot.
 
 ## Local checks
 
-After [building the candidate](../README.md#test-4200-rc1-locally), run
+After [building the image](../README.md#test-4200-locally), run
 `bash scripts/test_persistence.sh`. The disposable test writes a record,
 splits its shard, writes individual and batched records, then restores an
 encrypted backup. It checks the original records with fresh iterators,

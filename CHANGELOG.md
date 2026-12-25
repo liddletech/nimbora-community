@@ -4,6 +4,19 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.20.0
+
+Persistence now covers 20 services. The four additions support scheduled backups and configurable saves.
+
+- Restore [Scheduler](docs/scheduler-persistence.md) groups, schedules and targets without replaying missed runs.
+- Preserve [CloudWatch](docs/cloudwatch-persistence.md) metric and composite alarms, alarm history and metric samples.
+- Recover [EC2 networking](docs/ec2-persistence.md) including VPCs, security groups, routes, gateways and network ACLs. Instances remain outside this scope.
+- Restore [Kinesis](docs/kinesis-persistence.md) streams, shards and retained records with their sequence numbers. Use fresh iterators after recovery.
+- Verify CloudFormation stack updates and deletion after recovery. Test encrypted upgrades and rollback from 4.19.0 and the 4.20.0 prereleases.
+- Use separate Docker Hub credentials for image and overview publication.
+
+Back up the volume before upgrading. Use encrypted storage for CloudWatch metrics and Kinesis working files, which JSON snapshot encryption leaves in plaintext.
+
 ## 4.20.0-rc.1
 
 - Freeze the release scope at 20 persistent services. Document the four additions and their storage limits separately from stable 4.19.0.

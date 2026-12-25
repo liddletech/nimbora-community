@@ -1,25 +1,22 @@
 # Releasing Nimbora-Community
 
-## Preview 4.20.0-rc.1
+## Preview 4.20.0
 
-Use the [branch policy](BRANCHING.md) to merge the milestone into
-`release/4.20.0`. After the post-merge checks pass, select **Actions →
-Nimbora release → Run workflow**. Select **release/4.20.0** in the branch
-picker and enter `v4.20.0-rc.1`. A manual run is
-always a preview. It does not require a tag, production secrets or approval.
-It runs the release checks and exports the image without pushing it or
-creating a GitHub release.
+Merge the [stable preparation PR](BRANCHING.md) into `release/4.20.0`.
+After the post-merge checks pass, select **Actions → Nimbora release → Run workflow**.
+Select `release/4.20.0` and enter `v4.20.0`. A manual preview checks and exports
+the image without publishing it or requesting production approval.
 
-After the preview passes, tag the verified release-branch commit with
-`v4.20.0-rc.1`. Check that the published prerelease leaves `latest`
-on 4.19.0 and the Docker Hub overview unchanged. Reserve promotion to
-`main` for the stable release.
+Promote the verified release branch to `main` with a merge commit. Repeat the
+checks and preview on `main`. Tag only the verified main commit with `v4.20.0`.
+After approval, verify the release assets, matching Docker Hub digests for
+`4.20.0` and `latest`, and the updated overview.
 
-For a local check, [build the image](../README.md#test-4200-rc1-locally)
+For a local check, [build the image](../README.md#test-4200-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
@@ -41,8 +38,10 @@ docker pull liddletech/nimbora-community:4.20.0-alpha.7
 SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.7 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.20.0-beta.1
 SEED_IMAGE=liddletech/nimbora-community:4.20.0-beta.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4200-rc1
-python3 scripts/release_metadata.py v4.20.0-rc.1 --dockerfile Dockerfile --report target/security-4200-rc1/trivy.json
+docker pull liddletech/nimbora-community:4.20.0-rc.1
+SEED_IMAGE=liddletech/nimbora-community:4.20.0-rc.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4200
+python3 scripts/release_metadata.py v4.20.0 --dockerfile Dockerfile --report target/security-4200/trivy.json
 ```
 
 For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)
@@ -51,9 +50,9 @@ mounts the Docker socket to start the Lambda runtime.
 
 ## 4.20.0 promotion checklist
 
-- [ ] Verify the RC.1 release-branch preview and published prerelease. Confirm
+- [x] Verify the [RC.1 preview](https://github.com/liddletech/nimbora-community/actions/runs/51638567498) and [published prerelease](https://github.com/liddletech/nimbora-community/releases/tag/v4.20.0-rc.1). Confirm
   that `latest` still matches 4.19.0 and the public overview remains unchanged.
-- [ ] Prepare stable metadata on the [final adjustments branch](BRANCHING.md).
+- [x] Prepare stable metadata on the [final adjustments branch](BRANCHING.md).
   Set the image and runtime to 4.20.0, update the Compose and example defaults,
   finalize the changelog and change the versioned example in `DOCKER.md` to
   4.20.0. Keep 4.19.0 as the stable upgrade source and include RC.1 as a seed.
@@ -134,6 +133,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.20.0` | `4.20.0` | `4.20.0` | Yes |
 | `v4.20.0-rc.1` | `4.20.0-rc.1` | `4.20.0rc1` | No |
 | `v4.20.0-beta.1` | `4.20.0-beta.1` | `4.20.0b1` | No |
 | `v4.20.0-alpha.7` | `4.20.0-alpha.7` | `4.20.0a7` | No |
@@ -227,5 +227,5 @@ Existing containers keep their original image until recreated.
    retire the old branch after verifying its tags.
 
 For an urgent patch, branch from stable `main`, use a branch such as
-`hotfix/4.19.1` and complete the same stable checks. Sync the released fix
+`hotfix/4.20.1` and complete the same stable checks. Sync the released fix
 back into the active release branch through a PR from `main`.

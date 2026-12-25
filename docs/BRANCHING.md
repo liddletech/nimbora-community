@@ -18,7 +18,7 @@ Confirm the stable image and release assets before publishing prereleases.
 | `feature/4.20.0-rc.2` | `release/4.20.0` | Stable metadata and final verification |
 | `dependabot/...` | `release/4.20.0` | Routine dependency PRs from Dependabot |
 | `release/4.20.0` | `main` | Stable promotion |
-| `hotfix/4.19.1` | `main` | Urgent stable fix |
+| `hotfix/4.20.1` | `main` | Urgent stable fix |
 | `main` | `release/4.20.0` | Sync a stable fix into development |
 
 Branch versions must match for milestone PRs. Milestone numbers start at 1.
@@ -29,7 +29,8 @@ release contents and testing evidence before merging.
 
 ## Stable handoff
 
-Both Dependabot version update entries target `release/4.20.0`. The branch starts at `v4.19.0`. Keep `main`
+The stable preparation PR moves both Dependabot targets to `release/4.21.0`.
+Create that branch from `v4.20.0` after verifying publication. Keep `main`
 as the default branch. Follow the [promotion checklist](RELEASING.md#4200-promotion-checklist)
 once the release candidate has passed verification.
 

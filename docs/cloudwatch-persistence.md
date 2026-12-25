@@ -1,6 +1,6 @@
 # CloudWatch alarm and metric persistence
 
-Starting in 4.20.0-alpha.3, enable `PERSISTENCE=1` and reuse the same
+Starting in 4.20.0, enable `PERSISTENCE=1` and reuse the same
 `/var/lib/localstack` volume. Use the default or v2 CloudWatch provider.
 If you set `SERVICES`, include `cloudwatch` and the services that receive
 alarm actions. CloudWatch Logs is a separate service.
@@ -14,9 +14,9 @@ Supported alarms resume evaluation after one evaluation interval. The
 normal missing-data policy applies, so later evaluations can change state
 even if no new data arrives. Disabling actions still allows evaluation.
 
-## Composite alarms and history in Alpha.5
+## Composite alarms and history
 
-Starting in 4.20.0-alpha.5, the snapshot also retains composite rules,
+Starting in 4.20.0, the snapshot also retains composite rules,
 action settings, tags and state updates for both alarm types. All alarms
 load before metric evaluation resumes. A child transition can then change
 the restored parent. The existing evaluator supports simple rules such as
@@ -43,7 +43,7 @@ states, action settings and timestamps. CloudFormation checks the name
 and ARN of each restored `AWS::CloudWatch::Alarm` before stack changes.
 Restore SNS topics and subscriptions with their own service state.
 
-After [building the candidate](../README.md#test-4200-rc1-locally),
+After [building the image](../README.md#test-4200-locally),
 run `bash scripts/test_persistence.sh`. The test restores a muted stack
 alarm and an enabled alarm, submits a fresh metric, checks the SNS
 notification in SQS, and verifies that restart does not replay it.
