@@ -4,6 +4,65 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.20.0
+
+Persistence now covers 20 services. The four additions support scheduled backups and configurable saves.
+
+- Restore [Scheduler](docs/scheduler-persistence.md) groups, schedules and targets without replaying missed runs.
+- Preserve [CloudWatch](docs/cloudwatch-persistence.md) metric and composite alarms, alarm history and metric samples.
+- Recover [EC2 networking](docs/ec2-persistence.md) including VPCs, security groups, routes, gateways and network ACLs. Instances remain outside this scope.
+- Restore [Kinesis](docs/kinesis-persistence.md) streams, shards and retained records with their sequence numbers. Use fresh iterators after recovery.
+- Verify CloudFormation stack updates and deletion after recovery. Test encrypted upgrades and rollback from 4.19.0 and the 4.20.0 prereleases.
+- Use separate Docker Hub credentials for image and overview publication.
+
+Back up the volume before upgrading. Use encrypted storage for CloudWatch metrics and Kinesis working files, which JSON snapshot encryption leaves in plaintext.
+
+## 4.20.0-rc.1
+
+- Freeze the release scope at 20 persistent services. Document the four additions and their storage limits separately from stable 4.19.0.
+- Check that Scheduler, CloudWatch, EC2 and Kinesis resources disappear on container recreation with persistence disabled.
+- Include encrypted upgrade and rollback from Beta.1 in release checks.
+
+## 4.20.0-beta.1
+
+- Test all 20 persistent services together. Verify CloudFormation updates and deletion across Scheduler, EC2, CloudWatch and Kinesis after recovery.
+- Add the encrypted Alpha.7 upgrade and rollback path to CI alongside the 4.19.0 stable upgrade and earlier alphas.
+
+## 4.20.0-alpha.7
+
+- Add [Kinesis Data Streams persistence](docs/kinesis-persistence.md), bringing the candidate to 20 persistent services. Restore shard topology, sequence numbers, retained records, retention settings and tags.
+- Bundle Kinesis Mock for offline use. Check stream references in restored CloudFormation stacks and validate Kinesis snapshots during strict backup verification.
+
+## 4.20.0-alpha.6
+
+- Preserve [EC2 routes, gateways and network ACLs](docs/ec2-persistence.md) across restarts. Retain main table and subnet associations, NAT interface and address identities, rule numbers and tags.
+- Validate restored network dependencies and CloudFormation references. Test encrypted upgrades from Alpha.5, routing changes and deletion after recovery.
+
+## 4.20.0-alpha.5
+
+- Restore [CloudWatch composite alarms and alarm history](docs/cloudwatch-persistence.md) without replaying actions. Record the time of each state change.
+- Verify the CloudWatch metrics database during strict backup checks. Test historical aggregates and new alarm transitions after recovery.
+
+## 4.20.0-alpha.4
+
+- Add [EC2 network persistence](docs/ec2-persistence.md) for VPCs, subnets, security groups, ingress and egress rules and tags. Preserve network identities and reconcile generated defaults on restart.
+- Check restored CloudFormation network references and extend the encrypted recovery suite to 19 services. Custom routes, gateways and ACL rules remain planned for Alpha.6.
+
+## 4.20.0-alpha.3
+
+- Persist [CloudWatch metric alarms](docs/cloudwatch-persistence.md), including tags, action settings and the last observed state. Resume supported evaluators without replaying actions on restore.
+- Check alarm references before modifying recovered CloudFormation stacks. Extend restart and encrypted rollback coverage to 18 services.
+
+## 4.20.0-alpha.2
+
+- Persist [EventBridge Scheduler](docs/scheduler-persistence.md) groups, tags, schedules and target configuration across restarts and restores. Missed executions are not replayed.
+- Validate Scheduler references in recovered CloudFormation stacks. Test encrypted upgrades from 4.19.0 and Alpha.1 with 17 services on the candidate.
+
+## 4.20.0-alpha.1
+
+- Use a dedicated Docker Hub overview credential for stable releases. Follow the [production secret setup](docs/RELEASING.md#configure-publishing-before-pushing-a-tag) to restrict the image token to Read & Write.
+- Verify encrypted upgrades and rollback from 4.19.0 across all 16 supported services. This prerelease keeps the stable Compose default and Docker Hub overview unchanged.
+
 ## 4.19.0
 
 - Expand persistence from 13 to 16 services with [KMS](docs/kms-persistence.md), [Route 53 and SES](docs/dns-email-persistence.md). KMS requires a snapshot key. Local DNS answers are opt-in.

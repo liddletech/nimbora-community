@@ -30,6 +30,10 @@ _SERVICES = (
     "kms",
     "route53",
     "ses",
+    "scheduler",
+    "cloudwatch",
+    "ec2",
+    "kinesis",
     "cloudformation",
 )
 _stats: dict = {}

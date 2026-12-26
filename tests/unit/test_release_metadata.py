@@ -1,4 +1,5 @@
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -16,6 +17,7 @@ SCRIPT = ROOT / "scripts/release_metadata.py"
         ("v4.16.0-beta.1", "4.16.0b1", True),
         ("v4.16.0-rc.12", "4.16.0rc12", True),
         ("v4.16.0", "4.16.0", False),
+        ("v4.20.0", "4.20.0", False),
     ],
 )
 def test_release_version(tag, runtime, prerelease):
@@ -160,3 +162,29 @@ def test_candidate_documentation_matches_release():
     overview = (ROOT / "DOCKER.md").read_text()
     assert "liddletech/nimbora-community:latest" in overview
     assert "localstack/localstack:latest" not in overview
+
+
+def test_stable_checks_previous_release_and_rc_upgrade():
+    import yaml
+
+    workflow = yaml.safe_load((ROOT / ".github/workflows/docker-build.yml").read_text())
+    job = workflow["jobs"]["persistence"]
+    version = job["env"]["LOCALSTACK_IMAGE"].split(":")[-1]
+    if "-" in version:
+        pytest.skip("Upgrade sources change during prerelease development")
+    releases = re.findall(
+        r"^## \[?(\d+\.\d+\.\d+(?:-rc\.\d+)?)(?:\]|$)",
+        (ROOT / "CHANGELOG.md").read_text(),
+        re.MULTILINE,
+    )
+    previous = next(v for v in releases if "-" not in v and v != version)
+    candidate = next((v for v in releases if v.startswith(f"{version}-rc.")), None)
+    seeds = {
+        step["env"]["SEED_IMAGE"]
+        for step in job["steps"]
+        if step.get("env", {}).get("SEED_ENCRYPTED") == "1"
+        and "bash scripts/test_persistence.sh" in step["run"]
+    }
+    assert f"liddletech/nimbora-community:{previous}" in seeds
+    if candidate:
+        assert f"liddletech/nimbora-community:{candidate}" in seeds

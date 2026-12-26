@@ -168,3 +168,155 @@ def test_restored_kms_reference_mismatch(stack, tmp_path, monkeypatch, kind):
         "KeyMetadata": {"Arn": "original-arn", "KeyId": "original"}
     }
     reader.validate(store.stacks_v2[stack.stack_id])
+
+
+@pytest.mark.parametrize("kind", ["ScheduleGroup", "Schedule"])
+def test_restored_scheduler_reference_mismatch(stack, tmp_path, monkeypatch, kind):
+    from unittest.mock import Mock
+
+    from localstack.services.cloudformation.v2 import persistence
+
+    props = {"Name": "jobs", "Arn": "original"}
+    if kind == "Schedule":
+        props.update(GroupName="group", Target={"Arn": "queue"})
+    stack.resolved_resources["Jobs"] = {"Type": f"AWS::Scheduler::{kind}", "Properties": props}
+    reader, store = restore(stack, tmp_path)
+    clients = Mock()
+    clients.scheduler.get_schedule_group.return_value = {"Arn": "changed"}
+    clients.scheduler.get_schedule.return_value = {"Arn": "original", "Target": {"Arn": "other"}}
+    monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
+    with pytest.raises(ValidationError, match="Jobs"):
+        reader.validate(store.stacks_v2[stack.stack_id])
+    clients.scheduler.get_schedule_group.return_value = props
+    clients.scheduler.get_schedule.return_value = props
+    reader.validate(store.stacks_v2[stack.stack_id])
+    if kind == "Schedule":
+        clients.scheduler.get_schedule.assert_called_with(Name="jobs", GroupName="group")
+
+
+def test_restored_alarm_reference(stack, tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    from localstack.services.cloudformation.v2 import persistence
+
+    stack.resolved_resources["Requests"] = {
+        "Type": "AWS::CloudWatch::Alarm",
+        "Properties": {"AlarmName": "requests", "Arn": "saved"},
+    }
+    reader, store = restore(stack, tmp_path)
+    clients = Mock()
+    monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
+    describe = clients.cloudwatch.describe_alarms
+    for alarms in ([], [{"AlarmArn": "changed"}]):
+        describe.return_value = {"MetricAlarms": alarms}
+        with pytest.raises(ValidationError, match="Requests"):
+            reader.validate(store.stacks_v2[stack.stack_id])
+    describe.return_value = {"MetricAlarms": [{"AlarmArn": "saved"}]}
+    reader.validate(store.stacks_v2[stack.stack_id])
+    describe.assert_called_with(AlarmNames=["requests"])
+
+
+@pytest.mark.parametrize(
+    "kind,method,collection,key",
+    [
+        ("VPC", "describe_vpcs", "Vpcs", "VpcId"),
+        ("Subnet", "describe_subnets", "Subnets", "SubnetId"),
+        ("RouteTable", "describe_route_tables", "RouteTables", "RouteTableId"),
+        ("SecurityGroup", "describe_security_groups", "SecurityGroups", "GroupId"),
+    ],
+)
+def test_restored_ec2_reference(stack, tmp_path, monkeypatch, kind, method, collection, key):
+    from unittest.mock import Mock
+
+    from localstack.services.cloudformation.v2 import persistence
+
+    props = {key: "resource", "VpcId": "parent"}
+    stack.resolved_resources["Network"] = {"Type": f"AWS::EC2::{kind}", "Properties": props}
+    reader, store = restore(stack, tmp_path)
+    clients = Mock()
+    monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
+    describe = getattr(clients.ec2, method)
+    for resources in ([], [{**props, "VpcId": "other"}]):
+        describe.return_value = {collection: resources}
+        with pytest.raises(ValidationError, match="Network"):
+            reader.validate(store.stacks_v2[stack.stack_id])
+    describe.return_value = {collection: [props]}
+    reader.validate(store.stacks_v2[stack.stack_id])
+
+
+@pytest.mark.parametrize(
+    "kind,props,method,collection,record",
+    [
+        (
+            "NetworkAcl",
+            {"Id": "acl", "VpcId": "vpc"},
+            "describe_network_acls",
+            "NetworkAcls",
+            {"NetworkAclId": "acl", "VpcId": "vpc"},
+        ),
+        (
+            "NatGateway",
+            {"NatGatewayId": "nat", "SubnetId": "subnet", "AllocationId": "address"},
+            "describe_nat_gateways",
+            "NatGateways",
+            {
+                "NatGatewayId": "nat",
+                "SubnetId": "subnet",
+                "State": "available",
+                "NatGatewayAddresses": [{"AllocationId": "address"}],
+            },
+        ),
+        (
+            "SubnetRouteTableAssociation",
+            {"Id": "association", "SubnetId": "subnet", "RouteTableId": "table"},
+            "describe_route_tables",
+            "RouteTables",
+            {"Associations": [{"RouteTableAssociationId": "association", "SubnetId": "subnet"}]},
+        ),
+        (
+            "VPCGatewayAttachment",
+            {"VpcId": "vpc", "InternetGatewayId": "gateway"},
+            "describe_internet_gateways",
+            "InternetGateways",
+            {"Attachments": [{"VpcId": "vpc"}]},
+        ),
+    ],
+)
+def test_restored_routing_dependency(
+    stack, tmp_path, monkeypatch, kind, props, method, collection, record
+):
+    from unittest.mock import Mock
+
+    from localstack.services.cloudformation.v2 import persistence
+
+    stack.resolved_resources["Network"] = {"Type": f"AWS::EC2::{kind}", "Properties": props}
+    reader, store = restore(stack, tmp_path)
+    clients = Mock()
+    monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
+    describe = getattr(clients.ec2, method)
+    describe.return_value = {collection: [record]}
+    reader.validate(store.stacks_v2[stack.stack_id])
+    describe.return_value = {collection: []}
+    with pytest.raises(ValidationError, match="Network"):
+        reader.validate(store.stacks_v2[stack.stack_id])
+
+
+def test_restored_kinesis_reference(stack, tmp_path, monkeypatch):
+    from unittest.mock import Mock
+
+    from localstack.services.cloudformation.v2 import persistence
+
+    stack.resolved_resources["Events"] = {
+        "Type": "AWS::Kinesis::Stream",
+        "Properties": {"Name": "events", "Arn": "saved"},
+    }
+    reader, store = restore(stack, tmp_path)
+    clients = Mock()
+    monkeypatch.setattr(persistence, "connect_to", lambda **kwargs: clients)
+    describe = clients.kinesis.describe_stream_summary
+    describe.return_value = {"StreamDescriptionSummary": {"StreamARN": "changed"}}
+    with pytest.raises(ValidationError, match="Events"):
+        reader.validate(store.stacks_v2[stack.stack_id])
+    describe.return_value = {"StreamDescriptionSummary": {"StreamARN": "saved"}}
+    reader.validate(store.stacks_v2[stack.stack_id])
+    describe.assert_called_with(StreamName="events")

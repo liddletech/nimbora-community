@@ -72,12 +72,22 @@ def awsconfig():
     return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
 
 
-@aws_provider(api="cloudwatch", name="default")
-def cloudwatch():
+def _cloudwatch_service() -> Service:
+    from localstack import config
     from localstack.services.cloudwatch.provider_v2 import CloudwatchProvider
 
     provider = CloudwatchProvider()
-    return Service.for_provider(provider)
+    service = Service.for_provider(provider)
+    if config.PERSISTENCE:
+        from localstack.services.cloudwatch.persistence import enable_persistence
+
+        enable_persistence(service, provider.alarm_scheduler)
+    return service
+
+
+@aws_provider(api="cloudwatch", name="default")
+def cloudwatch():
+    return _cloudwatch_service()
 
 
 @aws_provider(api="cloudwatch", name="v1")
@@ -91,10 +101,7 @@ def cloudwatch_v1():
 
 @aws_provider(api="cloudwatch", name="v2")
 def cloudwatch_v2():
-    from localstack.services.cloudwatch.provider_v2 import CloudwatchProvider
-
-    provider = CloudwatchProvider()
-    return Service.for_provider(provider)
+    return _cloudwatch_service()
 
 
 def _dynamodb_service(provider) -> Service:
@@ -145,11 +152,17 @@ def dynamodbstreams():
 
 @aws_provider()
 def ec2():
+    from localstack import config
     from localstack.services.ec2.provider import Ec2Provider
     from localstack.services.moto import MotoFallbackDispatcher
 
     provider = Ec2Provider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.ec2.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()
@@ -194,15 +207,21 @@ def sts():
 
 @aws_provider()
 def kinesis():
+    from localstack import config
     from localstack.services.kinesis.provider import KinesisProvider
 
     provider = KinesisProvider()
-    return Service.for_provider(
+    service = Service.for_provider(
         provider,
         dispatch_table_factory=lambda _provider: HttpFallbackDispatcher(
             _provider, _provider.get_forward_url
         ),
     )
+    if config.PERSISTENCE and config.KINESIS_PERSISTENCE:
+        from localstack.services.kinesis.persistence import enable_persistence
+
+        enable_persistence(service, provider.server_manager)
+    return service
 
 
 @aws_provider()
@@ -327,11 +346,17 @@ def s3control():
 
 @aws_provider()
 def scheduler():
+    from localstack import config
     from localstack.services.moto import MotoFallbackDispatcher
     from localstack.services.scheduler.provider import SchedulerProvider
 
     provider = SchedulerProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.scheduler.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()

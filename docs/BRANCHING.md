@@ -1,21 +1,25 @@
 # Branching for Nimbora-Community
 
 Keep `main` at the latest stable release and integrate each milestone on
-one active release branch. The 4.19.0 branch starts at `v4.18.0`.
+one active release branch. The 4.20.0 branch starts at `v4.19.0`.
 Confirm the stable image and release assets before publishing prereleases.
 
 | Source example | Target | Purpose |
 | --- | --- | --- |
-| `feature/4.19.0-alpha.1` | `release/4.19.0` | Build reliability, security and Docker Hub overview automation |
-| `feature/4.19.0-alpha.2` | `release/4.19.0` | KMS persistence |
-| `feature/4.19.0-alpha.3` | `release/4.19.0` | Route 53 and SES persistence |
-| `feature/4.19.0-beta.1` | `release/4.19.0` | Stabilization |
-| `feature/4.19.0-rc.1` | `release/4.19.0` | Release candidate |
-| `feature/4.19.0-rc.2` | `release/4.19.0` | Stable metadata and final verification |
+| `feature/4.20.0-alpha.1` | `release/4.20.0` | Docker Hub credential separation |
+| `feature/4.20.0-alpha.2` | `release/4.20.0` | EventBridge Scheduler |
+| `feature/4.20.0-alpha.3` | `release/4.20.0` | CloudWatch metric alarms |
+| `feature/4.20.0-alpha.4` | `release/4.20.0` | EC2 networking foundations |
+| `feature/4.20.0-alpha.5` | `release/4.20.0` | CloudWatch composite alarms, alarm history and metric history |
+| `feature/4.20.0-alpha.6` | `release/4.20.0` | Advanced EC2 networking |
+| `feature/4.20.0-alpha.7` | `release/4.20.0` | Kinesis Data Streams |
+| `feature/4.20.0-beta.1` | `release/4.20.0` | Stabilization |
+| `feature/4.20.0-rc.1` | `release/4.20.0` | Release candidate |
+| `feature/4.20.0-rc.2` | `release/4.20.0` | Stable metadata and final verification |
 | `dependabot/...` | `release/4.20.0` | Routine dependency PRs from Dependabot |
-| `release/4.19.0` | `main` | Stable promotion |
-| `hotfix/4.18.1` | `main` | Urgent stable fix |
-| `main` | `release/4.19.0` | Sync a stable fix into development |
+| `release/4.20.0` | `main` | Stable promotion |
+| `hotfix/4.20.1` | `main` | Urgent stable fix |
+| `main` | `release/4.20.0` | Sync a stable fix into development |
 
 Branch versions must match for milestone PRs. Milestone numbers start at 1.
 Forks may submit milestone branches. Stable promotions, hotfixes, syncs and
@@ -25,8 +29,9 @@ release contents and testing evidence before merging.
 
 ## Stable handoff
 
-Both Dependabot version update entries target `release/4.20.0`. Create that branch from the verified `v4.19.0` tag after publication. Keep `main`
-as the default branch. Follow the [promotion checklist](RELEASING.md#4190-promotion-checklist)
+The stable preparation PR moves both Dependabot targets to `release/4.21.0`.
+Create that branch from `v4.20.0` after verifying publication. Keep `main`
+as the default branch. Follow the [promotion checklist](RELEASING.md#4200-promotion-checklist)
 once the release candidate has passed verification.
 
 ## First rollout after 4.16.0

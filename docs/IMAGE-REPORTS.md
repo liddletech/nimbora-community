@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4190-locally). Then run:
+[build the release image](../README.md#test-4200-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,103 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.20.0 security review
+
+On December 25, 2026, Trivy scanned the local Linux AMD64 stable build and
+the published RC.1 image with the same advisory database. All 1,200 findings
+matched by advisory ID, package, installed version, severity and listed fix.
+Each scan reported zero critical, 118 high, 227 medium, 812 low and 43 unknown
+findings. The stable build passed the critical severity gate.
+
+The 24 high findings with listed fixes still affect npm’s tar dependency,
+the AWS CLI’s docutils dependency and pip’s bundled setuptools. See the
+[RC.1 compatibility review](#4200-rc1-security-review). Review the hosted
+scan before tagging the merge commit.
+
+## 4.20.0-rc.1 security review
+
+On December 24, 2026, Trivy scanned the local Linux AMD64 RC.1 build and
+published Beta.1 image with the same database. All 1,181 findings matched
+by advisory ID, package, installed version, severity and listed fix.
+Both scans reported zero critical, 118 high, 227 medium, 812 low and 24
+unknown findings.
+
+Of the 118 high findings, 94 had no listed fix. The other 24 remain open.
+We checked the installed dependency metadata before retaining these versions.
+
+| Package | High findings with a listed fix | Compatibility check |
+| --- | ---: | --- |
+| tar 7.5.24 | 21 | Trivy lists 8.0.0 or 8.0.2. The bundled npm requires `^7.5.22`. |
+| docutils 0.19 | 2 | Trivy lists 0.23.1. The installed AWS CLI requires versions from 0.18.1 through 0.19. |
+| setuptools 70.3.0 | 1 | Trivy lists 78.1.1. pip 26.3.1 vendors this copy, so changing standalone setuptools would leave it in place. |
+
+Review the hosted scan before tagging RC.1. Recheck the parent packages
+and the outstanding findings before stable promotion.
+
+## 4.20.0-beta.1 security review
+
+The December 24, 2026 local Linux AMD64 scan matched the Alpha.7 report
+by advisory ID, package, installed version, severity and listed fix.
+Trivy reported zero critical, 118 high (24 with listed fixes), 224 medium,
+812 low and 27 unknown findings. The image contained 638 package records.
+
+## 4.20.0-alpha.7 security review
+
+The local Linux AMD64 image includes Kinesis Mock. The December 23, 2026
+Trivy scan reported zero critical, 118 high (24 with listed fixes), 224
+medium, 812 low and 27 unknown findings. These counts match Alpha.6.
+
+## 4.20.0-alpha.6 security review
+
+Trivy scanned the local Alpha.6 and Alpha.5 Linux AMD64 images with the
+same advisory database on December 23, 2026. Both scans reported zero
+critical, 118 high (24 with listed fixes), 224 medium, 812 low and 27
+unknown findings. All matched by advisory ID, package, installed version,
+severity and listed fix. The five additional high findings relative to
+the earlier Alpha.5 report affect packages in both images.
+
+## 4.20.0-alpha.5 security review
+
+The December 23, 2026 local Linux AMD64 scan matched the Alpha.4 report
+by advisory ID, package, installed version, severity and listed fix.
+Trivy reported zero critical, 113 high (24 with listed fixes), 223 medium,
+812 low and 24 unknown findings across the image.
+
+## 4.20.0-alpha.4 security review
+
+Trivy scanned local Linux AMD64 builds of Alpha.4 and Alpha.3 using the
+December 22, 2026 advisory database. All 1,172 findings matched by advisory
+ID, package, installed version, severity and listed fix. Each scan reported
+zero critical, 113 high (24 with listed fixes), 223 medium, 812 low and 24
+unknown findings. See the [Alpha.1 dependency review](#4200-alpha1-security-review).
+
+## 4.20.0-alpha.3 security review
+
+The local Linux AMD64 Alpha.3 image and published Alpha.2 image had
+identical Trivy results using the December 22, 2026 advisory database.
+All 1,172 findings matched by advisory ID, package, installed version,
+severity and listed fix. Each scan reported zero critical, 113 high
+(24 with listed fixes), 223 medium, 812 low and 24 unknown findings.
+See the [Alpha.1 dependency review](#4200-alpha1-security-review).
+
+## 4.20.0-alpha.2 security review
+
+Trivy scanned the local Linux AMD64 Alpha.2 image and published Alpha.1
+using the December 22, 2026 database. All 1,172 findings matched by advisory
+ID, package, installed version, severity and listed fix. Each scan reported
+zero critical, 113 high (24 with listed fixes), 223 medium, 812 low and 24
+unknown findings. See the [Alpha.1 dependency review](#4200-alpha1-security-review).
+
+## 4.20.0-alpha.1 security review
+
+Trivy scanned the local Linux AMD64 alpha.1 image and the published 4.19.0
+image using the December 22, 2026 advisory database. All 1,172 findings
+matched by advisory ID, package, installed version, severity and listed fix.
+Both scans reported zero critical, 113 high, 223 medium, 812 low and 24
+unknown findings. Of the 24 high findings with listed fixes, 21 involve
+`tar`, two involve the AWS CLI dependency `docutils` and one involves
+`setuptools`. Review these dependencies and the hosted report before release.
 
 ## 4.19.0 security review
 

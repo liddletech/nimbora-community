@@ -32,7 +32,7 @@ jobs:
     outputs:
       image_id: ${{ steps.package.outputs.image_id }}
     env:
-      LOCALSTACK_IMAGE: nimbora-community:4.19.0
+      LOCALSTACK_IMAGE: nimbora-community:4.20.0
     steps:
       - uses: actions/checkout@v7
         with:
@@ -45,12 +45,14 @@ jobs:
           docker build -t "$LOCALSTACK_IMAGE" .
       - name: Check Lambda runtime, npm, JSONata, Python and Kinesis TLS
         run: bash scripts/test_runtime_dependencies.sh
+      - name: Check recreation with persistence disabled
+        run: bash scripts/test_persistence_disabled.sh
       - name: Test persistence, backup rotation and crash recovery
         run: bash scripts/test_persistence.sh
       - name: Test encrypted upgrade and rollback
         if: github.event_name != 'pull_request' || github.base_ref == 'main'
         env:
-          SEED_IMAGE: liddletech/nimbora-community:4.18.0
+          SEED_IMAGE: liddletech/nimbora-community:4.19.0
           SEED_ENCRYPTED: '1'
         run: |
           docker pull "$SEED_IMAGE"
@@ -58,7 +60,7 @@ jobs:
       - name: Test alpha.1 encrypted upgrade and rollback
         if: github.event_name != 'pull_request' || github.base_ref == 'main'
         env:
-          SEED_IMAGE: liddletech/nimbora-community:4.19.0-alpha.1
+          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.1
           SEED_ENCRYPTED: '1'
         run: |
           docker pull "$SEED_IMAGE"
@@ -66,7 +68,7 @@ jobs:
       - name: Test alpha.2 encrypted upgrade and rollback
         if: github.event_name != 'pull_request' || github.base_ref == 'main'
         env:
-          SEED_IMAGE: liddletech/nimbora-community:4.19.0-alpha.2
+          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.2
           SEED_ENCRYPTED: '1'
         run: |
           docker pull "$SEED_IMAGE"
@@ -74,7 +76,39 @@ jobs:
       - name: Test alpha.3 encrypted upgrade and rollback
         if: github.event_name != 'pull_request' || github.base_ref == 'main'
         env:
-          SEED_IMAGE: liddletech/nimbora-community:4.19.0-alpha.3
+          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.3
+          SEED_ENCRYPTED: '1'
+        run: |
+          docker pull "$SEED_IMAGE"
+          bash scripts/test_persistence.sh
+      - name: Test alpha.4 encrypted upgrade and rollback
+        if: github.event_name != 'pull_request' || github.base_ref == 'main'
+        env:
+          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.4
+          SEED_ENCRYPTED: '1'
+        run: |
+          docker pull "$SEED_IMAGE"
+          bash scripts/test_persistence.sh
+      - name: Test alpha.5 encrypted upgrade and rollback
+        if: github.event_name != 'pull_request' || github.base_ref == 'main'
+        env:
+          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.5
+          SEED_ENCRYPTED: '1'
+        run: |
+          docker pull "$SEED_IMAGE"
+          bash scripts/test_persistence.sh
+      - name: Test alpha.6 encrypted upgrade and rollback
+        if: github.event_name != 'pull_request' || github.base_ref == 'main'
+        env:
+          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.6
+          SEED_ENCRYPTED: '1'
+        run: |
+          docker pull "$SEED_IMAGE"
+          bash scripts/test_persistence.sh
+      - name: Test alpha.7 encrypted upgrade and rollback
+        if: github.event_name != 'pull_request' || github.base_ref == 'main'
+        env:
+          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.7
           SEED_ENCRYPTED: '1'
         run: |
           docker pull "$SEED_IMAGE"
@@ -82,7 +116,7 @@ jobs:
       - name: Test beta.1 encrypted upgrade and rollback
         if: github.event_name != 'pull_request' || github.base_ref == 'main'
         env:
-          SEED_IMAGE: liddletech/nimbora-community:4.19.0-beta.1
+          SEED_IMAGE: liddletech/nimbora-community:4.20.0-beta.1
           SEED_ENCRYPTED: '1'
         run: |
           docker pull "$SEED_IMAGE"
@@ -90,7 +124,7 @@ jobs:
       - name: Test rc.1 encrypted upgrade and rollback
         if: github.event_name != 'pull_request' || github.base_ref == 'main'
         env:
-          SEED_IMAGE: liddletech/nimbora-community:4.19.0-rc.1
+          SEED_IMAGE: liddletech/nimbora-community:4.20.0-rc.1
           SEED_ENCRYPTED: '1'
         run: |
           docker pull "$SEED_IMAGE"

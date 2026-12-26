@@ -7,7 +7,7 @@ and requires both persistence and a snapshot key to retain keys.
 
 ## Configure Compose
 
-Pull the [4.19.0 image](../README.md#install) first. From the
+Pull the [4.20.0 image](../README.md#install) first. From the
 repository root, copy the example once for a fresh installation.
 
 ```sh
@@ -16,7 +16,7 @@ docker compose config --images
 docker compose config --format json | jq '.services.localstack.environment | {PERSISTENCE, SNAPSHOT_SAVE_STRATEGY, SNAPSHOT_FLUSH_INTERVAL, PERSISTENCE_BACKUP_INTERVAL, PERSISTENCE_BACKUP_RETENTION}'
 ```
 
-The example enables persistence and selects `liddletech/nimbora-community:4.19.0`.
+The example enables persistence and selects `liddletech/nimbora-community:4.20.0`.
 If a file already exists, merge the values you need. Exported shell
 variables override `.env`. Keep the file local. Inspect the resolved image
 and volume before recreating an existing instance.
@@ -27,7 +27,7 @@ The defaults below apply without the example file or shell overrides.
 
 | Variable | Default | How it works |
 | --- | --- | --- |
-| `LOCALSTACK_IMAGE` | `liddletech/nimbora-community:4.19.0` | Override to test a local image. |
+| `LOCALSTACK_IMAGE` | `liddletech/nimbora-community:4.20.0` | Override to test a local image. |
 | `LOCALSTACK_VOLUME_DIR` | `./volume` | Host directory mounted at `/var/lib/localstack`. Keep it across recreations. |
 | `LOCALSTACK_DOCKER_NAME` | `nimbora-community` | Compose container name. Changing it leaves the port mappings unchanged. |
 | `DISABLE_EVENTS` | `1` | Disable built-in event reporting. Other network requests can still occur. |
@@ -58,8 +58,10 @@ still need protected storage.
 | `MANUAL` | Only on an explicit flush | A normal stop also discards unflushed changes. |
 
 These options apply to SSM, Secrets Manager, SQS and SNS, plus [IAM](iam-persistence.md), [Lambda](lambda-persistence.md) and [CloudFormation and Logs](stack-and-log-persistence.md). They also cover [EventBridge, Step Functions and API Gateway](workflow-persistence.md).
-In 4.19.0 they also apply to [KMS](kms-persistence.md) with a snapshot key
-and to [Route 53 and SES](dns-email-persistence.md). S3 saves
+They cover [KMS](kms-persistence.md) with a snapshot key, [Route 53 and SES](dns-email-persistence.md),
+[Scheduler](scheduler-persistence.md), [CloudWatch alarms and history](cloudwatch-persistence.md),
+[EC2 networking](ec2-persistence.md) and [Kinesis](kinesis-persistence.md) with `KINESIS_PERSISTENCE` enabled.
+CloudWatch metric samples use a separate unencrypted SQLite file. S3 saves
 synchronously. DynamoDB Local manages its own database and normally writes
 metadata synchronously. Avoid MANUAL when relying on DynamoDB persistence.
 It uses a temporary database location and skips automatic metadata storage.

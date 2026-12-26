@@ -90,6 +90,10 @@ _SNAPSHOTS = {
     "kms/state.json",
     "route53/state.json",
     "ses/state.json",
+    "scheduler/state.json",
+    "cloudwatch/state.json",
+    "ec2/state.json",
+    "kinesis/state.json",
 }
 
 
@@ -153,12 +157,25 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                 state = JsonSnapshot(root / name).verify_copy()
                 if name == "lambda/state.json":
                     archives = _lambda_archives(state)
-                elif name in {"route53/state.json", "ses/state.json"}:
+                elif name in {
+                    "route53/state.json",
+                    "ses/state.json",
+                    "scheduler/state.json",
+                    "ec2/state.json",
+                }:
                     # Reconstruct in isolation to check the serialized models without changing live state.
                     if name == "route53/state.json":
                         from moto.route53.models import Route53Backend as Backend
 
                         from localstack.services.route53.persistence import load_backend
+                    elif name == "ec2/state.json":
+                        from moto.ec2.models import EC2Backend as Backend
+
+                        from localstack.services.ec2.persistence import load_backend
+                    elif name == "scheduler/state.json":
+                        from moto.scheduler.models import EventBridgeSchedulerBackend as Backend
+
+                        from localstack.services.scheduler.persistence import load_backend
                     else:
                         from moto.ses.models import SESBackend as Backend
 
@@ -167,12 +184,19 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                     for account, regions in state.items():
                         for region, data in regions.items():
                             load_backend(Backend(region, account), data)
-                elif name == "kms/state.json":
-                    from localstack.services.kms.persistence import validate_store
+                elif name in {"kms/state.json", "cloudwatch/state.json"}:
+                    if name == "kms/state.json":
+                        from localstack.services.kms.persistence import validate_store
+                    else:
+                        from localstack.services.cloudwatch.persistence import validate_store
 
                     for account, regions in state.items():
                         for region, data in regions.items():
                             validate_store(data, account, region)
+                elif name == "kinesis/state.json":
+                    from localstack.services.kinesis.persistence import validate_state
+
+                    validate_state(state)
                 elif name == "cloudformation/state.json":
                     _check_stacks(state)
                 elif name in {
@@ -200,13 +224,24 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                 ) from exc
             except (TypeError, KeyError, AttributeError) as exc:
                 raise SnapshotCorrupt("Invalid snapshot metadata") from exc
-        if name.startswith("dynamodb/") and name.endswith(".db"):
+        if name == "cloudwatch/metrics.db" or (
+            name.startswith("dynamodb/") and name.endswith(".db")
+        ):
+            service = "CloudWatch" if name == "cloudwatch/metrics.db" else "DynamoDB"
             if not (root / name).stat().st_size:
-                raise sqlite3.DatabaseError("Empty DynamoDB database")
+                raise sqlite3.DatabaseError(f"Empty {service} database")
             uri = (root / name).resolve().as_uri() + "?immutable=1"
             with closing(sqlite3.connect(uri, uri=True)) as database:
                 if database.execute("PRAGMA quick_check").fetchall() != [("ok",)]:
-                    raise sqlite3.DatabaseError("DynamoDB database integrity check failed")
+                    raise sqlite3.DatabaseError(f"{service} database integrity check failed")
+                if service == "CloudWatch":
+                    for table, columns in (
+                        ("SINGLE_METRICS", "value"),
+                        ("AGGREGATED_METRICS", "sample_count, sum, min, max"),
+                    ):
+                        database.execute(
+                            f"SELECT account_id, region, metric_name, namespace, timestamp, dimensions, unit, storage_resolution, {columns} FROM {table} LIMIT 0"
+                        )
 
     if archives:
         raise SnapshotCorrupt("Missing Lambda deployment package in S3")

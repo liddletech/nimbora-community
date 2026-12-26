@@ -8,11 +8,11 @@ If you set `SERVICES`, include the services that own your stack resources.
 
 ## Verify a restart
 
-After [building the image](../README.md#test-4190-locally), run these
+After [building the image](../README.md#test-4200-locally), run these
 commands from the repository root. Both tests use temporary volumes.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0
 unset SEED_IMAGE ALPHA_IMAGE SEED_ENCRYPTED EXPECTED_RUNTIME_VERSION
 bash scripts/test_persistence.sh
 ```
@@ -67,6 +67,10 @@ services own the actual resources. Restore the entire volume together.
   If an alias has moved to a different key, restore its original target
   before retrying the operation. The test checks that deletion stops before
   scheduling the original key for deletion, then restores the alias and retries.
+  Version 4.20.0 checks [Scheduler](scheduler-persistence.md) group, schedule and target ARNs,
+  [CloudWatch](cloudwatch-persistence.md) metric alarm names and ARNs,
+  [EC2](ec2-persistence.md) network IDs and parent VPC references, and
+  [Kinesis](kinesis-persistence.md) stream references.
   Other types may retain metadata without a matching persisted resource.
   Pending change sets, StackSets, standalone macros and the legacy engine
   are outside this release. Create a new change set after restarting.

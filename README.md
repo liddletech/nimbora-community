@@ -6,12 +6,14 @@ Nimbora-Community is an independently maintained fork of
 [LocalStack Community Edition](https://github.com/localstack/localstack)
 based on version 4.14.0. It runs AWS-compatible services in Docker for
 local development, integration testing and CI. Built-in persistence lets
-you reuse test data across container restarts. Version 4.19.0 adds [encrypted KMS persistence](docs/kms-persistence.md)
-and [Route 53 and SES persistence](docs/dns-email-persistence.md).
+you reuse test data across container restarts. Version 4.20.0 brings the total to **20 persistent services**.
+It adds [EventBridge Scheduler](docs/scheduler-persistence.md),
+[CloudWatch alarms and metrics](docs/cloudwatch-persistence.md),
+[EC2 networking](docs/ec2-persistence.md) and [Kinesis Data Streams](docs/kinesis-persistence.md).
 
 LiddleTech maintains this fork independently of the upstream LocalStack project.
 
-## Persistence in 4.19.0
+## Persistence in 4.20.0
 
 Nimbora-Community can preserve [SSM parameters](docs/ssm-persistence.md), [DynamoDB tables](docs/dynamodb-persistence.md), [S3 buckets and objects](docs/s3-persistence.md), [Secrets Manager secrets](docs/secretsmanager-persistence.md), and [SQS queues and SNS topics](docs/messaging-persistence.md) across container restarts.
 
@@ -46,7 +48,7 @@ before starting the new image.
 ```bash
 git clone https://github.com/liddletech/nimbora-community.git
 cd nimbora-community
-docker pull liddletech/nimbora-community:4.19.0
+docker pull liddletech/nimbora-community:4.20.0
 ```
 
 Create a `.env` file in the repository root with the following settings.
@@ -54,36 +56,38 @@ If the file already exists, update the matching entries and keep your
 existing volume path.
 
 ```dotenv
-LOCALSTACK_IMAGE=liddletech/nimbora-community:4.19.0
+LOCALSTACK_IMAGE=liddletech/nimbora-community:4.20.0
 PERSISTENCE=1
 LOCALSTACK_VOLUME_DIR=./volume
 ```
 
 Run `docker compose config --images` and confirm it prints
-`liddletech/nimbora-community:4.19.0`. Exported shell variables override values in `.env`.
+`liddletech/nimbora-community:4.20.0`. Exported shell variables override values in `.env`.
 
-### Test 4.19.0 locally
+### Test 4.20.0 locally
 
-Build from the repository root to run the [16-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
+The recovery test updates and deletes a restored CloudFormation stack spanning all four new services.
+
+Build from the repository root to run the [20-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
 These tests use disposable volumes and a temporary encryption key.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0
 docker build -t "$LOCALSTACK_IMAGE" .
 bash scripts/test_runtime_dependencies.sh
+bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
 See the [release checks](docs/CONTRIBUTING.md#release-checks) for upgrades
-from 4.19.0 and the prereleases. Unset `LOCALSTACK_IMAGE` before using
+from 4.19.0 and the 4.20.0 prereleases. Unset `LOCALSTACK_IMAGE` before using
 the published image in Compose.
 
-Follow the quickstart below. The image reports the Python package version `4.19.0`
-at `/_localstack/health` and distribution details at `/_localstack/info`.
+Check the runtime version (`4.20.0`) at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).
 
-4.19.0 uses the first eligible system DNS resolver without a startup probe.
+The container uses the first eligible system DNS resolver without a startup probe.
 Set `DNS_SERVER` to choose a specific upstream, or `DNS_VERIFICATION_DOMAIN`
 to check discovered resolvers against a domain you control. With no upstream,
 the built-in DNS server can still resolve `localhost.localstack.cloud` and its
@@ -137,7 +141,7 @@ Upstream LocalStack UI clients include the following.
 
 ## Releases
 
-See the [4.19.0 release notes](CHANGELOG.md#4190), [GitHub releases](https://github.com/liddletech/nimbora-community/releases) and [next release roadmap](ROADMAP.md).
+See the [4.20.0 release notes](CHANGELOG.md#4200), [GitHub releases](https://github.com/liddletech/nimbora-community/releases) and [release roadmap](ROADMAP.md).
 
 ## Contributing
 

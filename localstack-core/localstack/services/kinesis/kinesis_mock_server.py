@@ -86,7 +86,9 @@ class KinesisMockServer(Server):
             env_vars["SHOULD_PERSIST_DATA"] = "true"
             env_vars["PERSIST_PATH"] = self._data_dir
             env_vars["PERSIST_FILE_NAME"] = self._data_filename
-            env_vars["PERSIST_INTERVAL"] = config.KINESIS_MOCK_PERSIST_INTERVAL
+            env_vars["PERSIST_INTERVAL"] = (
+                "100ms" if config.PERSISTENCE else config.KINESIS_MOCK_PERSIST_INTERVAL
+            )
 
         env_vars["LOG_LEVEL"] = self._log_level
 
@@ -149,6 +151,7 @@ class KinesisServerManager:
     def __init__(self):
         self._lock = threading.RLock()
         self._servers: dict[str, KinesisMockServer] = {}
+        self.workspace = None
 
     def get_server_for_account(self, account_id: str) -> KinesisMockServer:
         if account_id in self._servers:
@@ -183,7 +186,9 @@ class KinesisServerManager:
         port = get_free_tcp_port()
 
         # kinesis-mock stores state in json files <account_id>.json, so we can dump everything into `kinesis/`
-        persist_path = os.path.join(config.dirs.data, "kinesis")
+        persist_path = (
+            self.workspace.name if self.workspace else os.path.join(config.dirs.data, "kinesis")
+        )
         mkdir(persist_path)
         if config.KINESIS_MOCK_LOG_LEVEL:
             log_level = config.KINESIS_MOCK_LOG_LEVEL.upper()

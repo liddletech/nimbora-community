@@ -9,9 +9,8 @@ Persistence defaults to off.
 
 ## Persistence support
 
-Version 4.19.0 adds
-[encrypted KMS persistence](kms-persistence.md) and [Route 53 and SES](dns-email-persistence.md) for a total of 16.
-KMS requires a snapshot key to persist data.
+Version 4.20.0 supports **20 persistent services**. KMS requires a snapshot key.
+The first 16 services also support recovery from 4.19.0.
 
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
 | --- | --- | --- | --- | --- |
@@ -32,9 +31,20 @@ KMS requires a snapshot key to persist data.
 | [Route 53](dns-email-persistence.md) | Hosted zones, record sets and tags | Entire snapshot | Configurable | Yes |
 | [SES](dns-email-persistence.md) | Verified identities, templates and configuration sets | Entire snapshot | Configurable | Yes |
 
+### New in 4.20.0
+
+These four services support configurable save strategies and scheduled backups.
+
+| Service | What survives a restart | Encryption and limits |
+| --- | --- | --- |
+| [EventBridge Scheduler](scheduler-persistence.md) | Groups, schedules, time zones and target configuration | JSON snapshot. Missed invocations are not replayed. |
+| [CloudWatch](cloudwatch-persistence.md) | Metric and composite alarms, transitions and metric samples | JSON encryption covers alarms and history. Protect the SQLite metrics file separately. |
+| [EC2 networking](ec2-persistence.md) | VPCs, subnets, security groups, routes, gateways, NAT dependencies and network ACLs | JSON snapshot. Instances and standalone network interfaces are excluded. |
+| [Kinesis Data Streams](kinesis-persistence.md) | Streams, tags, shards and retained records with original sequence numbers | JSON snapshot. Temporary working files and legacy account files remain plaintext. Use fresh iterators. |
+
 **Use ON_REQUEST for immediate saves.** MANUAL disables automatic
 DynamoDB metadata persistence. Backups include only data already on disk.
-Protect S3 object bodies, DynamoDB files and backups with encrypted storage.
+Protect S3 object bodies, DynamoDB files, CloudWatch metrics, legacy Kinesis files and backups with encrypted storage.
 Use synthetic development data and one running instance per volume.
 
 ## Build and upgrade
@@ -44,11 +54,11 @@ and curl. The monitoring examples use jq. Keep your existing
 `LOCALSTACK_VOLUME_DIR` setting (default `./volume`) when upgrading.
 
 ```sh
-docker pull liddletech/nimbora-community:4.19.0
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.19.0 PERSISTENCE=1
+docker pull liddletech/nimbora-community:4.20.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.20.0 PERSISTENCE=1
 ```
 
-4.19.0 reads snapshots from 4.18.0. Keep your existing
+4.20.0 reads snapshots from 4.19.0. Keep your existing
 save strategy, backup settings and encryption key when upgrading.
 Your running container keeps its current
 image until you recreate it.
@@ -65,17 +75,18 @@ curl -fsS -X POST http://localhost:4566/_localstack/persistence/flush
 curl -fsS http://localhost:4566/_localstack/persistence | jq .pending
 ```
 
-Stop the current container and take an offline backup before starting 4.19.0.
-The helper runs the selected image without starting the emulator.
+Stop the current container and take an offline backup before starting 4.20.0.
+Run the helper with the original image. This example assumes you're upgrading
+from 4.19.0. Substitute your current tag if different.
 
 ```sh
 docker compose stop localstack
 state_tool() {
-  docker compose run --rm --no-deps -T --entrypoint /opt/code/localstack/.venv/bin/python \
+  LOCALSTACK_IMAGE=liddletech/nimbora-community:4.19.0 docker compose run --rm --no-deps -T --entrypoint /opt/code/localstack/.venv/bin/python \
     localstack -m localstack.state.backup "$@"
 }
-state_tool backup /var/lib/localstack/state /var/lib/localstack/backups/before-4.19.0
-state_tool verify /var/lib/localstack/backups/before-4.19.0
+state_tool backup /var/lib/localstack/state /var/lib/localstack/backups/before-4.20.0
+state_tool verify /var/lib/localstack/backups/before-4.20.0
 ```
 
 Check that both commands succeed before continuing. Use a fresh backup
@@ -98,7 +109,7 @@ export COMPOSE_FILE=docker-compose.yml:docker-compose.encrypted.yml
 
 Keep these exports for every subsequent launch. Each service upgrades its
 JSON snapshots and mirrors on load. Existing plaintext backups, S3 object
-bodies and native DynamoDB database files remain outside this encryption.
+bodies, native DynamoDB database files, CloudWatch metrics and Kinesis working files remain outside this encryption.
 Use encrypted storage for the whole volume and backups. Losing the key makes
 encrypted snapshots unreadable. For rollback, use the original image and a fresh volume restored from the
 pre-upgrade backup. Keep the original encryption settings.
@@ -108,7 +119,8 @@ pre-upgrade backup. Keep the original encryption settings.
 The example below changes the default save policy for the current shell.
 Skip it to keep synchronous writes.
 
-The following options apply to SSM, Secrets Manager, SQS and SNS, plus IAM, Lambda, CloudFormation, Logs, EventBridge, Step Functions and API Gateway. Version 4.19.0 also supports them for KMS, Route 53 and SES.
+The following options apply to all supported services except S3 and DynamoDB.
+See the [save strategy details](persistence-configuration.md) for storage exceptions.
 Set them before recreating the container. Leave PERSISTENCE=1 enabled.
 
 | SNAPSHOT_SAVE_STRATEGY | When pending changes reach disk |
@@ -156,7 +168,7 @@ curl -fsS http://localhost:4566/_localstack/health | jq .version
 curl -fsS http://localhost:4566/_localstack/persistence
 ```
 
-Check that the health endpoint reports `4.19.0`. The persistence
+Check that the health endpoint reports `4.20.0`. The persistence
 endpoint reports whether persistence is enabled and a key path is
 configured. Snapshot counters reset at process start and appear after the
 first event. Services normally load on first use. Check recoveries,
@@ -182,8 +194,7 @@ curl -fsS http://localhost:4566/_localstack/persistence |
   jq '.services | to_entries | sort_by(.value.disk_bytes) | reverse | map({service: .key, bytes: .value.disk_bytes})'
 ```
 
-The `services` section always includes SSM, Secrets Manager, DynamoDB, S3,
-SQS and SNS. It also includes IAM, Lambda, CloudFormation, Logs, EventBridge, Step Functions and API Gateway. In 4.19.0, `kms`, `route53` and `ses` bring the count to 16.
+The `services` section lists all 20 services in the [support matrix](#persistence-support).
 A service entry alone does not confirm that any data has been saved. Check
 `saves` and `disk_bytes` after writing and flushing. The `snapshots` section
 reports aggregate activity.
@@ -194,8 +205,8 @@ reports aggregate activity.
 | `save_errors`, `load_errors` | Failed snapshot writes and reads |
 | `recoveries`, `mirror_repairs`, `upgrades` | Restored primaries, repaired mirrors and upgraded snapshots |
 | `last_save_at`, `last_save_ms` | UTC completion time and duration of the last successful JSON write |
-| `last_error`, `last_error_at` | 4.19.0 records the most recent failed operation (`load` or `save`) and UTC time, even after later success |
-| `last_recovery_at` | 4.19.0 records the last successful recovery from a mirror in UTC |
+| `last_error`, `last_error_at` | Records the most recent failed operation (`load` or `save`) and UTC time, even after later success |
+| `last_recovery_at` | Records the last successful recovery from a mirror in UTC |
 | `last_snapshot_bytes` | Size of the last primary JSON file written, excluding its mirror |
 | `pending` | A deferred revision is waiting to be flushed |
 | `disk_bytes` | Sum of regular file sizes in the service state directory, including mirrors, S3 objects and DynamoDB databases |
@@ -209,14 +220,14 @@ large volumes. Sizes exclude backups and symlinks, can change during a scan
 and are null if a directory cannot be read. With persistence disabled,
 the endpoint skips the scan and reports zero bytes.
 
-## Strict verification in 4.19.0
+## Strict verification in 4.20.0
 
 Scheduled backups automatically use strict checks before publishing a
 new copy or pruning older ones. For offline operations, opt in with
 `--strict`. Without it, the original inventory and SHA-256 checks still
 work for legacy backups and encrypted files without a key.
 
-Use the [4.19.0 image](../README.md#install) and select
+Use the [4.20.0 image](../README.md#install) and select
 the volume to back up. Pause writers, wait for stack operations, flush
 pending changes, then stop the service. Use a new backup name and an empty
 restore directory. For encrypted snapshots, export the original
@@ -224,7 +235,7 @@ restore directory. For encrypted snapshots, export the original
 shown in the comment.
 
 ```bash
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.19.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.20.0
 compose_files=(-f docker-compose.yml)
 # For encrypted data, also run the following line.
 # compose_files+=(-f docker-compose.encrypted.yml)
@@ -259,8 +270,13 @@ backup for recovery. Verification never repairs the source.
 When verifying a 4.19.0 backup, use the matching 4.19.0 image and the
 original snapshot key. Its strict checks also validate KMS key identities
 and alias targets and reconstruct Route 53 and SES configuration in isolation.
-For rollback to 4.18.0, restore the pre-upgrade backup with the original
-image and key into a fresh volume.
+For 4.20.0 backups, use the 4.20.0 image for strict verification. It also
+checks Scheduler targets, CloudWatch alarms and the metrics database,
+EC2 network dependencies and Kinesis shard and record structure.
+To roll back from 4.20.0 to 4.19.0, restore the backup taken **before**
+the upgrade with the 4.19.0 image and original key into a fresh volume.
+Keep the 4.20.0 volume separate. Changes made after the backup will be
+absent from the restored volume.
 
 A successful check cannot prove a service directory was never lost or
 guarantee a single point in time across services. Keep an independent
@@ -270,7 +286,7 @@ backup and verify the restored application.
 
 Automatic backups are disabled by default. To take a full copy every hour
 and keep the five most recent automatic copies, set these values before
-starting Compose with the 4.19.0 image.
+starting Compose with the 4.20.0 image.
 
 ```sh
 export PERSISTENCE=1
@@ -291,8 +307,8 @@ docker compose exec localstack ls -lt /var/lib/localstack/backups/scheduled
 ```
 
 The status reports the latest published name and failure count for this
-process. 4.19.0 also reports UTC `last_success_at`, `last_failure_at` and a
-[redacted error category](persistence-troubleshooting.md#backup-diagnostics-in-4190).
+process. The endpoint also reports UTC `last_success_at`, `last_failure_at` and a
+[redacted error category](persistence-troubleshooting.md#backup-diagnostics-in-4200).
 Successful publication clears the error category and retains the history. The directory appears on the first backup attempt. Each successful
 run creates a UTC timestamped directory under
 `/var/lib/localstack/backups/scheduled/` and then prunes older automatic
@@ -314,28 +330,27 @@ services. For a coordinated backup, pause writes, flush pending state, stop
 the container and use the offline backup command above.
 
 To restore, stop the container and use the fresh-volume instructions below,
-replacing `/var/lib/localstack/backups/before-4.19.0` with the full path of
+replacing `/var/lib/localstack/backups/before-4.20.0` with the full path of
 the chosen scheduled directory. Keep the same key for encrypted snapshots.
 
 ## Restore to a fresh volume
 
 Stop LocalStack first. Select a new, unused destination directory and
 retain the original volume until you have checked the restored resources.
-The restore command verifies the backup before copying it. For this stable example, use 4.19.0 for
-the restore command even if the previous image lacks a backup tool. For
-rollback, switch to the original image and encryption settings **after**
-restoring the files and **before** starting the container. Writes made
+The restore command verifies the backup before copying it. Use the image that made the backup.
+For rollback to 4.19.0, select the previous image and the original encryption settings before restoring.
+Writes made
 since the backup remain on the original volume.
 
 ```sh
 docker compose stop localstack
 mkdir -m 700 restored-volume
+# For a pre-upgrade backup created with 4.19.0, uncomment this line.
+# export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.19.0
 docker compose run --rm --no-deps -T -v "$PWD/restored-volume:/restore" \
   --entrypoint /opt/code/localstack/.venv/bin/python localstack \
-  -m localstack.state.backup restore /var/lib/localstack/backups/before-4.19.0 /restore/state
+  -m localstack.state.backup restore /var/lib/localstack/backups/before-4.20.0 /restore/state
 export LOCALSTACK_VOLUME_DIR="$PWD/restored-volume"
-# For a rollback to 4.18.0, uncomment the next line before starting.
-# export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.18.0
 docker compose up -d --wait --force-recreate
 ```
 
@@ -359,31 +374,44 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building the image](../README.md#test-4190-locally).
+Run from the repository root after [building the image](../README.md#test-4200-locally).
+The disabled check creates resources in Scheduler, CloudWatch, EC2 and
+Kinesis, recreates the container with the same disposable volume and
+verifies that the resources are gone. The next check enables persistence.
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.19.0
+export LOCALSTACK_IMAGE=nimbora-community:4.20.0
+bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
 The upgrade test seeds ten services on 4.17.0, thirteen on 4.18.0 and
-4.19.0-alpha.1, fourteen on alpha.2 and all sixteen on alpha.3, beta.1 and RC.1.
-Each command creates new test data. The encrypted cases use the
+4.19.0-alpha.1, fourteen on alpha.2 and all sixteen on alpha.3, beta.1, RC.1, stable 4.19.0 and 4.20.0-alpha.1.
+In 4.20.0, Alpha.2 seeds 17 services, Alpha.3 seeds 18 and Alpha.4 through Alpha.6 seed 19. Alpha.7, Beta.1 and RC.1 seed all 20. Each command creates new test data. The encrypted cases use the
 same disposable key before and after upgrading.
 
 ```sh
-for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3 4.19.0-beta.1 4.19.0-rc.1; do
+for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3 4.19.0-beta.1 4.19.0-rc.1 4.19.0 4.20.0-alpha.1 4.20.0-alpha.2 4.20.0-alpha.3 4.20.0-alpha.4 4.20.0-alpha.5 4.20.0-alpha.6 4.20.0-alpha.7 4.20.0-beta.1 4.20.0-rc.1; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
 ```
 
+The recovery test creates a CloudFormation stack with a schedule group, a VPC and
+route table, a Kinesis stream, a CloudWatch alarm referencing that stream,
+and an SSM parameter. After backup recovery the test updates the parameter
+and compares physical IDs and record contents. It forces a restart, verifies
+the update, deletes the stack and checks each service for leftover resources
+after another restart. The final message is `PASS all twenty services`.
+The rollback count reflects the source version. Expect 16 encrypted
+services for 4.19.0 and 20 for Alpha.7, Beta.1 or RC.1.
+
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
-recovery for 16 services. The plaintext test starts with six services. Each path adds any remaining
+recovery for 20 services on 4.20.0. The plaintext test starts with six services. Each path adds any remaining
 services after upgrade and checks the original data again after rollback. The [stack and log checks](stack-and-log-persistence.md)
 verify restored references and deletion. The test also checks independent KMS aliases,
-SSM parameters and SES templates with matching names in two accounts and two
+SSM parameters, SES templates and schedules with matching names in two accounts and two
 regions. It damages a disposable backup and verifies that restore leaves the
 destination available for the intact copy. The test waits for 64 concurrent SSM writes to
 succeed and kills its own container while another parameter is being updated.

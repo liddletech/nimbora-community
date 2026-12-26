@@ -16,7 +16,7 @@ def overview(monkeypatch):
     monkeypatch.setitem(publish.__globals__, "hub", hub)
     monkeypatch.setitem(publish.__globals__, "sleep", lambda _: None)
     monkeypatch.setenv("DOCKERHUB_USERNAME", "test")
-    monkeypatch.setenv("DOCKERHUB_TOKEN", "dummy")
+    monkeypatch.setenv("DOCKERHUB_OVERVIEW_TOKEN", "dummy")
     return publish, hub
 
 
@@ -71,6 +71,11 @@ def test_overview_verifies_public_readback(overview, visible):
     else:
         with pytest.raises(RuntimeError, match="readback"):
             publish("v4.19.0", DIGEST, "new")
+    assert hub.call_args_list[3].args == (
+        "POST",
+        "/v2/auth/token",
+        {"identifier": "test", "secret": "dummy"},
+    )
     patches = [c for c in hub.call_args_list if c.args[0] == "PATCH"]
     assert len(patches) == 1
     assert patches[0].args[1:] == (
@@ -95,3 +100,23 @@ def test_retry_after_lost_patch_response_only_reads_public_state(overview):
         publish("v4.19.0", DIGEST, "current")
     publish("v4.19.0", DIGEST, "current")
     assert sum(call.args[0] == "PATCH" for call in hub.call_args_list) == 1
+
+
+def test_docker_tokens_are_separate():
+    jobs = yaml.safe_load((ROOT / ".github/workflows/release.yml").read_text())["jobs"]
+    for name, key in (("overview", "DOCKERHUB_OVERVIEW_TOKEN"), ("publish", "DOCKERHUB_TOKEN")):
+        bindings = [step["env"][key] for step in jobs[name]["steps"] if key in step.get("env", {})]
+        assert bindings == ["${{ secrets." + key + " }}"]
+
+    assert "secrets.DOCKERHUB_TOKEN" not in str(jobs["overview"])
+    assert "secrets.DOCKERHUB_OVERVIEW_TOKEN" not in str(jobs["publish"])
+
+
+def test_missing_overview_token_never_uses_image_token(overview, monkeypatch):
+    publish, hub = overview
+    monkeypatch.setenv("DOCKERHUB_TOKEN", "image-only")
+    monkeypatch.setenv("DOCKERHUB_OVERVIEW_TOKEN", "")
+    hub.side_effect = [{"digest": DIGEST}, {"digest": DIGEST}, {"full_description": "old"}]
+    with pytest.raises(RuntimeError, match="DOCKERHUB_OVERVIEW_TOKEN"):
+        publish("v4.19.0", DIGEST, "new")
+    assert hub.call_count == 3

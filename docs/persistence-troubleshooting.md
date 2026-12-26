@@ -2,7 +2,7 @@
 
 [Configuration](persistence-configuration.md) · [Recovery and restore](persistence.md#restore-to-a-fresh-volume)
 
-## Backup diagnostics in 4.19.0
+## Backup diagnostics in 4.20.0
 
 ```bash
 curl -fsS http://localhost:4566/_localstack/persistence | jq '.backups'
@@ -24,7 +24,7 @@ Service diagnostics also record the most recent load or save error time
 (`last_error_at`) and mirror recovery time (`last_recovery_at`). These
 timestamps describe events during the current process. For legacy plaintext
 snapshots, complete migration with the intended key before running
-[strict verification](persistence.md#strict-verification-in-4190).
+[strict verification](persistence.md#strict-verification-in-4200).
 
 ## Start with the running container
 
@@ -41,11 +41,11 @@ curl -fsS http://localhost:4566/_localstack/persistence | jq .
 ```
 
 The first command shows the configured image. The second shows the
-container actually created. The health endpoint should report `4.19.0`.
+container actually created. The health endpoint should report `4.20.0`.
 The persistence endpoint reports runtime counters. It does not verify
 the entire volume.
 
-## Missing keys, DNS answers or templates in 4.19.0
+## Missing keys, DNS answers or templates in 4.20.0
 
 - For [KMS](kms-persistence.md), check that the original 32-byte snapshot key
   is mounted at `PERSISTENCE_KEY_FILE`. Preserve the volume and both snapshot
@@ -57,6 +57,44 @@ the entire volume.
 - For [SES](dns-email-persistence.md), list templates in the original account
   and region with the SES v1 client. Use `test-render-template` with the
   expected template data to check rendering independently of message delivery.
+
+## Missing schedules or alarm notifications in 4.20.0
+
+- For [Scheduler](scheduler-persistence.md) on 4.20.0-alpha.2 or later, use
+  `awslocal scheduler get-schedule --group-name GROUP --name NAME` with the
+  original account and region. Check the target ARN and enabled state. A
+  missed invocation during downtime is not replayed on restore.
+- For [CloudWatch metric alarms](cloudwatch-persistence.md) on Alpha.3,
+  use `awslocal cloudwatch describe-alarms --alarm-names NAME` and check
+  `ActionsEnabled`, `StateValue` and `AlarmActions`. A restored alarm that
+  stays in ALARM does not resend its previous notification. Check the metric
+  dimensions, evaluation period and SNS subscription before testing a new transition.
+
+- On Alpha.5, check the composite rule with
+  `awslocal cloudwatch describe-alarms --alarm-types CompositeAlarm`.
+  Confirm that each child ARN exists in the same account and region.
+  Use `awslocal cloudwatch describe-alarm-history --alarm-name NAME`
+  to check transitions. If metric samples are missing, verify that
+  `cloudwatch/metrics.db` was restored with the snapshot.
+
+## Missing Kinesis records after restart
+
+Use [Alpha.7 or later](kinesis-persistence.md) with the original account,
+region and volume. Check `KINESIS_PERSISTENCE`, then call
+`awslocal kinesis describe-stream --stream-name NAME`. Check retention
+and obtain a new iterator for each shard, including closed parents.
+An iterator starting at `LATEST` will skip existing records.
+
+## Missing EC2 resources after restart
+
+Starting with 4.20.0-alpha.4, check the original account, region and volume. Compare
+`awslocal ec2 describe-vpcs` and `awslocal ec2 describe-subnets` with the
+saved IDs. Use `awslocal ec2 describe-security-group-rules` for rule IDs.
+[EC2 network recovery](ec2-persistence.md) rebuilds local routes and default
+ACL entries. For custom routing, use Alpha.6 or later and compare
+`awslocal ec2 describe-route-tables`, `awslocal ec2 describe-nat-gateways`
+and `awslocal ec2 describe-network-acls` with your saved IDs.
+Alpha.4 and Alpha.5 snapshots did not record custom routing.
 
 ## Empty response, HTTP 404 or connection refused
 

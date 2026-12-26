@@ -1,5 +1,42 @@
 # Nimbora-Community roadmap
 
+## 4.20.0 — Infrastructure and automation persistence
+
+Version 4.20.0 adds four services to the 16 in 4.19.0.
+See the [support matrix](docs/persistence.md#persistence-support) for storage limits.
+Linux AMD64 remains the supported platform. [Multi-architecture builds](#backlog) are deferred.
+After publication, verify the release assets, Docker Hub overview and matching
+`latest` digest before creating `release/4.21.0` from `v4.20.0` for Dependabot.
+
+| Milestone | Deliverable | How to verify |
+| --- | --- | --- |
+| Alpha.1 | Separate [Docker Hub credentials](docs/RELEASING.md#docker-hub-overview) for image and overview publication. | Check that a missing overview token blocks updates without falling back to the image token. |
+| Alpha.2 | EventBridge Scheduler groups, schedules, expressions, time zones, enabled state and target configuration. | Restore a disabled schedule and its SQS target reference. Verify updates and group deletion. Scope covers configuration only, with no replay of missed runs. |
+| Alpha.3 | CloudWatch metric alarm definitions, thresholds, dimensions, action settings and SNS target references. | Restore a disabled action and verify it stays disabled. Test evaluation with fresh data and check for duplicate evaluators or notifications. |
+| Alpha.4 | EC2 networking foundations including VPCs, subnets, security groups, rules and tags. | Preserve IDs, subnet associations and group references. Reconcile default resources without duplicates. Defer custom routes and gateways to Alpha.6. |
+| Alpha.5 | CloudWatch composite alarms, alarm history and metric history, including timestamps, dimensions and units. | Compare historical queries and aggregates across restore. Recover child alarms before evaluating composite rules. Verify a new state transition without replaying old SNS notifications. |
+| Alpha.6 | EC2 route tables, routes, subnet associations, internet gateways, NAT gateways and network ACLs. | Recover gateway attachments, NAT address and interface dependencies, route targets, ACL associations and ordered ingress and egress rules. Check main and default mappings and deletion of a restored network. |
+| Alpha.7 | Kinesis Data Streams, shard topology, retained records, stream settings and tags. | Verify shard relationships after resharding. Use fresh iterators to read records in shard order with original sequence numbers and partition keys. Check retention, then append and read new records after recovery. |
+| Beta.1 | Exercise all 20 services together and check CloudFormation stacks with restored resources. | Upgrade an encrypted 4.19.0 volume, roll back from a pre-upgrade backup and test stack updates and deletion. |
+| RC.1 | Freeze scope and review security, compatibility and documentation. | Verify the service matrix, exclusions, upgrade instructions, image reports and hosted preview. |
+| Stable | Promote the verified release branch to `main` with a merge commit. | Check release assets, matching version and `latest` digests, and the published Docker Hub overview. |
+
+### Persistence acceptance criteria
+
+For each new service, test container recreation, backup and restore, encrypted
+snapshots, account and region isolation, and deletion followed by another
+restart. Verify restored resources through their public APIs. Document any
+unsupported dependencies before counting a service in the support matrix.
+
+- Test consistent backups during writes to the CloudWatch SQLite database and
+  Kinesis native store. Check abrupt restarts and reject incomplete restores.
+  Document which files need volume encryption and test persistence disabled.
+- Verify EC2 networking references across VPCs and subnets without requiring
+  running instances. General instance and standalone interface persistence
+  remain outside this release.
+- Count CloudWatch and EC2 once each across their milestones. Kinesis Data
+  Streams is separate from Firehose, which remains in the backlog.
+
 ## 4.19.0 — Build reliability, release automation and persistence
 
 Develop on `release/4.19.0` from `v4.18.0`. Keep Linux AMD64 as the supported
@@ -56,7 +93,7 @@ and [review documentation before each tag](docs/RELEASING.md#documentation-revie
 - [x] Freeze service behavior and compare [image findings](docs/IMAGE-REPORTS.md#4190-rc1-security-review) with the published beta.1 image.
 - [x] Review the 16-service support matrix, recovery examples and Docker Hub overview. Keep stable installation defaults on 4.18.0.
 - [x] Include beta.1 in the encrypted upgrade and rollback workflow.
-- [x] Verify the hosted release preview at the merged RC commit before tagging. Follow the [promotion checklist](docs/RELEASING.md#4190-promotion-checklist) for stable release preparation.
+- [x] Verify the hosted release preview at the merged RC commit before tagging. The stable release was published from the verified merge commit.
 
 ### Stable promotion
 
@@ -125,7 +162,7 @@ before each milestone tag.
 
 ### CloudFormation persistence acceptance criteria
 
-Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4190) and verifies stack-managed log groups.
+Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4200) and verifies stack-managed log groups.
 See [verification and recovery limits](docs/stack-and-log-persistence.md).
 
 - [x] Define supported stack states and resource types. Preserve stack IDs, templates,
@@ -200,7 +237,7 @@ port 4566, environment variables, volume paths and saved data.
 
 ## Backlog
 
-### 4.20.0 — Multi-architecture support
+### Multi-architecture support — future release
 
 - [ ] Build native Linux ARM64 and AMD64 images with platform-specific runtime checksums.
 - [ ] Run persistence and recovery tests, generate SBOMs and scan each platform.
