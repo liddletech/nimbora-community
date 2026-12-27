@@ -29,6 +29,18 @@ For pull requests (PRs), please stick to the following guidelines:
 
 Please note that by contributing any code or documentation to this repository (by raising PRs, or otherwise) you explicitly agree to the [**Contributor License Agreement**](../.github/CLA.md).
 
+### Persistence for new services
+
+Every new AWS service must ship with persistence in its first release. Include
+the service in the [support matrix](persistence.md#persistence-support) and
+document the state retained, transient data, encryption requirements and limits.
+Keep persistence opt-in through `PERSISTENCE=1`.
+
+Before release, test through the public API that state survives container
+recreation and backup restoration into a fresh volume. Verify updates, deletion
+followed by restart, account and region isolation where applicable, strict backup
+verification, encryption behavior and operation with persistence disabled.
+
 ## Release checks
 
 Pull requests to `main` and `release/*` run lint, unit tests, CODEOWNERS,
@@ -40,34 +52,27 @@ PR checks and manual previews require no publishing credentials. Only
 
 See [image reports](IMAGE-REPORTS.md) for local scans and CI artifacts.
 
-After [building the release image](../README.md#test-4200-locally), run
+After [building the release image](../README.md#test-4210-alpha1-locally), run
 the same Docker checks from the repository root. The script uses disposable
 volumes and does not mount your Compose data directory.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.1
+bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.19.0
-SEED_IMAGE=liddletech/nimbora-community:4.19.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.1
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.2
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.2 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.3
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.3 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.4
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.4 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.5
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.5 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.6
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.6 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.7
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.7 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-beta.1
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-beta.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-rc.1
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-rc.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+# Read the full upgrade list from CI using the project's Python environment.
+(
+  set -e
+  seeds=$(.venv/bin/python -c 'import yaml
+with open(".github/workflows/docker-build.yml") as f:
+    print(*yaml.safe_load(f)["jobs"]["upgrade"]["strategy"]["matrix"]["seed"])')
+  for version in $seeds; do
+    image="liddletech/nimbora-community:$version"
+    docker pull "$image"
+    SEED_IMAGE="$image" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+  done
+)
 ```
 
 For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)

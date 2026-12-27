@@ -86,7 +86,7 @@ def test_preview_tag_matches_docker_workflow_and_runtime():
     release = yaml.load((workflows / "release.yml").read_text(), Loader=yaml.BaseLoader)
     docker = yaml.load((workflows / "docker-build.yml").read_text(), Loader=yaml.BaseLoader)
     tag = release["on"]["workflow_dispatch"]["inputs"]["tag"]["default"]
-    image = docker["jobs"]["persistence"]["env"]["LOCALSTACK_IMAGE"]
+    image = docker["env"]["LOCALSTACK_IMAGE"]
     assert image == f"nimbora-community:{tag.removeprefix('v')}"
     subprocess.run([sys.executable, SCRIPT, tag, "--dockerfile", ROOT / "Dockerfile"], check=True)
 
@@ -124,8 +124,7 @@ def test_prerelease_uses_stable_upgrade_source_and_matching_dependency_branch():
 
     github = ROOT / ".github"
     docker = yaml.safe_load((github / "workflows/docker-build.yml").read_text())
-    job = docker["jobs"]["persistence"]
-    candidate = job["env"]["LOCALSTACK_IMAGE"].split(":")[-1]
+    candidate = docker["env"]["LOCALSTACK_IMAGE"].split(":")[-1]
     if "-" not in candidate:
         pytest.skip("Stable promotion prepares the next dependency branch")
     expected = "release/" + candidate.split("-")[0]
@@ -136,7 +135,7 @@ def test_prerelease_uses_stable_upgrade_source_and_matching_dependency_branch():
     compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
     image = compose["services"]["localstack"]["image"].split(":-")[1].removesuffix("}")
     assert "-" not in image.split(":")[-1]
-    assert any(step.get("env", {}).get("SEED_IMAGE") == image for step in job["steps"])
+    assert image.split(":")[-1] in docker["jobs"]["upgrade"]["strategy"]["matrix"]["seed"]
 
 
 def test_candidate_documentation_matches_release():
@@ -168,8 +167,7 @@ def test_stable_checks_previous_release_and_rc_upgrade():
     import yaml
 
     workflow = yaml.safe_load((ROOT / ".github/workflows/docker-build.yml").read_text())
-    job = workflow["jobs"]["persistence"]
-    version = job["env"]["LOCALSTACK_IMAGE"].split(":")[-1]
+    version = workflow["env"]["LOCALSTACK_IMAGE"].split(":")[-1]
     if "-" in version:
         pytest.skip("Upgrade sources change during prerelease development")
     releases = re.findall(
@@ -179,12 +177,93 @@ def test_stable_checks_previous_release_and_rc_upgrade():
     )
     previous = next(v for v in releases if "-" not in v and v != version)
     candidate = next((v for v in releases if v.startswith(f"{version}-rc.")), None)
-    seeds = {
-        step["env"]["SEED_IMAGE"]
-        for step in job["steps"]
-        if step.get("env", {}).get("SEED_ENCRYPTED") == "1"
-        and "bash scripts/test_persistence.sh" in step["run"]
-    }
-    assert f"liddletech/nimbora-community:{previous}" in seeds
+    seeds = workflow["jobs"]["upgrade"]["strategy"]["matrix"]["seed"]
+    assert previous in seeds
     if candidate:
-        assert f"liddletech/nimbora-community:{candidate}" in seeds
+        assert candidate in seeds
+
+
+def test_parallel_image_checks_preserve_upgrade_coverage():
+    import yaml
+
+    workflow = yaml.safe_load((ROOT / ".github/workflows/docker-build.yml").read_text())
+    jobs = workflow["jobs"]
+    strategy = jobs["upgrade"]["strategy"]
+    assert strategy["fail-fast"] is False
+    assert strategy["max-parallel"] == 4
+    seeds = strategy["matrix"]["seed"]
+    assert len(seeds) == len(set(seeds))
+    assert {
+        "4.19.0",
+        *(f"4.20.0-alpha.{n}" for n in range(1, 8)),
+        "4.20.0-beta.1",
+        "4.20.0-rc.1",
+        "4.20.0",
+    } <= set(seeds)
+    assert jobs["upgrade"]["env"]["SEED_ENCRYPTED"] == "1"
+    assert jobs["upgrade"]["env"]["SEED_IMAGE"] == "liddletech/nimbora-community:${{ matrix.seed }}"
+    assert set(jobs["persistence"]["needs"]) == {"build", "recovery", "upgrade", "scan"}
+    assert jobs["persistence"]["if"] == "always()"
+    for name in ("recovery", "upgrade", "scan"):
+        assert jobs[name]["needs"] == "build"
+        loader = next(
+            s for s in jobs[name]["steps"] if s.get("uses") == "./.github/actions/load-image"
+        )
+        assert loader["with"]["image-id"] == "${{ needs.build.outputs.image_id }}"
+
+
+@pytest.mark.parametrize(
+    "change,expected",
+    [
+        ({}, 0),
+        ({"BUILD": "failure"}, 1),
+        ({"RECOVERY": "cancelled"}, 1),
+        ({"SCAN": "skipped"}, 1),
+        ({"UPGRADE": "failure"}, 1),
+        ({"UPGRADE": "skipped"}, 1),
+        ({"UPGRADE": "skipped", "EXPECTED_UPGRADE": "skipped"}, 0),
+        ({"UPGRADE": "failure", "EXPECTED_UPGRADE": "skipped"}, 1),
+    ],
+)
+def test_persistence_required_check(tmp_path, change, expected):
+    import yaml
+
+    workflow = yaml.safe_load((ROOT / ".github/workflows/docker-build.yml").read_text())
+    step = workflow["jobs"]["persistence"]["steps"][0]
+    env = dict.fromkeys(step["env"], "success")
+    env.update(change, GITHUB_STEP_SUMMARY=str(tmp_path / "summary"))
+    result = subprocess.run(["bash", "-e", "-c", step["run"]], env=env)
+    assert result.returncode == expected
+
+
+@pytest.mark.parametrize("expected_id", ["", "sha256:different", "sha256:built"])
+def test_worker_rejects_missing_or_different_image_id(tmp_path, expected_id):
+    import os
+
+    import yaml
+
+    action = yaml.safe_load((ROOT / ".github/actions/load-image/action.yml").read_text())
+    docker = tmp_path / "docker"
+    docker.write_text(
+        "#!/bin/bash\n"
+        'case "$1" in\n'
+        '  load) test "$3" = "$RUNNER_TEMP/image.tar.gz" ;;\n'
+        '  image) test "$2" = inspect && test "${!#}" = "$LOCALSTACK_IMAGE" && echo sha256:built ;;\n'
+        "  *) exit 1 ;;\n"
+        "esac\n"
+    )
+    docker.chmod(0o755)
+    summary = tmp_path / "summary"
+    env = dict(
+        os.environ,
+        PATH=f"{tmp_path}:{os.environ['PATH']}",
+        RUNNER_TEMP=str(tmp_path),
+        LOCALSTACK_IMAGE="nimbora-community:test",
+        IMAGE_ID=expected_id,
+        GITHUB_STEP_SUMMARY=str(summary),
+    )
+    result = subprocess.run(
+        ["bash", "-eo", "pipefail", "-c", action["runs"]["steps"][-1]["run"]], env=env
+    )
+    assert (result.returncode == 0) == (expected_id == "sha256:built")
+    assert summary.exists() == (result.returncode == 0)
