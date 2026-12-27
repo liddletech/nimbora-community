@@ -1,0 +1,23 @@
+name: Load the Nimbora test image
+description: Verify the image from this workflow run before testing it
+inputs:
+  image-id:
+    description: Docker image ID recorded by the build job
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/download-artifact@v8
+      with:
+        name: release-image
+        path: ${{ runner.temp }}
+    - name: Load and check the image ID
+      shell: bash
+      env:
+        IMAGE_ID: ${{ inputs.image-id }}
+      run: |
+        docker load --input "$RUNNER_TEMP/image.tar.gz"
+        actual=$(docker image inspect --format '{{.Id}}' "$LOCALSTACK_IMAGE")
+        test -n "$IMAGE_ID"
+        test "$actual" = "$IMAGE_ID"
+        echo "Verified $LOCALSTACK_IMAGE ($actual)" >> "$GITHUB_STEP_SUMMARY"

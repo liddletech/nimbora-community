@@ -1,12 +1,108 @@
 # Nimbora-Community roadmap
 
+## 4.21.0 — Service expansion, security and performance
+
+Develop on `release/4.21.0` from `v4.20.0`. Keep Linux AMD64 for this release.
+Target **29 persistent services**, up from 20 in 4.20.0. Five existing services
+gain persistence and four new service APIs ship with persistence from day one.
+The [persistence requirement](docs/CONTRIBUTING.md#persistence-for-new-services)
+applies to every new service in this and future releases.
+DynamoDB Streams counts once for both API support and persistence.
+Lambda event source mappings extend an existing service and do not increase the count.
+
+| Milestone | Work | Acceptance check |
+| --- | --- | --- |
+| Alpha.1 | Speed up CI and release verification | Build once per workflow. Run encrypted upgrades in parallel against the same image. Compare elapsed time and runner minutes with 4.20.0. |
+| Alpha.2 | Reduce high severity findings | Compare image scans with the same database. Verify runtime dependencies, CLI commands and offline startup after each change. |
+| Alpha.3 | Amazon Data Firehose | Persist Direct PUT delivery stream configuration, S3 destinations and tags. Deliver a fresh record after recovery. Exclude in-flight buffers and external delivery. |
+| Alpha.4 | Route 53 Resolver | Restore DNS Firewall domain lists, groups, rules, priorities and VPC associations. Verify references after EC2 recovery. Scope covers configuration only. |
+| Alpha.5 | AWS Certificate Manager (ACM) | Preserve certificate ARNs, metadata, tags and certificate material only with snapshot encryption. Check missing and wrong keys, deletion and absence of plaintext private keys in backups. |
+| Alpha.6 | Lambda event source mappings | Start with SQS. Restore UUIDs, filters, batch settings and enabled state. Reconcile one poller per enabled mapping after queue and function recovery. Test disabled mappings and deletion. |
+| Alpha.7 | DynamoDB Streams | Preserve stream identity, shard relationships, retained records and sequence numbers. Read old and new records with fresh iterators after restart. |
+| Alpha.8 | AWS Config | Restore recorder definitions and recording status, delivery channels and rule definitions. Verify updates and stopped recorders after recovery. |
+| Alpha.9 | Amazon ECR repository API and persistence | Enable repository creation, lookup, deletion, tags, repository policies and lifecycle policies. Verify recovery and CloudFormation repository references. |
+| Alpha.10 | AWS Cloud Map API and persistence | Restore HTTP namespaces, services, registered instances, attributes, custom health status and tags. Verify discovery and deregistration after recovery. |
+| Alpha.11 | AWS AppConfig API and persistence | Restore applications, environments, profiles, hosted configuration versions, tags and basic deployment state. Fetch the active version with a fresh session after restart. |
+| Alpha.12 | Service Quotas API and persistence | List services and default quotas. Retrieve applied quotas and restore local overrides. Verify isolation and reset to defaults after deleting an override and restarting. |
+| Beta.1 | Cross-service recovery | Test all 29 services together. Exercise upgrades from 4.20.0, encrypted rollback, restored stack references and fresh Firehose and Lambda deliveries. |
+| RC.1 | Freeze scope | Check security deltas, CI timings, support matrix, upgrade guide, changelog, README and Docker Hub overview. Run the hosted preview. |
+| Stable | Promote to main | Verify the merge and preview before tagging. Check assets, matching image digests and the public overview. |
+
+### CI measurements and safeguards
+
+The [4.20.0 image job](https://github.com/liddletech/nimbora-community/actions/runs/51989662881/job/160744848489)
+took 37m 03s. The first encrypted upgrade began after 5m 39s. Ten sequential
+upgrade paths occupied most of the remaining time.
+
+- Export one image per run. Check its image ID in each worker and before publication.
+  Run scanning alongside upgrade tests. Keep publication dependent on every required result.
+- Start with four concurrent workers. Compare grouped seeds with one job per seed,
+  including image transfer time, queue delays, runner minutes and artifact storage.
+  Keep the existing required check names and report failures by source version.
+- Cache verified build inputs and Docker layers. Isolate untrusted PR caches from releases.
+  Cancel superseded PR runs without cancelling tag deployments.
+- Measure three comparable full runs. Aim for a median under 15 minutes from dispatch
+  to verification, excluding production approval. Preserve all upgrade and rollback checks.
+
+### Dependency priorities
+
+The [4.20.0 scan](docs/IMAGE-REPORTS.md#4200-security-review) recorded 118 high
+findings. Of the 24 with listed fixes, 21 came from npm’s bundled tar, two from
+docutils and one from pip’s bundled setuptools. Re-scan the published baseline first.
+
+1. Check whether npm and npx are required at runtime. If build-only, keep them in the
+   builder and retain Node.js in the runtime. Otherwise evaluate a compatible npm upgrade.
+2. Review AWS CLI and pip upgrades against their dependency constraints. Avoid forcing
+   incompatible transitive versions. Check the base image for newly available fixes.
+3. Report new, resolved and remaining findings by package and advisory. Keep the
+   existing critical gate, document blocked fixes and avoid suppressing findings.
+
+### Persistence acceptance criteria for 4.21.0
+
+For each addition, test recreation, strict backup verification, fresh-volume restore,
+account and region isolation, updates, deletion followed by restart, and persistence
+disabled. Check encrypted and plaintext behavior explicitly. Update the support
+matrix and service guide with each feature. Keep the original volume for rollback.
+
+### Service boundaries for 4.21.0
+
+Read-only checks against the 4.20.0 image confirmed that DynamoDB Streams
+`ListStreams` and AWS Config `DescribeConfigurationRecorders` respond. ECR
+`DescribeRepositories` returned an unsupported service error.
+
+- **DynamoDB Streams**. Test the default provider and the native v2 provider
+  separately. Reconcile stream state with the restored table. Check expiry,
+  stream disable and re-enable, and deletion. Treat temporary iterators as
+  disposable. Lambda consumer checkpoints and replay guarantees are separate
+  from stream storage. Alpha.6 covers SQS mappings.
+- **AWS Config**. Persist supported Moto configuration through explicit snapshots.
+  Automatic resource discovery, historical timelines and compliance evaluation
+  require additional work beyond restoring definitions.
+- **ECR**. Verify API routing and repository operations before adding snapshots.
+  The existing CloudFormation resource handler needs a working backend.
+  Repository metadata can support infrastructure tests. Docker login, push,
+  pull, image layers and scanning require a separate registry implementation.
+- **Cloud Map**. Start with HTTP namespace discovery. DNS namespaces, DNS
+  registration and automatic container discovery remain future work.
+- **AppConfig**. Support basic hosted configuration delivery. Clients open
+  new sessions after recovery. Defer gradual rollouts and automated rollback.
+- **Service Quotas**. Keep defaults separate from persisted overrides. Document
+  how to set and reset local overrides. Cross-service quota enforcement is deferred.
+
+### Backlog beyond 4.21.0
+
+- **Backup inspection**. Show service inventory, sizes, snapshot versions and key
+  requirements before restore without printing resource values or changing state.
+- **Backup comparison**. Compare two manifests locally to identify changed services
+  and missing files before a rollback.
+- **Stream consumers**. Restore Lambda checkpoints and test replay and duplicate handling.
+
 ## 4.20.0 — Infrastructure and automation persistence
 
 Version 4.20.0 adds four services to the 16 in 4.19.0.
 See the [support matrix](docs/persistence.md#persistence-support) for storage limits.
 Linux AMD64 remains the supported platform. [Multi-architecture builds](#backlog) are deferred.
-After publication, verify the release assets, Docker Hub overview and matching
-`latest` digest before creating `release/4.21.0` from `v4.20.0` for Dependabot.
+The published `v4.20.0` tag is the base for `release/4.21.0`.
 
 | Milestone | Deliverable | How to verify |
 | --- | --- | --- |
@@ -237,7 +333,7 @@ port 4566, environment variables, volume paths and saved data.
 
 ## Backlog
 
-### Multi-architecture support — future release
+### Multi-architecture support — 4.22.0
 
 - [ ] Build native Linux ARM64 and AMD64 images with platform-specific runtime checksums.
 - [ ] Run persistence and recovery tests, generate SBOMs and scan each platform.

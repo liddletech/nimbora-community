@@ -4,6 +4,13 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.21.0-alpha.1
+
+- Build one Docker image per workflow and verify its ID before recovery tests, upgrade tests, scanning and publication.
+- Run up to four encrypted upgrade and rollback checks concurrently. Retain all ten previous paths and add stable 4.20.0.
+- Cache Docker layers on branch builds and keep the required `persistence` check for branch protection.
+- Require persistence for each new service starting with its first release. The stable Compose image remains 4.20.0.
+
 ## 4.20.0
 
 Persistence now covers 20 services. The four additions support scheduled backups and configurable saves.

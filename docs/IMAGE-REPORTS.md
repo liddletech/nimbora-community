@@ -1,6 +1,6 @@
 # Container image reports
 
-The Docker workflow scans the local image that passed its persistence
+The Docker workflow scans the same image used by the parallel persistence
 checks. It runs on pull requests and pushes to `main` and `release/*`,
 version tags starting with `v`, manual dispatch and every Monday at
 06:17 UTC. The weekly build checks installed dependencies against current
@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4200-locally). Then run:
+[build the release image](../README.md#test-4210-alpha1-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.1
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,14 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## 4.21.0-alpha.1 local scan
+
+On December 27, 2026, the local Linux AMD64 Alpha.1 build passed the
+critical severity gate. Trivy reported zero critical, 118 high, 236 medium,
+812 low and 34 unknown findings. Of the high findings, 24 had listed fixes.
+The scan image ID matched the build. Re-scan stable 4.20.0 against the
+same advisory database when comparing dependency changes in Alpha.2.
 
 ## 4.20.0 security review
 

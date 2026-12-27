@@ -66,13 +66,20 @@ Run `docker compose config --images` and confirm it prints
 
 ### Test 4.20.0 locally
 
-The recovery test updates and deletes a restored CloudFormation stack spanning all four new services.
+To build the stable image from a separate `v4.20.0` checkout, run
+`docker build -t nimbora-community:4.20.0 .` there. For this development
+branch, use the Alpha.1 commands below.
+
+### Test 4.21.0-alpha.1 locally
+
+Alpha.1 keeps the 20-service support matrix and runs upgrade checks in parallel in CI.
+The recovery test updates and deletes a restored CloudFormation stack spanning the four services added in 4.20.0.
 
 Build from the repository root to run the [20-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
 These tests use disposable volumes and a temporary encryption key.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.1
 docker build -t "$LOCALSTACK_IMAGE" .
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence_disabled.sh
@@ -80,10 +87,10 @@ bash scripts/test_persistence.sh
 ```
 
 See the [release checks](docs/CONTRIBUTING.md#release-checks) for upgrades
-from 4.19.0 and the 4.20.0 prereleases. Unset `LOCALSTACK_IMAGE` before using
+from 4.19.0, the 4.20.0 prereleases and stable 4.20.0. Unset `LOCALSTACK_IMAGE` before using
 the published image in Compose.
 
-Check the runtime version (`4.20.0`) at `/_localstack/health` and distribution details at `/_localstack/info`.
+Check the runtime version (`4.21.0a1` for Alpha.1, `4.20.0` for stable) at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).
 
