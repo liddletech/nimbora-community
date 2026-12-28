@@ -6,6 +6,15 @@ Keep `KINESIS_PERSISTENCE` enabled (the default). If you set `SERVICES`,
 include `kinesis`. The image bundles the existing Kinesis Mock runtime
 so stream operations work offline.
 
+## Custom Node runtime
+
+Starting with 4.21.0-alpha.2, npm is available only during the image build.
+The default image includes Kinesis Mock 0.5.2. To bundle another compatible
+version, pass `--build-arg KINESIS_MOCK_VERSION=<version>` to `docker build`.
+The resulting image selects that version automatically. A runtime override
+alone cannot install a missing Node package. Test a custom image on a
+disposable volume before upgrading.
+
 ## What survives
 
 Streams retain their ARN, creation time, mode, tags, retention settings,

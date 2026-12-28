@@ -36,11 +36,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4210-alpha1-locally). Then run:
+[build the release image](../README.md#test-4210-alpha2-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.1
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.2
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +55,58 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## Compare two image scans
+
+Use the same Trivy binary and advisory databases for both images. After
+building Alpha.2, run the baseline scan first to refresh the databases.
+Keep the raw reports local.
+
+```bash
+export PATH="$PWD/target/tools:$PATH"
+docker pull liddletech/nimbora-community:4.21.0-alpha.1
+LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0-alpha.1 \
+  bash scripts/scan_image.sh target/security-4210-a2-baseline
+TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE=true \
+  LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.2 \
+  bash scripts/scan_image.sh target/security-4210-a2
+python3 scripts/compare_image_scans.py \
+  target/security-4210-a2-baseline/trivy.json target/security-4210-a2/trivy.json
+```
+
+The comparison counts occurrences by severity, package type, package name
+and advisory ID. A version change counts as retained if the finding remains.
+A severity change moves the occurrence between rows. Review the detailed
+critical and high rows before promotion. The separate release gate still
+requires an inventory and zero critical findings.
+
+## 4.21.0-alpha.2 local scan
+
+On December 27, 2026, the published Linux AMD64 Alpha.1 image and local
+Alpha.2 build were scanned with the same Trivy databases. Docker reported
+1,245 MiB for Alpha.1 and 1,105 MiB for Alpha.2 on the same host. These
+measurements are local image sizes, independent of registry compression.
+
+| Severity | Alpha.1 | Alpha.2 | Removed | Added |
+| --- | ---: | ---: | ---: | ---: |
+| Critical | 0 | 0 | 0 | 0 |
+| High | 118 | 73 | 45 | 0 |
+| Medium | 236 | 165 | 71 | 0 |
+| Low | 812 | 744 | 68 | 0 |
+| Unknown | 34 | 34 | 0 | 0 |
+
+The runtime no longer contains npm’s tar (21 high findings) or promzard
+(one). The other 23 removed high findings were in Git, GnuPG, Perl, the
+GnuTLS variant of libcurl and libexpat1. The build still verifies Node.js
+with GnuPG and installs Kinesis Mock using npm. These counts describe the
+runtime image only.
+
+Three remaining high findings have listed fixes. Both the system AWS CLI
+1.46.3 and application AWS CLI 1.44.49 require docutils 0.18.1 through 0.19.
+Trivy lists 0.23.1. The third finding covers setuptools 70.3.0 bundled in
+pip 26.3.1. Updating standalone setuptools leaves that copy unchanged.
+Recheck upstream constraints before upgrading. The other 70 high findings
+had no listed fix at scan time.
 
 ## 4.21.0-alpha.1 local scan
 

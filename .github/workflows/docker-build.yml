@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  LOCALSTACK_IMAGE: nimbora-community:4.21.0-alpha.1
+  LOCALSTACK_IMAGE: nimbora-community:4.21.0-alpha.2
 
 jobs:
   build:
@@ -88,7 +88,7 @@ jobs:
       - uses: ./.github/actions/load-image
         with:
           image-id: ${{ needs.build.outputs.image_id }}
-      - name: Check Lambda runtime, npm, JSONata, Python and Kinesis TLS
+      - name: Check Lambda runtime, Node.js, AWS CLI, JSONata, Python and Kinesis TLS
         run: bash scripts/test_runtime_dependencies.sh
       - name: Check recreation with persistence disabled
         run: bash scripts/test_persistence_disabled.sh
@@ -116,6 +116,7 @@ jobs:
           - 4.20.0-beta.1
           - 4.20.0-rc.1
           - 4.20.0
+          - 4.21.0-alpha.1
     env:
       EXPECTED_RUNTIME_VERSION: ${{ needs.build.outputs.runtime }}
       SEED_IMAGE: liddletech/nimbora-community:${{ matrix.seed }}
