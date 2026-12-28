@@ -32,7 +32,7 @@ def get_firewall_config_id():
 
 def validate_priority(priority):
     # value of priority can be null in case of update
-    if priority:
+    if priority is not None:
         if priority not in range(100, 9900):
             raise ValidationException(
                 f"[RSLVR-02017] The priority value you provided is reserved. Provide a number between '100' and '9900'. Trace Id: '{get_trace_id()}'"

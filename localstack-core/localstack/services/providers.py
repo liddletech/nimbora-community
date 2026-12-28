@@ -319,11 +319,18 @@ def route53():
 
 @aws_provider()
 def route53resolver():
+    from localstack import config
     from localstack.services.moto import MotoFallbackDispatcher
     from localstack.services.route53resolver.provider import Route53ResolverProvider
 
-    provider = Route53ResolverProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(
+        Route53ResolverProvider(), dispatch_table_factory=MotoFallbackDispatcher
+    )
+    if config.PERSISTENCE:
+        from localstack.services.route53resolver.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()

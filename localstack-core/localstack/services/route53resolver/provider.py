@@ -268,27 +268,20 @@ class Route53ResolverProvider(Route53ResolverApi):
         firewall_domain_list: FirewallDomainList = store.get_firewall_domain_list(
             firewall_domain_list_id
         )
-        firewall_domains = store.get_firewall_domain(firewall_domain_list_id)
-
+        current = store.get_firewall_domain(firewall_domain_list_id)
         if operation == FirewallDomainUpdateOperation.ADD:
-            if not firewall_domains:
-                store.firewall_domains[firewall_domain_list_id] = domains
-            else:
-                store.firewall_domains[firewall_domain_list_id].append(domains)
-
-        if operation == FirewallDomainUpdateOperation.REMOVE:
-            if firewall_domains:
-                for domain in domains:
-                    if domain in firewall_domains:
-                        firewall_domains.remove(domain)
-                    else:
-                        raise ValidationException(
-                            f"[RSLVR-02502] The following domains don't exist in the DNS Firewall domain list '{firewall_domain_list_id}'. You can't delete a domain that isn't in a domain list. Example unknown domain: '{domain}'. Trace Id: '{localstack.services.route53resolver.utils.get_trace_id()}'"
-                        )
-
-        if operation == FirewallDomainUpdateOperation.REPLACE:
-            store.firewall_domains[firewall_domain_list_id] = domains
-
+            domains = list(dict.fromkeys([*current, *domains]))
+        elif operation == FirewallDomainUpdateOperation.REMOVE:
+            removed = set(domains)
+            if removed.difference(current):
+                raise ValidationException(
+                    "The DNS Firewall domain list does not contain all requested domains"
+                )
+            domains = [domain for domain in current if domain not in removed]
+        elif operation != FirewallDomainUpdateOperation.REPLACE:
+            raise ValidationException("Invalid firewall domain operation")
+        store.firewall_domains[firewall_domain_list_id] = domains
+        firewall_domain_list["DomainCount"] = len(domains)
         firewall_domain_list["StatusMessage"] = "Finished domain list update"
         firewall_domain_list["ModificationTime"] = datetime.now(UTC).isoformat()
         return UpdateFirewallDomainsResponse(
@@ -334,7 +327,8 @@ class Route53ResolverProvider(Route53ResolverApi):
         **kwargs,
     ) -> CreateFirewallRuleResponse:
         """Create a new firewall rule"""
-        # TODO add support for firewall_domain_list_id, dns_threat_protection, and confidence_threshold
+        if priority < 1 or action not in ("ALLOW", "BLOCK", "ALERT"):
+            raise ValidationException("Invalid firewall rule priority or action")
         store = self.get_store(context.account_id, context.region)
         firewall_rule = FirewallRule(
             FirewallRuleGroupId=firewall_rule_group_id,
@@ -352,9 +346,11 @@ class Route53ResolverProvider(Route53ResolverApi):
             FirewallDomainRedirectionAction=firewall_domain_redirection_action,
             Qtype=qtype,
         )
-        if firewall_rule_group_id in store.firewall_rules:
-            store.firewall_rules[firewall_rule_group_id][firewall_domain_list_id] = firewall_rule
-        # TODO: handle missing firewall-rule-group-id
+        group = store.get_firewall_rule_group(firewall_rule_group_id)
+        store.get_firewall_domain_list(firewall_domain_list_id)
+        rules = store.firewall_rules[firewall_rule_group_id]
+        rules[firewall_domain_list_id] = firewall_rule
+        group["RuleCount"] = len(rules)
         return CreateFirewallRuleResponse(FirewallRule=firewall_rule)
 
     def delete_firewall_rule(
@@ -370,6 +366,9 @@ class Route53ResolverProvider(Route53ResolverApi):
         store = self.get_store(context.account_id, context.region)
         firewall_rule: FirewallRule = store.delete_firewall_rule(
             firewall_rule_group_id, firewall_domain_list_id
+        )
+        store.firewall_rule_groups[firewall_rule_group_id]["RuleCount"] = len(
+            store.firewall_rules[firewall_rule_group_id]
         )
         return DeleteFirewallRuleResponse(
             FirewallRule=firewall_rule,
@@ -429,6 +428,10 @@ class Route53ResolverProvider(Route53ResolverApi):
         **kwargs,
     ) -> UpdateFirewallRuleResponse:
         """Updates a firewall rule"""
+        if (priority is not None and priority < 1) or (
+            action is not None and action not in ("ALLOW", "BLOCK", "ALERT")
+        ):
+            raise ValidationException("Invalid firewall rule priority or action")
         store = self.get_store(context.account_id, context.region)
         firewall_rule: FirewallRule = store.get_firewall_rule(
             firewall_rule_group_id, firewall_domain_list_id
@@ -469,10 +472,13 @@ class Route53ResolverProvider(Route53ResolverApi):
         **kwargs,
     ) -> AssociateFirewallRuleGroupResponse:
         """Associate a firewall rule group with a VPC."""
+        if not vpc_id.startswith("vpc-"):
+            raise ValidationException("Invalid VPC ID")
         store = self.get_store(context.account_id, context.region)
         validate_priority(priority=priority)
         validate_mutation_protection(mutation_protection=mutation_protection)
 
+        store.get_firewall_rule_group(firewall_rule_group_id)
         for firewall_rule_group_association in store.firewall_rule_group_associations.values():
             if (
                 firewall_rule_group_association.get("VpcId") == vpc_id
