@@ -4,6 +4,12 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.21.0-alpha.6
+
+- Restore [Lambda event source mappings for SQS](docs/lambda-persistence.md#sqs-event-source-mappings) with their UUIDs, targets, filters, batching settings, tags and enabled state.
+- Start polling after function recovery and keep disabled mappings idle. Verify updates, deletion and fresh delivery to a restored alias.
+- Extend encrypted upgrade and rollback coverage to Alpha.5. The service count remains 23.
+
 ## 4.21.0-alpha.5
 
 - Persist [ACM certificates](docs/acm-persistence.md), private keys, tags and metadata only with snapshot encryption. This brings coverage to 23 services.

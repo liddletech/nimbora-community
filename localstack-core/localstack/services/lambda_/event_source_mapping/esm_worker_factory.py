@@ -58,7 +58,20 @@ class EsmWorkerFactory:
         self.function_role_arn = function_role
         self.enabled = enabled
 
-    def get_esm_worker(self) -> EsmWorker:
+    def get_esm_worker(self, *, restoring: bool = False) -> EsmWorker:
+        source = self.esm_config.get("EventSourceArn")
+        sqs = source and parse_arn(source)["service"] == "sqs"
+        # STS and SQS use the gateway, which is not listening during service preload.
+        deferred = restoring and sqs
+        return EsmWorker(
+            self.esm_config,
+            poller=None if deferred else self._create_poller(),
+            enabled=self.enabled,
+            user_state_reason=EsmStateReason.USER_INITIATED if sqs else EsmStateReason.USER_ACTION,
+            poller_factory=self._create_poller if deferred else None,
+        )
+
+    def _create_poller(self) -> Poller:
         # Sender (always Lambda)
         function_arn = self.esm_config["FunctionArn"]
 
@@ -132,9 +145,7 @@ class EsmWorkerFactory:
             )
 
         filter_criteria = self.esm_config.get("FilterCriteria", {"Filters": []})
-        user_state_reason = EsmStateReason.USER_ACTION
         if source_service == "sqs":
-            user_state_reason = EsmStateReason.USER_INITIATED
             source_parameters = PipeSourceParameters(
                 FilterCriteria=filter_criteria,
                 SqsQueueParameters=PipeSourceSqsQueueParameters(
@@ -229,10 +240,4 @@ class EsmWorkerFactory:
                 processor=esm_processor,
             )
 
-        esm_worker = EsmWorker(
-            self.esm_config,
-            poller=poller,
-            enabled=self.enabled,
-            user_state_reason=user_state_reason,
-        )
-        return esm_worker
+        return poller

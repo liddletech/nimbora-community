@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.5}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.6}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -64,6 +64,10 @@ check_kms() {
 
 check_dns_email() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_dns_email_persistence.py"
+}
+
+check_lambda_mapping() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_lambda_mapping_persistence.py"
 }
 
 check_acm() {
@@ -167,7 +171,7 @@ import boto3
 phase = sys.argv[1]
 seed_count = int(sys.argv[5])
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.21.0a5" if sys.argv[3] == "nimbora-community:4.21.0-alpha.5" else "")
+expected_version = sys.argv[4] or ("4.21.0a6" if sys.argv[3] == "nimbora-community:4.21.0-alpha.6" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
@@ -384,7 +388,7 @@ with urllib.request.urlopen("http://localhost:4566/_localstack/persistence", tim
         *:4.20.0-alpha.7|*:4.20.0-beta.1|*:4.20.0-rc.1|*:4.20.0|*:4.21.0-alpha.1|*:4.21.0-alpha.2) [[ $seed_count == 20 ]] ;;
         *:4.21.0-alpha.3) [[ $seed_count == 21 ]] ;;
         *:4.21.0-alpha.4) [[ $seed_count == 22 ]] ;;
-        *:4.21.0-alpha.5) [[ $seed_count == 23 ]] ;;
+        *:4.21.0-alpha.5|*:4.21.0-alpha.6) [[ $seed_count == 23 ]] ;;
         *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 || $seed_count == 14 || $seed_count == 16 || $seed_count == 17 || $seed_count == 18 || $seed_count == 19 || $seed_count == 20 || $seed_count == 21 || $seed_count == 22 || $seed_count == 23 ]] ;;
     esac
     if (( seed_count > 6 )); then exercise provision; fi
@@ -395,6 +399,7 @@ offline -m localstack.state.backup verify /original/before-upgrade
 start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key \
     -e PERSISTENCE_BACKUP_INTERVAL=2 -e PERSISTENCE_BACKUP_RETENTION=2
 exercise upgrade
+check_lambda_mapping upgrade
 docker exec -i "$container" "$python" - <<'PY'
 import json
 import time
@@ -475,6 +480,7 @@ PY
 volume=$restored
 start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
 exercise recover
+check_lambda_mapping recover
 
 # Keep writing until SIGKILL. Record the last completed request outside the snapshot.
 docker exec -d "$container" "$python" -c '
@@ -506,6 +512,7 @@ docker rm "$container" >/dev/null
 container=
 start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
 exercise restart
+check_lambda_mapping restart
 stop
 start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
 check_stack deleted
@@ -519,6 +526,7 @@ check_kinesis deleted
 check_firehose deleted
 check_resolver deleted
 check_acm deleted
+check_lambda_mapping deleted
 check_stack_key deleted
 check_infrastructure deleted
 stop

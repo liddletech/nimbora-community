@@ -1,17 +1,28 @@
 """Persist Lambda definitions. The S3 adapter owns the deployment archives."""
 
 from dataclasses import asdict, fields
+from functools import partial
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from localstack import config
 from localstack.aws.api.lambda_ import State, StateReasonCode
+from localstack.services.lambda_.event_source_mapping.persistence import (
+    dump_mappings,
+    read_mappings,
+)
 from localstack.services.lambda_.invocation import lambda_models as m
-from localstack.services.lambda_.invocation.lambda_service import LambdaService
 from localstack.services.lambda_.invocation.models import LambdaStore, lambda_stores
 from localstack.services.plugins import Service
 from localstack.state.persistence import RegionalSnapshot, persist_mutations, service_snapshot
 
+if TYPE_CHECKING:
+    from localstack.services.lambda_.provider import LambdaProvider
+
 MUTATIONS = {
+    "CreateEventSourceMapping",
+    "UpdateEventSourceMapping",
+    "DeleteEventSourceMapping",
     "CreateFunction",
     "UpdateFunctionCode",
     "UpdateFunctionConfiguration",
@@ -60,7 +71,7 @@ def _configuration(cfg: m.VersionFunctionConfiguration) -> dict:
     return data
 
 
-def dump_store(store: LambdaStore) -> dict:
+def dump_store(store: LambdaStore, workers: dict | None = None) -> dict:
     result = {}
     for name, fn in list(store.functions.items()):
         with fn.lock:
@@ -93,10 +104,12 @@ def dump_store(store: LambdaStore) -> dict:
                 "recursive_loop": fn.recursive_loop,
                 "code_signing_config_arn": fn.code_signing_config_arn,
             }
+    dump_mappings(store, result, workers)
     return result
 
 
 def load_store(store: LambdaStore, data: dict) -> None:
+    mappings = read_mappings(data, store._account_id, store._region_name)
     archives = {}
 
     def archive(record: dict | None) -> m.S3Code | None:
@@ -153,12 +166,16 @@ def load_store(store: LambdaStore, data: dict) -> None:
         store.functions[name] = fn
         store.tags.update_tags(fn.latest().id.unqualified_arn(), record["tags"])
 
+    for uid, (mapping, tags) in mappings.items():
+        store.event_source_mappings[uid] = mapping
+        store.tags.update_tags(mapping["EventSourceMappingArn"], tags)
 
-def enable_persistence(service: Service, runtime: LambdaService) -> None:
+
+def enable_persistence(service: Service, provider: "LambdaProvider") -> None:
     state = RegionalSnapshot(
         service_snapshot(Path(config.dirs.data) / "lambda" / "state.json"),
         lambda_stores,
-        dump_store,
+        partial(dump_store, workers=provider.esm_workers),
         load_store,
     )
     state.load()
@@ -166,4 +183,6 @@ def enable_persistence(service: Service, runtime: LambdaService) -> None:
     for _, _, store in lambda_stores.iter_stores():
         for fn in store.functions.values():
             for version in list(fn.versions.values()):
-                runtime.create_function_version(version)
+                provider.lambda_service.create_function_version(version)
+        for mapping in store.event_source_mappings.values():
+            provider.restore_event_source_mapping(mapping)
