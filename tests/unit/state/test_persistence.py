@@ -292,6 +292,7 @@ def test_service_counters_and_disk_usage(tmp_path, persistence_status):
         "stepfunctions",
         "apigateway",
         "kms",
+        "acm",
         "route53",
         "ses",
         "scheduler",

@@ -88,6 +88,7 @@ _SNAPSHOTS = {
     "stepfunctions/state.json",
     "apigateway/state.json",
     "kms/state.json",
+    "acm/state.json",
     "route53/state.json",
     "ses/state.json",
     "scheduler/state.json",
@@ -162,13 +163,18 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                 if name == "lambda/state.json":
                     archives = _lambda_archives(state)
                 elif name in {
+                    "acm/state.json",
                     "route53/state.json",
                     "ses/state.json",
                     "scheduler/state.json",
                     "ec2/state.json",
                 }:
                     # Reconstruct in isolation to check the serialized models without changing live state.
-                    if name == "route53/state.json":
+                    if name == "acm/state.json":
+                        from moto.acm.models import AWSCertificateManagerBackend as Backend
+
+                        from localstack.services.acm.persistence import load_backend
+                    elif name == "route53/state.json":
                         from moto.route53.models import Route53Backend as Backend
 
                         from localstack.services.route53.persistence import load_backend

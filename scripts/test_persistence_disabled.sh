@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reuse a disposable volume across two offline containers with persistence off.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.4}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.5}
 volume=$(docker volume create)
 container=
 cleanup() {
@@ -12,7 +12,7 @@ trap cleanup EXIT
 
 for phase in create recreate; do
     container=$(docker run --pull never --network none -d -v "$volume:/var/lib/localstack" \
-        -e PERSISTENCE=0 -e SERVICES=scheduler,cloudwatch,ec2,kinesis,firehose,route53resolver "$image")
+        -e PERSISTENCE=0 -e SERVICES=scheduler,cloudwatch,ec2,kinesis,firehose,route53resolver,acm "$image")
     docker exec -i "$container" /opt/code/localstack/.venv/bin/python - "$phase" <<'PY'
 import json
 import sys
@@ -34,9 +34,9 @@ else:
 
 session = boto3.Session(aws_access_key_id="test", aws_secret_access_key="test")
 region = next(r for r in session.get_available_regions("kinesis") if r.startswith("eu-"))
-scheduler, cloudwatch, ec2, kinesis, firehose, resolver = [
+scheduler, cloudwatch, ec2, kinesis, firehose, resolver, acm = [
     session.client(service, region_name=region, endpoint_url=endpoint)
-    for service in ("scheduler", "cloudwatch", "ec2", "kinesis", "firehose", "route53resolver")
+    for service in ("scheduler", "cloudwatch", "ec2", "kinesis", "firehose", "route53resolver", "acm")
 ]
 name = "transient-check"
 cidr = "10.82.0.0/16"
@@ -50,6 +50,7 @@ if creating:
     ec2.create_vpc(CidrBlock=cidr)
     from uuid import uuid4
     resolver.create_firewall_rule_group(Name=name, CreatorRequestId=str(uuid4()))
+    acm.request_certificate(DomainName="memory.example.test")
     firehose.create_delivery_stream(DeliveryStreamName=name, S3DestinationConfiguration={
         "BucketARN": "arn:aws:s3:::temporary-bucket",
         "RoleARN": f"arn:aws:iam::{str(uuid4().int)[:12]}:role/firehose",
@@ -66,6 +67,7 @@ observed = {
     "kinesis": name in kinesis.list_streams()["StreamNames"],
     "firehose": name in firehose.list_delivery_streams()["DeliveryStreamNames"],
     "route53resolver": name in {g["Name"] for g in resolver.list_firewall_rule_groups()["FirewallRuleGroups"]},
+    "acm": bool(acm.list_certificates()["CertificateSummaryList"]),
 }
 assert all(value == creating for value in observed.values()), observed
 print("PASS persistence disabled", sys.argv[1], observed)
