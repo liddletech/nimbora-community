@@ -1,19 +1,22 @@
 #
-# base: Stage which installs necessary runtime dependencies (OS packages, etc.)
+# runtime-os: Stage which installs necessary runtime dependencies (OS packages, etc.)
 #
-FROM python:3.13.18-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS base
+FROM python:3.13.18-slim-trixie@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f AS runtime-os
 ARG TARGETARCH
 
 # Install runtime OS package dependencies
-RUN --mount=type=cache,target=/var/cache/apt \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update && \
         # Install dependencies to add additional repos
         apt-get install -y --no-install-recommends \
             # Runtime packages (groff-base is necessary for AWS CLI help)
-            ca-certificates curl gnupg git make openssl tar zip unzip groff-base iputils-ping nss-passwords procps iproute2 xz-utils libatomic1 binutils && \
+            ca-certificates curl make openssl tar zip unzip groff-base iputils-ping nss-passwords procps iproute2 xz-utils libatomic1 binutils && \
         # patch for CVE-2024-45490, CVE-2024-45491, CVE-2024-45492
         apt-get install -y --only-upgrade libexpat1 libc6 libc-bin libzstd1 login.defs passwd
 
+FROM runtime-os AS node-tools
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
+    apt-get update && apt-get install -y --no-install-recommends gnupg
 # Install nodejs package from the dist release server. Note: we're installing from dist binaries, and not via
 #  `apt-get`, to avoid installing `python3.11` into the image (which otherwise comes as a dependency of nodejs).
 # See https://github.com/nodejs/docker-node/blob/main/22/trixie/Dockerfile
@@ -78,6 +81,12 @@ patch_npm_package glob 13.0.7 c1fb0581743c03748423d5c67fb365dd8f65edf7d2ac687b49
 patch_npm_package minimatch 10.2.6 be92d012cf952c2af59d4d015d2d3b99a628170943007d209e042ebadb71230bad0c510c1ead9b957fbcbe98310dd2b72753f08c22627a9efb3a2b536782e5d4
 EOF
 
+# Only Node.js and its license belong in the runtime. Mount npm during package installation.
+FROM runtime-os AS base
+COPY --from=node-tools /usr/local/bin/node /usr/local/bin/node
+COPY --from=node-tools /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
+RUN ln -s /usr/local/bin/node /usr/local/bin/nodejs && node --version
+
 SHELL [ "/bin/bash", "-c" ]
 ENV LANG=C.UTF-8
 
@@ -95,9 +104,7 @@ RUN chmod 777 . && \
     mkdir /tmp/localstack && \
     chmod -R 777 /tmp/localstack && \
     touch /tmp/localstack/.marker && \
-    mkdir -p /.npm && \
-    chmod 755 /root && \
-    chmod -R 777 /.npm
+    chmod 755 /root
 
 # install the entrypoint script
 ADD bin/docker-entrypoint.sh /usr/local/bin/
@@ -123,7 +130,7 @@ FROM base AS builder
 ARG TARGETARCH
 
 # Install build dependencies to base
-RUN --mount=type=cache,target=/var/cache/apt \
+RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
     apt-get update && \
         # Install dependencies to add additional repos
         # g++ is a workaround to fix the JPype1 compile error on ARM Linux "gcc: fatal error: cannot execute ‘cc1plus’"
@@ -154,7 +161,7 @@ RUN --mount=type=cache,target=/root/.cache/maven,sharing=locked \
 FROM base
 COPY --from=builder /opt/code/localstack/.venv /opt/code/localstack/.venv
 # The build version is set in the docker-helper.sh script to be the output of setuptools_scm
-ARG LOCALSTACK_BUILD_VERSION=4.21.0a1
+ARG LOCALSTACK_BUILD_VERSION=4.21.0a2
 
 # add project files necessary to install all dependencies
 ADD Makefile pyproject.toml plux.ini ./
@@ -178,12 +185,16 @@ RUN --mount=type=cache,target=/root/.cache \
 # Generate service catalog cache in static libs dir
 RUN . .venv/bin/activate && python3 -m localstack.aws.spec
 
+ARG KINESIS_MOCK_VERSION=0.5.2
+ENV KINESIS_MOCK_VERSION=${KINESIS_MOCK_VERSION}
 COPY scripts/lambda-init.sha256 /tmp/
 RUN --mount=type=cache,target=/root/.cache \
     --mount=type=cache,target=/var/lib/localstack/cache \
+    --mount=type=cache,target=/root/.npm \
+    --mount=type=bind,from=node-tools,source=/usr/local,target=/opt/node-tools \
     --mount=type=bind,from=builder,source=/tmp/maven,target=/tmp/maven \
     source .venv/bin/activate && \
-    LOCALSTACK_BUILD_MAVEN_DIR=/tmp/maven python -m localstack.cli.lpm install \
+    PATH="$PATH:/opt/node-tools/bin" LOCALSTACK_BUILD_MAVEN_DIR=/tmp/maven python -m localstack.cli.lpm install \
       lambda-runtime \
       kinesis-mock \
       jpype-jsonata \

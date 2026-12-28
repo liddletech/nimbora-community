@@ -4,6 +4,12 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.21.0-alpha.2
+
+- Refresh the pinned Python 3.13.18 base image. Keep npm and GnuPG in the build stage and omit Git from the runtime.
+- Bundle Node.js and Kinesis Mock for offline use. Build a [custom image](docs/kinesis-persistence.md#custom-node-runtime) for a different Kinesis Mock version or for initialization scripts that need additional tools.
+- Compare Trivy reports by package and advisory. Extend encrypted rollback coverage to Alpha.1.
+
 ## 4.21.0-alpha.1
 
 - Build one Docker image per workflow and verify its ID before recovery tests, upgrade tests, scanning and publication.

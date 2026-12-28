@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reuse a disposable volume across two offline containers with persistence off.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.1}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.2}
 volume=$(docker volume create)
 container=
 cleanup() {

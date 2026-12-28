@@ -34,6 +34,11 @@ The [4.20.0 image job](https://github.com/liddletech/nimbora-community/actions/r
 took 37m 03s. The first encrypted upgrade began after 5m 39s. Ten sequential
 upgrade paths occupied most of the remaining time.
 
+The [Alpha.1 preview](https://github.com/liddletech/nimbora-community/actions/runs/52116606342)
+verified 11 paths in 12m 54s, using 51m 57s of active runner time.
+The [tag run](https://github.com/liddletech/nimbora-community/actions/runs/52118156671)
+reached verification in 14m 38s. Alpha.2 adds Alpha.1 as the twelfth source.
+
 - Export one image per run. Check its image ID in each worker and before publication.
   Run scanning alongside upgrade tests. Keep publication dependent on every required result.
 - Start with four concurrent workers. Compare grouped seeds with one job per seed,
@@ -46,16 +51,16 @@ upgrade paths occupied most of the remaining time.
 
 ### Dependency priorities
 
-The [4.20.0 scan](docs/IMAGE-REPORTS.md#4200-security-review) recorded 118 high
-findings. Of the 24 with listed fixes, 21 came from npm’s bundled tar, two from
-docutils and one from pip’s bundled setuptools. Re-scan the published baseline first.
+The [Alpha.2 comparison](docs/IMAGE-REPORTS.md#4210-alpha2-local-scan)
+tracks changes against published Alpha.1. Keep the critical gate and compare
+both images with the same advisory databases before promoting dependency changes.
 
-1. Check whether npm and npx are required at runtime. If build-only, keep them in the
-   builder and retain Node.js in the runtime. Otherwise evaluate a compatible npm upgrade.
-2. Review AWS CLI and pip upgrades against their dependency constraints. Avoid forcing
-   incompatible transitive versions. Check the base image for newly available fixes.
-3. Report new, resolved and remaining findings by package and advisory. Keep the
-   existing critical gate, document blocked fixes and avoid suppressing findings.
+- Keep npm and GnuPG available during the build. Verify the bundled Kinesis
+  runtime and both CLI entry points offline.
+- Track the AWS CLI constraint on docutils and the setuptools copy bundled
+  in pip. Review new parent releases and base image updates for compatible fixes.
+- Report new, removed and remaining findings by package and advisory. Never
+  suppress a finding just to meet the release target.
 
 ### Persistence acceptance criteria for 4.21.0
 
