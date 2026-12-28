@@ -707,7 +707,7 @@ def eager_load_services():
         # Restore scheduled deliveries, DNS records and execute-api routes before the first control-plane call.
         preloaded_apis = {
             name
-            for name in ("events", "apigateway", "route53", "cloudwatch")
+            for name in ("events", "apigateway", "route53", "cloudwatch", "lambda")
             if any(
                 (Path(config.dirs.data) / name / filename).is_file()
                 for filename in ("state.json", "state.json.mirror")

@@ -56,7 +56,7 @@ JSON primary has a sibling with the suffix `.mirror`.
 | [API Gateway](../localstack-core/localstack/services/apigateway/persistence.py) | `apigateway/state.json` | REST API configuration and independent deployed copies. Rebuild routing on startup. |
 | [CloudFormation](../localstack-core/localstack/services/cloudformation/v2/persistence.py) | `cloudformation/state.json` | v2 stack records before and after asynchronous deployments |
 | [Logs](../localstack-core/localstack/services/logs/persistence.py) | `logs/state.json` | Groups and event history across accounts and regions |
-| [Lambda](../localstack-core/localstack/services/lambda_/persistence.py) | `lambda/state.json` | Regional definitions, versions and alias links. ZIP archives use the S3 store. |
+| [Lambda](../localstack-core/localstack/services/lambda_/persistence.py) | `lambda/state.json` | Regional definitions, versions and alias links. Alpha.6 stores SQS mappings with their target function and recreates workers at startup. ZIP archives use the S3 store. |
 | [IAM](../localstack-core/localstack/services/iam/persistence.py) | `iam/state.json` | Identities and policy relationships by account and partition. User access keys require encryption. |
 | [SSM](../localstack-core/localstack/services/ssm/persistence.py) | `ssm/parameters.json` | Parameter history and tags across account and region backends |
 | [Secrets Manager](../localstack-core/localstack/services/secretsmanager/persistence.py) | `secretsmanager/secrets.json` | Secret records and versions, including rotation updates |

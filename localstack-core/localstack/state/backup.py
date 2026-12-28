@@ -134,8 +134,11 @@ def _check_workflows(name: str, state: dict) -> None:
 
 def _lambda_archives(state: dict) -> set[tuple[str, str]]:
     archives = set()
-    for regions in state.values():
-        for functions in regions.values():
+    from localstack.services.lambda_.event_source_mapping.persistence import read_mappings
+
+    for account, regions in state.items():
+        for region, functions in regions.items():
+            read_mappings(functions, account, region)
             for function in functions.values():
                 for version in function["versions"].values():
                     for item in (version, *version.get("layers", [])):

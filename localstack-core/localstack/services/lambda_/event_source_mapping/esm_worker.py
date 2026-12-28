@@ -1,9 +1,11 @@
 import logging
 import threading
+from collections.abc import Callable
 from enum import StrEnum
 
 from localstack.aws.api.lambda_ import (
     EventSourceMappingConfiguration,
+    State,
 )
 from localstack.config import (
     LAMBDA_EVENT_SOURCE_MAPPING_MAX_BACKOFF_ON_EMPTY_POLL_SEC,
@@ -54,7 +56,7 @@ class EsmWorker:
     # TODO: test
     last_processing_result: str
 
-    poller: Poller
+    poller: Poller | None
 
     _state: LambdaStore
     _state_lock: threading.RLock
@@ -64,9 +66,10 @@ class EsmWorker:
     def __init__(
         self,
         esm_config: EventSourceMappingConfiguration,
-        poller: Poller,
+        poller: Poller | None,
         enabled: bool = True,
         user_state_reason: EsmStateReason = EsmStateReason.USER_ACTION,
+        poller_factory: Callable[[], Poller] | None = None,
     ):
         self.esm_config = esm_config
         self.enabled = enabled
@@ -80,6 +83,7 @@ class EsmWorker:
         self._state_lock = threading.RLock()
         self._shutdown_event = threading.Event()
         self._poller_thread = None
+        self._poller_factory = poller_factory
 
         function_version = get_function_version_from_arn(self.esm_config["FunctionArn"])
         self._state = lambda_stores[function_version.id.account][function_version.id.region]
@@ -141,7 +145,19 @@ class EsmWorker:
         self._shutdown_event.set()
 
     def poller_loop(self, *args, **kwargs):
+        # Never take a message while the restored function is still starting.
+        while self._poller_factory and not self._shutdown_event.is_set():
+            version = get_function_version_from_arn(self.esm_config["FunctionArn"])
+            if version.config.state.state == State.Active:
+                break
+            self._shutdown_event.wait(0.5)
         with self._state_lock:
+            if self._shutdown_event.is_set():
+                if self.current_state == EsmState.DELETING:
+                    self.delete_esm_in_store()
+                if self.poller is not None:
+                    self.poller.close()
+                return
             self.current_state = EsmState.ENABLED
             self.update_esm_state_in_store(EsmState.ENABLED)
             self.state_transition_reason = self.user_state_reason
@@ -159,6 +175,8 @@ class EsmWorker:
         while not self._shutdown_event.is_set():
             try:
                 # TODO: update state transition reason?
+                if self.poller is None:
+                    self.poller = self._poller_factory()
                 self.poller.poll_events()
 
                 # If no exception encountered, reset the backoff
@@ -193,7 +211,8 @@ class EsmWorker:
                 self._shutdown_event.wait(poll_interval_duration)
 
         # Optionally closes internal components of Poller. This is a no-op for unimplemented pollers.
-        self.poller.close()
+        if self.poller is not None:
+            self.poller.close()
 
         try:
             # Update state in store after async stop or delete

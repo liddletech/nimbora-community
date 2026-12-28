@@ -261,7 +261,7 @@ def _lambda_service():
     if config.PERSISTENCE:
         from localstack.services.lambda_.persistence import enable_persistence
 
-        enable_persistence(service, provider.lambda_service)
+        enable_persistence(service, provider)
     return service
 
 

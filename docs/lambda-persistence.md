@@ -1,16 +1,32 @@
-# Lambda persistence in 4.20.0
+# Lambda persistence
 
 Use the [4.20.0 image](../README.md#install) with
 `PERSISTENCE=1` and the same volume each time. If you restrict services,
 enable Lambda, S3 and IAM. Keep STS and Logs available for invocation.
 Use synthetic data and a trusted Docker daemon.
 
+## SQS event source mappings
+
+Starting in 4.21.0-alpha.6, Lambda saves SQS mapping UUIDs, source and
+target ARNs, filters, batch size and window, response settings, tags and
+enabled state with the target function. The Lambda snapshot uses the
+[configured save strategy](persistence-configuration.md) and optional JSON
+encryption. Enable SQS as well as the services above. Restore the queue,
+role, deployment archive and function together. Earlier images did not
+save mappings, so recreate them once after upgrading.
+
+On startup, Lambda prepares the saved versions and reconnects each enabled
+mapping to its queue after the target is active. A disabled mapping remains
+idle until enabled. Poller threads and in-flight invocations are excluded.
+SQS can redeliver messages, so keep handlers idempotent. Only restore trusted
+volumes since queued messages can trigger code before any Lambda API call.
+
 ## Verify a restart
 
-From the repository root, run the following after pulling the image.
+From the repository root, [build Alpha.6](../README.md#test-4210-alpha6-locally) and run
 
 ```bash
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.20.0
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.6
 bash scripts/test_lambda_persistence.sh
 ```
 
@@ -21,10 +37,13 @@ image may need to be pulled from public ECR.
 
 The first container creates an IAM role, publishes a function version,
 assigns the `live` alias and changes the code and environment on `$LATEST`.
-The second checks the role ARN, tags and alias policy, then invokes both
-versions. The third confirms the function stayed deleted.
+The second sends a fresh message to a restored mapping before calling Lambda,
+checks delivery to the alias, verifies filtering and confirms a disabled
+queue still holds its message. It also checks the role ARN, tags and alias
+policy and invokes both versions. The third confirms deletion.
 
 ```text
+PASS restored SQS delivery to alias and disabled queue
 PASS restored Lambda logs
 PASS invocation live ['first', 'original']
 PASS invocation $LATEST ['second', 'updated']
@@ -45,7 +64,8 @@ It downloads the restored ZIP through the local gateway without executing it.
 - ZIP packages, including copies of deployments supplied through S3, live
   in the internal S3 bucket for the region. Keep the whole state volume
   together. Restoring only the Lambda JSON leaves references without code.
-- The first Lambda request loads the definitions and starts runtime preparation.
+- Alpha.6 starts runtime preparation at startup when a Lambda snapshot exists.
+  Stable 4.20.0 starts preparation on the first Lambda request.
   Wait for the function and its published versions to become active before
   invoking them. A restart can change revision IDs. Read the current revision
   before a conditional update.
@@ -68,7 +88,7 @@ S3, IAM and Lambda.
 
 Host-mounted hot reload functions and capacity provider functions are
 excluded. Attached layer references are kept, but the standalone layer
-catalog, function URLs, event source mappings, signing configurations,
+catalog, function URLs, non-SQS event source mappings, signing configurations,
 provisioned concurrency, running containers and pending invocations are
 outside this milestone. [CloudWatch log history](stack-and-log-persistence.md)
 persists separately in 4.20.0.
