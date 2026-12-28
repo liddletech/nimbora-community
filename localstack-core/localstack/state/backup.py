@@ -95,6 +95,7 @@ _SNAPSHOTS = {
     "ec2/state.json",
     "kinesis/state.json",
     "firehose/state.json",
+    "route53resolver/state.json",
 }
 
 
@@ -146,6 +147,8 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
     """Reject torn snapshot pairs and invalid DynamoDB database copies."""
     # Read Lambda first to keep only the referenced keys in memory.
     archives = set()
+    vpcs = set()
+    firewall_vpcs = set()
     for name in sorted(hashes, key=lambda key: key != "lambda/state.json"):
         digest = hashes[name]
         if name.endswith(".json.mirror") and hashes.get(name.removesuffix(".mirror")) != digest:
@@ -185,6 +188,18 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                     for account, regions in state.items():
                         for region, data in regions.items():
                             load_backend(Backend(region, account), data)
+                            if name == "ec2/state.json":
+                                vpcs.update((account, region, key) for key in data["vpcs"])
+                elif name == "route53resolver/state.json":
+                    from localstack.services.route53resolver.persistence import validate_store
+
+                    for account, regions in state.items():
+                        for region, data in regions.items():
+                            validate_store(data, account, region)
+                            firewall_vpcs.update(
+                                (account, region, link["VpcId"])
+                                for link in data["firewall_rule_group_associations"].values()
+                            )
                 elif name in {"kms/state.json", "cloudwatch/state.json", "firehose/state.json"}:
                     if name == "kms/state.json":
                         from localstack.services.kms.persistence import validate_store
@@ -246,6 +261,8 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                             f"SELECT account_id, region, metric_name, namespace, timestamp, dimensions, unit, storage_resolution, {columns} FROM {table} LIMIT 0"
                         )
 
+    if firewall_vpcs - vpcs:
+        raise SnapshotCorrupt("Missing EC2 VPC for DNS Firewall association")
     if archives:
         raise SnapshotCorrupt("Missing Lambda deployment package in S3")
 

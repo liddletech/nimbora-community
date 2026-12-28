@@ -62,6 +62,7 @@ They cover [KMS](kms-persistence.md) with a snapshot key, [Route 53 and SES](dns
 [Scheduler](scheduler-persistence.md), [CloudWatch alarms and history](cloudwatch-persistence.md),
 [EC2 networking](ec2-persistence.md) and [Kinesis](kinesis-persistence.md) with `KINESIS_PERSISTENCE` enabled.
 Starting with 4.21.0-alpha.3, these options also cover [Firehose](firehose-persistence.md) Direct PUT streams with S3 destinations.
+Alpha.4 extends the same options to [Route 53 Resolver DNS Firewall](route53resolver-persistence.md).
 CloudWatch metric samples use a separate unencrypted SQLite file. S3 saves
 synchronously. DynamoDB Local manages its own database and normally writes
 metadata synchronously. Avoid MANUAL when relying on DynamoDB persistence.

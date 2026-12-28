@@ -9,6 +9,7 @@ from localstack.aws.api.route53resolver import (
     ResolverQueryLogConfig,
     ResolverQueryLogConfigAssociation,
     ResolverQueryLogConfigStatus,
+    ResourceInUseException,
     ResourceNotFoundException,
 )
 from localstack.services.route53resolver.utils import get_firewall_config_id, validate_vpc
@@ -44,6 +45,12 @@ class Route53ResolverStore(BaseStore):
         # if firewall_rule_groups doesn't exist it will throw an error
 
         firewall_rule_group = self.get_firewall_rule_group(id)
+        if self.firewall_rules.get(id) or any(
+            link["FirewallRuleGroupId"] == id
+            for link in self.firewall_rule_group_associations.values()
+        ):
+            raise ResourceInUseException("Remove the firewall rules and VPC associations first")
+        self.firewall_rules.pop(id, None)
         self.firewall_rule_groups.pop(id)
         return firewall_rule_group
 
@@ -65,12 +72,8 @@ class Route53ResolverStore(BaseStore):
         self.firewall_rule_group_associations.pop(id)
         return firewall_rule_group_associations
 
-    def get_firewall_domain(self, d):
-        """returns firewall domain with the given id if it exists"""
-        # firewall_domain can return none
-
-        firewall_domain = self.firewall_domains.get(id)
-        return firewall_domain
+    def get_firewall_domain(self, list_id: str) -> FirewallDomains:
+        return self.firewall_domains.get(list_id, [])
 
     def get_firewall_domain_list(self, id):
         """returns firewall domain list with the given id if it exists"""
@@ -87,6 +90,9 @@ class Route53ResolverStore(BaseStore):
         # if firewall_domain_lists doesn't exist it will throw an error
 
         firewall_domain_list = self.get_firewall_domain_list(id)
+        if any(id in rules for rules in self.firewall_rules.values()):
+            raise ResourceInUseException("Remove the firewall rules using this domain list first")
+        self.firewall_domains.pop(id, None)
         self.firewall_domain_lists.pop(id)
         return firewall_domain_list
 

@@ -4,6 +4,12 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.21.0-alpha.4
+
+- Persist [Route 53 Resolver DNS Firewall](docs/route53resolver-persistence.md) domain lists, groups, rules, priorities, tags and VPC associations. This brings coverage to 22 services.
+- Fix incremental domain updates and keep rule and domain counts current. Reject strict backups with missing VPC references.
+- Extend encrypted upgrade and rollback coverage to Alpha.3.
+
 ## 4.21.0-alpha.3
 
 - Restore [Amazon Data Firehose](docs/firehose-persistence.md) Direct PUT streams with S3 destinations and tags. This brings persistence coverage to 21 services.
