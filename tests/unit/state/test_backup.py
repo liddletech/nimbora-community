@@ -262,6 +262,7 @@ def test_strict_detects_orphaned_lambda_version(tmp_path, state_account_id, stat
 @pytest.mark.parametrize(
     "service,broken",
     [
+        ("firehose", {"logs": {"kind": "HttpEndpointDestinationDescription"}}),
         ("apigateway", {"active": {"api": {"prod": "missing"}}, "deployments": {}}),
         ("events", {"buses": {"orders": {"rules": {"send": {"targets": {"a": {"Id": "b"}}}}}}}),
         ("stepfunctions", {"executions": [{"history": [{"id": 2}, {"id": 1}]}]}),

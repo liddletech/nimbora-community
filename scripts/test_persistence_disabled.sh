@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reuse a disposable volume across two offline containers with persistence off.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.2}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.3}
 volume=$(docker volume create)
 container=
 cleanup() {
@@ -12,7 +12,7 @@ trap cleanup EXIT
 
 for phase in create recreate; do
     container=$(docker run --pull never --network none -d -v "$volume:/var/lib/localstack" \
-        -e PERSISTENCE=0 -e SERVICES=scheduler,cloudwatch,ec2,kinesis "$image")
+        -e PERSISTENCE=0 -e SERVICES=scheduler,cloudwatch,ec2,kinesis,firehose "$image")
     docker exec -i "$container" /opt/code/localstack/.venv/bin/python - "$phase" <<'PY'
 import json
 import sys
@@ -34,9 +34,9 @@ else:
 
 session = boto3.Session(aws_access_key_id="test", aws_secret_access_key="test")
 region = next(r for r in session.get_available_regions("kinesis") if r.startswith("eu-"))
-scheduler, cloudwatch, ec2, kinesis = [
+scheduler, cloudwatch, ec2, kinesis, firehose = [
     session.client(service, region_name=region, endpoint_url=endpoint)
-    for service in ("scheduler", "cloudwatch", "ec2", "kinesis")
+    for service in ("scheduler", "cloudwatch", "ec2", "kinesis", "firehose")
 ]
 name = "transient-check"
 cidr = "10.82.0.0/16"
@@ -48,6 +48,11 @@ if creating:
         Period=60, EvaluationPeriods=1, Threshold=1, ComparisonOperator="GreaterThanThreshold",
     )
     ec2.create_vpc(CidrBlock=cidr)
+    from uuid import uuid4
+    firehose.create_delivery_stream(DeliveryStreamName=name, S3DestinationConfiguration={
+        "BucketARN": "arn:aws:s3:::temporary-bucket",
+        "RoleARN": f"arn:aws:iam::{str(uuid4().int)[:12]}:role/firehose",
+    })
     kinesis.create_stream(StreamName=name, ShardCount=1)
     kinesis.get_waiter("stream_exists").wait(
         StreamName=name, WaiterConfig={"Delay": 1, "MaxAttempts": 30}
@@ -58,6 +63,7 @@ observed = {
     "cloudwatch": bool(cloudwatch.describe_alarms(AlarmNames=[name])["MetricAlarms"]),
     "ec2": cidr in {v["CidrBlock"] for v in ec2.describe_vpcs()["Vpcs"]},
     "kinesis": name in kinesis.list_streams()["StreamNames"],
+    "firehose": name in firehose.list_delivery_streams()["DeliveryStreamNames"],
 }
 assert all(value == creating for value in observed.values()), observed
 print("PASS persistence disabled", sys.argv[1], observed)

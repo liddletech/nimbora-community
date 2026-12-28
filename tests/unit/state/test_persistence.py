@@ -298,6 +298,7 @@ def test_service_counters_and_disk_usage(tmp_path, persistence_status):
         "cloudwatch",
         "ec2",
         "kinesis",
+        "firehose",
     }
     ssm = services["ssm"]
     assert ssm["saves"] == ssm["loads"] == ssm["recoveries"] == 1
