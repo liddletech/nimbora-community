@@ -68,21 +68,21 @@ Run `docker compose config --images` and confirm it prints
 
 To build the stable image from a separate `v4.20.0` checkout, run
 `docker build -t nimbora-community:4.20.0 .` there. For this development
-branch, use the Alpha.4 commands below.
+branch, use the Alpha.5 commands below.
 
-### Test 4.21.0-alpha.4 locally
+### Test 4.21.0-alpha.5 locally
 
-Alpha.4 adds [Route 53 Resolver DNS Firewall persistence](docs/route53resolver-persistence.md), bringing the total to 22 services.
+Alpha.5 adds [AWS Certificate Manager persistence](docs/acm-persistence.md), bringing the total to 23 services. ACM requires a snapshot key to retain certificates.
 The image includes Node.js and Kinesis Mock. Build tools such as npm, npx,
 Git and GnuPG are absent at runtime. Review [custom Kinesis versions](docs/kinesis-persistence.md#custom-node-runtime)
 and any initialization scripts that require those tools before upgrading.
 The recovery test updates and deletes a restored CloudFormation stack spanning the four services added in 4.20.0.
 
-Build from the repository root to run the [22-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
+Build from the repository root to run the [23-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
 These tests use disposable volumes and a temporary encryption key.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.4
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.5
 docker build -t "$LOCALSTACK_IMAGE" .
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence_disabled.sh
@@ -90,10 +90,10 @@ bash scripts/test_persistence.sh
 ```
 
 See the [release checks](docs/CONTRIBUTING.md#release-checks) for upgrades
-from 4.19.0, the 4.20.0 prereleases, stable 4.20.0, Alpha.1, Alpha.2 and Alpha.3. Unset `LOCALSTACK_IMAGE` before using
+from 4.19.0, the 4.20.0 prereleases, stable 4.20.0, Alpha.1, Alpha.2, Alpha.3 and Alpha.4. Unset `LOCALSTACK_IMAGE` before using
 the published image in Compose.
 
-Check the runtime version (`4.21.0a4` for Alpha.4, `4.20.0` for stable) at `/_localstack/health` and distribution details at `/_localstack/info`.
+Check the runtime version (`4.21.0a5` for Alpha.5, `4.20.0` for stable) at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).
 

@@ -4,6 +4,7 @@
 
 Since 4.19.0-alpha.2, [KMS](kms-persistence.md) uses the same save strategies
 and requires both persistence and a snapshot key to retain keys.
+Starting with 4.21.0-alpha.5, [ACM](acm-persistence.md) also requires a snapshot key. The configured save strategy applies to the entire certificate bundle.
 
 ## Configure Compose
 

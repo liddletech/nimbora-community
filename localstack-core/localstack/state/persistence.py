@@ -177,6 +177,9 @@ def persist_moto_backends(
     for account, regions in (snapshot.load() or {}).items():
         for region, data in regions.items():
             restore(backends[account][region], data)
+    if snapshot.requires_encryption and not snapshot.encrypted:
+        LOG.warning("%s is memory-only without PERSISTENCE_KEY_FILE", name.upper())
+        return
     if refresh:
         refresh()
 

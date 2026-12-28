@@ -40,6 +40,7 @@ The [tag run](https://github.com/liddletech/nimbora-community/actions/runs/52118
 reached verification in 14m 38s. Alpha.2 adds Alpha.1 as the twelfth source.
 Alpha.3 adds encrypted upgrade and rollback from Alpha.2 as the thirteenth source.
 Alpha.4 adds Alpha.3 as the fourteenth source.
+Alpha.5 adds Alpha.4 as the fifteenth source.
 
 - Export one image per run. Check its image ID in each worker and before publication.
   Run scanning alongside upgrade tests. Keep publication dependent on every required result.

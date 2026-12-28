@@ -21,7 +21,7 @@ images because those versions never saved Firehose definitions.
 
 ## Verify recovery
 
-[Build Alpha.4](../README.md#test-4210-alpha4-locally) and run
+[Build Alpha.5](../README.md#test-4210-alpha5-locally) and run
 `bash scripts/test_persistence.sh`. The test updates a stream and its tags,
 restores an encrypted backup, writes a fresh record through Firehose and
 reads its bytes from S3. It checks that a restart leaves exactly one object

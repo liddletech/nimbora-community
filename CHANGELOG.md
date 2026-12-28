@@ -4,6 +4,12 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.21.0-alpha.5
+
+- Persist [ACM certificates](docs/acm-persistence.md), private keys, tags and metadata only with snapshot encryption. This brings coverage to 23 services.
+- Verify certificate export, import and deletion after recovery. Reject unencrypted ACM snapshots and malformed certificate material.
+- Extend encrypted upgrade and rollback coverage to Alpha.4.
+
 ## 4.21.0-alpha.4
 
 - Persist [Route 53 Resolver DNS Firewall](docs/route53resolver-persistence.md) domain lists, groups, rules, priorities, tags and VPC associations. This brings coverage to 22 services.

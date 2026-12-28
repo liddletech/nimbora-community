@@ -7,11 +7,16 @@ from localstack.services.plugins import (
 
 @aws_provider()
 def acm():
+    from localstack import config
     from localstack.services.acm.provider import AcmProvider
     from localstack.services.moto import MotoFallbackDispatcher
 
-    provider = AcmProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(AcmProvider(), dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.acm.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()
