@@ -94,6 +94,7 @@ _SNAPSHOTS = {
     "cloudwatch/state.json",
     "ec2/state.json",
     "kinesis/state.json",
+    "firehose/state.json",
 }
 
 
@@ -184,9 +185,11 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                     for account, regions in state.items():
                         for region, data in regions.items():
                             load_backend(Backend(region, account), data)
-                elif name in {"kms/state.json", "cloudwatch/state.json"}:
+                elif name in {"kms/state.json", "cloudwatch/state.json", "firehose/state.json"}:
                     if name == "kms/state.json":
                         from localstack.services.kms.persistence import validate_store
+                    elif name == "firehose/state.json":
+                        from localstack.services.firehose.persistence import validate_store
                     else:
                         from localstack.services.cloudwatch.persistence import validate_store
 

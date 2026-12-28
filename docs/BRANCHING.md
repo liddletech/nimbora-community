@@ -8,6 +8,7 @@ Confirm the stable image and release assets before publishing prereleases.
 | --- | --- | --- |
 | `feature/4.21.0-alpha.1` | `release/4.21.0` | Parallel verification |
 | `feature/4.21.0-alpha.2` | `release/4.21.0` | Dependency remediation |
+| `feature/4.21.0-alpha.3` | `release/4.21.0` | Firehose persistence |
 | `feature/4.21.0-beta.1` | `release/4.21.0` | Stabilization |
 | `feature/4.21.0-rc.1` | `release/4.21.0` | Release candidate |
 | `feature/4.21.0-rc.2` | `release/4.21.0` | Stable preparation |

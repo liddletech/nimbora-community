@@ -38,6 +38,7 @@ The [Alpha.1 preview](https://github.com/liddletech/nimbora-community/actions/ru
 verified 11 paths in 12m 54s, using 51m 57s of active runner time.
 The [tag run](https://github.com/liddletech/nimbora-community/actions/runs/52118156671)
 reached verification in 14m 38s. Alpha.2 adds Alpha.1 as the twelfth source.
+Alpha.3 adds encrypted upgrade and rollback from Alpha.2 as the thirteenth source.
 
 - Export one image per run. Check its image ID in each worker and before publication.
   Run scanning alongside upgrade tests. Keep publication dependent on every required result.

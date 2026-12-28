@@ -175,10 +175,15 @@ def es():
 
 @aws_provider()
 def firehose():
+    from localstack import config
     from localstack.services.firehose.provider import FirehoseProvider
 
-    provider = FirehoseProvider()
-    return Service.for_provider(provider)
+    service = Service.for_provider(FirehoseProvider())
+    if config.PERSISTENCE:
+        from localstack.services.firehose.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()

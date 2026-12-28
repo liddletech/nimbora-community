@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.2}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.3}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -22,7 +22,7 @@ python=/opt/code/localstack/.venv/bin/python
 
 start() {
     container=$(docker run --pull never -d --network none -v "$volume:/var/lib/localstack" \
-        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns,iam,lambda,logs,cloudformation,events,stepfunctions,apigateway,kms,route53,ses,scheduler,cloudwatch,ec2,kinesis -e ROUTE53_LOCAL_DNS=1 \
+        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns,iam,lambda,logs,cloudformation,events,stepfunctions,apigateway,kms,route53,ses,scheduler,cloudwatch,ec2,kinesis,firehose -e ROUTE53_LOCAL_DNS=1 \
         "${@:2}" "$1")
     for ((i=0; i<90; i++)); do
         if docker exec "$container" curl -fsS http://localhost:4566/_localstack/health >/dev/null 2>&1; then
@@ -66,6 +66,10 @@ check_dns_email() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_dns_email_persistence.py"
 }
 
+check_firehose() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_firehose_persistence.py"
+}
+
 check_kinesis() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_kinesis_persistence.py"
 }
@@ -103,6 +107,7 @@ exercise() {
             if (( seed_count >= 18 )); then check_cloudwatch "$action"; fi
             if (( seed_count >= 19 )); then check_ec2 "$action"; fi
             if (( seed_count >= 20 )); then check_kinesis "$action"; fi
+            if (( seed_count >= 21 )); then check_firehose "$action"; fi
             ;;
         upgrade)
             if (( seed_count >= 10 )); then check_stack baseline; else check_stack upgrade; fi
@@ -115,6 +120,7 @@ exercise() {
             if (( seed_count >= 19 )); then check_ec2 baseline; else check_ec2 upgrade; fi
             check_ec2 routing
             if (( seed_count >= 20 )); then check_kinesis baseline; else check_kinesis upgrade; fi
+            if (( seed_count >= 21 )); then check_firehose baseline; else check_firehose upgrade; fi
             check_stack_key upgrade
             check_infrastructure upgrade
             ;;
@@ -127,6 +133,7 @@ exercise() {
             check_cloudwatch "$1"
             check_ec2 "$1"
             check_kinesis "$1"
+            check_firehose "$1"
             check_stack_key "$1"
             check_infrastructure "$1"
             ;;
@@ -145,7 +152,7 @@ import boto3
 phase = sys.argv[1]
 seed_count = int(sys.argv[5])
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.21.0a2" if sys.argv[3] == "nimbora-community:4.21.0-alpha.2" else "")
+expected_version = sys.argv[4] or ("4.21.0a3" if sys.argv[3] == "nimbora-community:4.21.0-alpha.3" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
@@ -275,6 +282,9 @@ else:
     expected.add("kinesis")
     if seed_count >= 20:
         seeded.add("kinesis")
+    expected.add("firehose")
+    if seed_count >= 21:
+        seeded.add("firehose")
     if set(services) != expected:
         raise RuntimeError(
             f"{sys.argv[3]} reported {sorted(services)}, expected {sorted(expected)}. "
@@ -350,7 +360,8 @@ with urllib.request.urlopen("http://localhost:4566/_localstack/persistence", tim
         *:4.20.0-alpha.3) [[ $seed_count == 18 ]] ;;
         *:4.20.0-alpha.4|*:4.20.0-alpha.5|*:4.20.0-alpha.6) [[ $seed_count == 19 ]] ;;
         *:4.20.0-alpha.7|*:4.20.0-beta.1|*:4.20.0-rc.1|*:4.20.0|*:4.21.0-alpha.1|*:4.21.0-alpha.2) [[ $seed_count == 20 ]] ;;
-        *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 || $seed_count == 14 || $seed_count == 16 || $seed_count == 17 || $seed_count == 18 || $seed_count == 19 || $seed_count == 20 ]] ;;
+        *:4.21.0-alpha.3) [[ $seed_count == 21 ]] ;;
+        *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 || $seed_count == 14 || $seed_count == 16 || $seed_count == 17 || $seed_count == 18 || $seed_count == 19 || $seed_count == 20 || $seed_count == 21 ]] ;;
     esac
     if (( seed_count > 6 )); then exercise provision; fi
 fi
@@ -481,6 +492,7 @@ check_scheduler deleted
 check_cloudwatch deleted
 check_ec2 deleted
 check_kinesis deleted
+check_firehose deleted
 check_stack_key deleted
 check_infrastructure deleted
 stop
@@ -498,4 +510,4 @@ volume=$rollback
 start "$seed" "${seed_options[@]}"
 exercise rollback
 stop
-echo "PASS all twenty services"
+echo "PASS all twenty-one services"
