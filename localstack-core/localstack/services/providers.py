@@ -52,6 +52,33 @@ def apigateway_legacy():
     return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
 
 
+def _appconfig_service(name: str) -> Service:
+    from localstack import config
+    from localstack.aws.skeleton import Skeleton
+    from localstack.aws.spec import load_service
+    from localstack.services.appconfig.provider import DATA_OPERATIONS, OPERATIONS, dispatch
+
+    operations = OPERATIONS if name == "appconfig" else DATA_OPERATIONS
+    service = Service(
+        name, skeleton=Skeleton(load_service(name), dict.fromkeys(operations, dispatch))
+    )
+    if name == "appconfig" and config.PERSISTENCE:
+        from localstack.services.appconfig.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
+
+
+@aws_provider()
+def appconfig():
+    return _appconfig_service("appconfig")
+
+
+@aws_provider()
+def appconfigdata():
+    return _appconfig_service("appconfigdata")
+
+
 @aws_provider(api="cloudformation", name="engine-legacy")
 def cloudformation():
     from localstack.services.cloudformation.provider import CloudformationProvider

@@ -23,10 +23,10 @@ volumes since queued messages can trigger code before any Lambda API call.
 
 ## Verify a restart
 
-From the repository root, [build Alpha.10](../README.md#test-4210-alpha10-locally) and run
+From the repository root, [build Alpha.11](../README.md#test-4210-alpha11-locally) and run
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.10
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.11
 bash scripts/test_lambda_persistence.sh
 ```
 

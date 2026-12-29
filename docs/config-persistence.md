@@ -65,15 +65,15 @@ are managed by their respective services.
 
 ## Verify recovery
 
-[Build Alpha.10](../README.md#test-4210-alpha10-locally) and run these checks
+[Build Alpha.11](../README.md#test-4210-alpha11-locally) and run these checks
 from the repository root. They use disposable volumes.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.10
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.11
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
 Look for `PASS AWS Config` during upgrade, recovery, restart and deletion,
-then `PASS all twenty-seven services`. The encrypted upgrade from Alpha.7
+then `PASS all twenty-eight services`. The encrypted upgrade from Alpha.7
 seeds 24 services and creates Config definitions after the upgrade.
