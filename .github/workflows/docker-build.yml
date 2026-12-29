@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  LOCALSTACK_IMAGE: nimbora-community:4.21.0-alpha.6
+  LOCALSTACK_IMAGE: nimbora-community:4.21.0-alpha.7
 
 jobs:
   build:
@@ -92,6 +92,8 @@ jobs:
         run: bash scripts/test_runtime_dependencies.sh
       - name: Check recreation with persistence disabled
         run: bash scripts/test_persistence_disabled.sh
+      - name: Test default and native DynamoDB Streams recovery
+        run: bash scripts/test_dynamodbstreams_persistence.sh
       - name: Test persistence, backup rotation and crash recovery
         run: bash scripts/test_persistence.sh
 
@@ -121,6 +123,7 @@ jobs:
           - 4.21.0-alpha.3
           - 4.21.0-alpha.4
           - 4.21.0-alpha.5
+          - 4.21.0-alpha.6
     env:
       EXPECTED_RUNTIME_VERSION: ${{ needs.build.outputs.runtime }}
       SEED_IMAGE: liddletech/nimbora-community:${{ matrix.seed }}

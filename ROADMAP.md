@@ -42,6 +42,7 @@ Alpha.3 adds encrypted upgrade and rollback from Alpha.2 as the thirteenth sourc
 Alpha.4 adds Alpha.3 as the fourteenth source.
 Alpha.5 adds Alpha.4 as the fifteenth source.
 Alpha.6 adds Alpha.5 as the sixteenth source.
+Alpha.7 adds Alpha.6 as the seventeenth source.
 
 - Export one image per run. Check its image ID in each worker and before publication.
   Run scanning alongside upgrade tests. Keep publication dependent on every required result.

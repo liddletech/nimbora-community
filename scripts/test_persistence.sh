@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.6}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.7}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -78,6 +78,10 @@ check_resolver() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_route53resolver_persistence.py"
 }
 
+check_dynamodbstreams() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_dynamodbstreams_persistence.py"
+}
+
 check_firehose() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_firehose_persistence.py"
 }
@@ -122,6 +126,7 @@ exercise() {
             if (( seed_count >= 21 )); then check_firehose "$action"; fi
             if (( seed_count >= 22 )); then check_resolver "$action"; fi
             if (( seed_count >= 23 )); then check_acm "$action"; fi
+            if (( seed_count >= 24 )); then check_dynamodbstreams "$action"; fi
             ;;
         upgrade)
             if (( seed_count >= 10 )); then check_stack baseline; else check_stack upgrade; fi
@@ -137,6 +142,7 @@ exercise() {
             if (( seed_count >= 21 )); then check_firehose baseline; else check_firehose upgrade; fi
             if (( seed_count >= 22 )); then check_resolver baseline; else check_resolver upgrade; fi
             if (( seed_count >= 23 )); then check_acm baseline; else check_acm upgrade; fi
+            if (( seed_count >= 24 )); then check_dynamodbstreams baseline; else check_dynamodbstreams upgrade; fi
             check_stack_key upgrade
             check_infrastructure upgrade
             ;;
@@ -150,6 +156,7 @@ exercise() {
             # Disassociate the firewall before the network stack deletes its VPC.
             check_resolver "$1"
             check_acm "$1"
+            check_dynamodbstreams "$1"
             check_ec2 "$1"
             check_kinesis "$1"
             check_firehose "$1"
@@ -171,7 +178,7 @@ import boto3
 phase = sys.argv[1]
 seed_count = int(sys.argv[5])
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.21.0a6" if sys.argv[3] == "nimbora-community:4.21.0-alpha.6" else "")
+expected_version = sys.argv[4] or ("4.21.0a7" if sys.argv[3] == "nimbora-community:4.21.0-alpha.7" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
@@ -310,6 +317,9 @@ else:
     expected.add("acm")
     if seed_count >= 23:
         seeded.add("acm")
+    expected.add("dynamodbstreams")
+    if seed_count >= 24:
+        seeded.add("dynamodbstreams")
     if set(services) != expected:
         raise RuntimeError(
             f"{sys.argv[3]} reported {sorted(services)}, expected {sorted(expected)}. "
@@ -389,7 +399,8 @@ with urllib.request.urlopen("http://localhost:4566/_localstack/persistence", tim
         *:4.21.0-alpha.3) [[ $seed_count == 21 ]] ;;
         *:4.21.0-alpha.4) [[ $seed_count == 22 ]] ;;
         *:4.21.0-alpha.5|*:4.21.0-alpha.6) [[ $seed_count == 23 ]] ;;
-        *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 || $seed_count == 14 || $seed_count == 16 || $seed_count == 17 || $seed_count == 18 || $seed_count == 19 || $seed_count == 20 || $seed_count == 21 || $seed_count == 22 || $seed_count == 23 ]] ;;
+        *:4.21.0-alpha.7) [[ $seed_count == 24 ]] ;;
+        *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 || $seed_count == 14 || $seed_count == 16 || $seed_count == 17 || $seed_count == 18 || $seed_count == 19 || $seed_count == 20 || $seed_count == 21 || $seed_count == 22 || $seed_count == 23 || $seed_count == 24 ]] ;;
     esac
     if (( seed_count > 6 )); then exercise provision; fi
 fi
@@ -526,6 +537,7 @@ check_kinesis deleted
 check_firehose deleted
 check_resolver deleted
 check_acm deleted
+check_dynamodbstreams deleted
 check_lambda_mapping deleted
 check_stack_key deleted
 check_infrastructure deleted
@@ -544,4 +556,4 @@ volume=$rollback
 start "$seed" "${seed_options[@]}"
 exercise rollback
 stop
-echo "PASS all twenty-three services"
+echo "PASS all twenty-four services"

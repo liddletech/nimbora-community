@@ -55,6 +55,9 @@ To delete the test table, run `ddb delete-table --table-name "$table"`.
 - Persistence defaults to off. Automatic metadata persistence is also skipped
   with `DYNAMODB_IN_MEMORY=1` or `SNAPSHOT_SAVE_STRATEGY=MANUAL`. Keep
   `DYNAMODB_SHARE_DB` off for account and region isolation.
-- This feature does not restore global table replicas, stream consumers or
-  records, backups, or point-in-time recovery settings. TTL configuration and
+- This feature does not restore global table replicas, stream consumers,
+  backups, or point-in-time recovery settings. TTL configuration and
   automatic expiration are separate. The latter uses `DYNAMODB_REMOVE_EXPIRED_ITEMS`.
+
+Starting with 4.21.0-alpha.7, [DynamoDB Streams](dynamodbstreams-persistence.md)
+can recover retained records through the Kinesis checkpoint.

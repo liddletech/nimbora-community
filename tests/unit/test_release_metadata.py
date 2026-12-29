@@ -204,6 +204,7 @@ def test_parallel_image_checks_preserve_upgrade_coverage():
         "4.21.0-alpha.3",
         "4.21.0-alpha.4",
         "4.21.0-alpha.5",
+        "4.21.0-alpha.6",
     } <= set(seeds)
     assert jobs["upgrade"]["env"]["SEED_ENCRYPTED"] == "1"
     assert jobs["upgrade"]["env"]["SEED_IMAGE"] == "liddletech/nimbora-community:${{ matrix.seed }}"

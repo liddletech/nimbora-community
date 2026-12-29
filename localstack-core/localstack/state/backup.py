@@ -96,6 +96,7 @@ _SNAPSHOTS = {
     "ec2/state.json",
     "kinesis/state.json",
     "firehose/state.json",
+    "dynamodbstreams/state.json",
     "route53resolver/state.json",
 }
 
@@ -153,6 +154,9 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
     archives = set()
     vpcs = set()
     firewall_vpcs = set()
+    tables = set()
+    streams = set()
+    kinesis_arns = set()
     for name in sorted(hashes, key=lambda key: key != "lambda/state.json"):
         digest = hashes[name]
         if name.endswith(".json.mirror") and hashes.get(name.removesuffix(".mirror")) != digest:
@@ -220,10 +224,25 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                     for account, regions in state.items():
                         for region, data in regions.items():
                             validate_store(data, account, region)
+                elif name == "dynamodb/metadata.json":
+                    for account, data in state.items():
+                        for region, metadata in data.get("regions", {}).items():
+                            tables.update(
+                                (account, region, table) for table in metadata["definitions"]
+                            )
+                elif name == "dynamodbstreams/state.json":
+                    from localstack.services.dynamodbstreams.persistence import validate_state
+
+                    validate_state(state)
+                    for account, regions in state.items():
+                        for region, entries in regions.items():
+                            streams.update((account, region, table) for table in entries)
                 elif name == "kinesis/state.json":
                     from localstack.services.kinesis.persistence import validate_state
 
                     validate_state(state)
+                    for data in state.values():
+                        kinesis_arns.update(data["streams"])
                 elif name == "cloudformation/state.json":
                     _check_stacks(state)
                 elif name in {
@@ -270,6 +289,18 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                             f"SELECT account_id, region, metric_name, namespace, timestamp, dimensions, unit, storage_resolution, {columns} FROM {table} LIMIT 0"
                         )
 
+    if streams - tables:
+        raise SnapshotCorrupt("Missing DynamoDB table for stream")
+    if streams:
+        from localstack.services.dynamodbstreams.dynamodbstreams_api import get_kinesis_stream_name
+        from localstack.utils.aws.arns import kinesis_stream_arn
+
+        for account, region, table in streams:
+            if (
+                kinesis_stream_arn(get_kinesis_stream_name(table), account, region)
+                not in kinesis_arns
+            ):
+                raise SnapshotCorrupt("Missing Kinesis stream for DynamoDB table")
     if firewall_vpcs - vpcs:
         raise SnapshotCorrupt("Missing EC2 VPC for DNS Firewall association")
     if archives:

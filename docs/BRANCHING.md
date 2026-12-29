@@ -12,6 +12,7 @@ Confirm the stable image and release assets before publishing prereleases.
 | `feature/4.21.0-alpha.4` | `release/4.21.0` | Route 53 Resolver persistence |
 | `feature/4.21.0-alpha.5` | `release/4.21.0` | Encrypted ACM persistence |
 | `feature/4.21.0-alpha.6` | `release/4.21.0` | Lambda SQS mapping persistence |
+| `feature/4.21.0-alpha.7` | `release/4.21.0` | DynamoDB Streams persistence |
 | `feature/4.21.0-beta.1` | `release/4.21.0` | Stabilization |
 | `feature/4.21.0-rc.1` | `release/4.21.0` | Release candidate |
 | `feature/4.21.0-rc.2` | `release/4.21.0` | Stable preparation |
