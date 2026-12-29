@@ -100,6 +100,7 @@ _SNAPSHOTS = {
     "config/state.json",
     "ecr/state.json",
     "servicediscovery/state.json",
+    "appconfig/state.json",
     "route53resolver/state.json",
 }
 
@@ -216,6 +217,12 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                             load_backend(Backend(region, account), data)
                             if name == "ec2/state.json":
                                 vpcs.update((account, region, key) for key in data["vpcs"])
+                elif name == "appconfig/state.json":
+                    from localstack.services.appconfig.persistence import validate_store
+
+                    for regions in state.values():
+                        for data in regions.values():
+                            validate_store(data)
                 elif name == "servicediscovery/state.json":
                     from localstack.services.servicediscovery.persistence import validate_store
 

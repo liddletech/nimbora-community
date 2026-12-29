@@ -8,6 +8,10 @@ before opening an existing volume with a newer image.
 covers two earlier stable minor series and the preceding development build.
 Historical comparisons are available separately. No image version change.
 
+## 4.21.0-alpha.11
+
+- Add [AWS AppConfig](docs/appconfig-persistence.md) hosted freeform profiles, versioned content, application and environment management, tags and immediate deployments. Fresh AppConfig Data sessions serve the deployed version after recovery. Persistence now covers 28 services.
+
 ## 4.21.0-alpha.10
 
 - Add [AWS Cloud Map](docs/servicediscovery-persistence.md) HTTP namespaces, services, instance discovery, custom health and tags. Persistence now covers 27 services. DNS namespaces and automatic registration remain out of scope.

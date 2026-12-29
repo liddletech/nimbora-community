@@ -40,6 +40,7 @@ _SERVICES = (
     "config",
     "ecr",
     "servicediscovery",
+    "appconfig",
     "route53resolver",
     "cloudformation",
 )

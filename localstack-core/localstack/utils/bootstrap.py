@@ -58,6 +58,7 @@ console = Console()
 # - this mapping is used when enabling strict service loading (use SERVICES env var to allow-list services)
 # - do not add "optional" dependencies of services here, use API_DEPENDENCIES_OPTIONAL instead
 API_DEPENDENCIES = {
+    "appconfigdata": ["appconfig"],
     "dynamodb": ["dynamodbstreams"],
     # dynamodbstreams uses kinesis under the hood
     "dynamodbstreams": ["kinesis"],
