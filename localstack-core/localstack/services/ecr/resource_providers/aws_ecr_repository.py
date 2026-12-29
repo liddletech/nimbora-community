@@ -1,7 +1,7 @@
 # LocalStack Resource Provider Scaffolding v2
 from __future__ import annotations
 
-import logging
+import json
 from pathlib import Path
 from typing import TypedDict
 
@@ -12,12 +12,6 @@ from localstack.services.cloudformation.resource_provider import (
     ResourceProvider,
     ResourceRequest,
 )
-from localstack.utils.aws import arns
-
-LOG = logging.getLogger(__name__)
-
-# simple mock state
-default_repos_per_stack = {}
 
 
 class ECRRepositoryProperties(TypedDict):
@@ -94,20 +88,34 @@ class ECRRepositoryProvider(ResourceProvider[ECRRepositoryProperties]):
             or util.generate_default_name(request.stack_name, request.logical_resource_id).lower()
         )
 
-        default_repos_per_stack[request.stack_name] = model["RepositoryName"]
-        LOG.warning(
-            "Creating a Mock ECR Repository for CloudFormation. This is only intended to be used for allowing a successful CDK bootstrap and does not provision any underlying ECR repository."
-        )
-        model.update(
-            {
-                "Arn": arns.ecr_repository_arn(
-                    model["RepositoryName"], request.account_id, request.region_name
-                ),
-                "RepositoryUri": "http://localhost:4566",
-                "ImageTagMutability": "MUTABLE",
-                "ImageScanningConfiguration": {"scanOnPush": True},
+        client = request.aws_client_factory.ecr
+        name = model["RepositoryName"]
+        args = {"repositoryName": name}
+        if model.get("Tags"):
+            args["tags"] = model["Tags"]
+        if model.get("ImageTagMutability"):
+            args["imageTagMutability"] = model["ImageTagMutability"]
+        if scan := model.get("ImageScanningConfiguration"):
+            args["imageScanningConfiguration"] = {"scanOnPush": scan["ScanOnPush"]}
+        if encryption := model.get("EncryptionConfiguration"):
+            args["encryptionConfiguration"] = {
+                k[0].lower() + k[1:]: v for k, v in encryption.items()
             }
-        )
+        repo = client.create_repository(**args)["repository"]
+        try:
+            if policy := model.get("RepositoryPolicyText"):
+                client.set_repository_policy(
+                    repositoryName=name,
+                    policyText=policy if isinstance(policy, str) else json.dumps(policy),
+                )
+            if lifecycle := model.get("LifecyclePolicy"):
+                client.put_lifecycle_policy(
+                    repositoryName=name, lifecyclePolicyText=lifecycle["LifecyclePolicyText"]
+                )
+        except Exception:
+            client.delete_repository(repositoryName=name)
+            raise
+        model.update(Arn=repo["repositoryArn"], RepositoryUri=repo["repositoryUri"])
         return ProgressEvent(
             status=OperationStatus.SUCCESS,
             resource_model=model,
@@ -140,8 +148,14 @@ class ECRRepositoryProvider(ResourceProvider[ECRRepositoryProperties]):
           - ecr:DeleteRepository
           - kms:RetireGrant
         """
-        if default_repos_per_stack.get(request.stack_name):
-            del default_repos_per_stack[request.stack_name]
+        model = request.desired_state
+        # Older stacks have a placeholder URI and never owned a repository.
+        if model.get("RepositoryUri") and model["RepositoryUri"] != "http://localhost:4566":
+            client = request.aws_client_factory.ecr
+            try:
+                client.delete_repository(repositoryName=model["RepositoryName"])
+            except client.exceptions.RepositoryNotFoundException:
+                pass
 
         return ProgressEvent(
             status=OperationStatus.SUCCESS,

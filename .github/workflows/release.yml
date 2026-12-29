@@ -9,7 +9,7 @@ on:
         description: 'Preview only. Enter the candidate tag including v'
         type: string
         required: true
-        default: v4.21.0-alpha.8
+        default: v4.21.0-alpha.9
       force_full:
         description: Ignore trusted branch artifacts and run full verification
         type: boolean

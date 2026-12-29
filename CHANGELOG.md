@@ -8,6 +8,11 @@ before opening an existing volume with a newer image.
 covers two earlier stable minor series and the preceding development build.
 Historical comparisons are available separately. No image version change.
 
+## 4.21.0-alpha.9
+
+- Add [private ECR](docs/ecr-persistence.md) repositories, tags, policies and image manifests with encrypted snapshot support. This brings persistence coverage to 26 services.
+- Create real local repositories for new CloudFormation stacks. Earlier placeholder repositories are not migrated. Docker registry operations remain unsupported.
+
 ## 4.21.0-alpha.8
 
 - Restore [AWS Config](docs/config-persistence.md) recorder definitions, recording status and timestamps, delivery channels, rules and rule tags. This brings persistence coverage to 25 services.

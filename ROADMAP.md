@@ -71,6 +71,7 @@ Combined job time was 84m 48s. The build took 61s and recovery took 234s.
 3. **2C**. [Reuse verified branch artifacts](docs/RELEASING.md#trusted-artifact-reuse) for up to 24 hours. Check the commit,
    version, workflow, image ID, digest, reports and expiration. Require fresh
    verification on missing or invalid evidence. Preserve production approval.
+   At `541168fc`, the optimized preview took 1m 35s and full verification took 6m 47s.
 4. **2D**. Reassess duplicate recovery work after measuring the bounded matrix.
 5. **2E**. Measure three full previews with the same sources and record the
    median elapsed time and runner time separately.
@@ -109,8 +110,7 @@ Read-only checks against the 4.20.0 image confirmed that DynamoDB Streams
 - **AWS Config**. Persist supported Moto configuration through explicit snapshots.
   Automatic resource discovery, historical timelines and compliance evaluation
   require additional work beyond restoring definitions.
-- **ECR**. Verify API routing and repository operations before adding snapshots.
-  The existing CloudFormation resource handler needs a working backend.
+- **ECR**. Alpha.9 connects [private repositories](docs/ecr-persistence.md) to CloudFormation and snapshots.
   Repository metadata can support infrastructure tests. Docker login, push,
   pull, image layers and scanning require a separate registry implementation.
 - **Cloud Map**. Start with HTTP namespace discovery. DNS namespaces, DNS
