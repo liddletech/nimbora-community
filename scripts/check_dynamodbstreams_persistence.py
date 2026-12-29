@@ -31,14 +31,18 @@ def read(arn: str, shard: str, after: str | None = None) -> dict:
     if after:
         options = {"ShardIteratorType": "AFTER_SEQUENCE_NUMBER", "SequenceNumber": after}
     cursor = streams.get_shard_iterator(StreamArn=arn, ShardId=shard, **options)["ShardIterator"]
+    expected = 2 if phase == "restart" and not after else 1
+    records = []
     for _ in range(40):
         response = streams.get_records(ShardIterator=cursor)
-        if records := response["Records"]:
-            assert len(records) == (2 if phase == "restart" and not after else 1), records
+        records.extend(response["Records"])
+        if len(records) >= expected:
+            assert len(records) == expected, records
             return records[0]
-        cursor = response["NextShardIterator"]
+        if not (cursor := response.get("NextShardIterator")):
+            break
         time.sleep(0.25)
-    raise TimeoutError("Missing DynamoDB stream records")
+    raise TimeoutError(f"{phase}: received {len(records)} of {expected} records on {shard}")
 
 
 if phase == "upgrade":

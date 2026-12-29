@@ -80,3 +80,35 @@ def test_parent_mapping_survives_new_shards(
     child = dynamodbstreams_api.get_shard_id(stream, "shardId-001")
     assert parent == "shardId-00000000000000000001-000"
     assert restore().shards_id_map == {"shardId-000": parent, "shardId-001": child}
+
+
+@pytest.mark.parametrize(
+    "enabled,strategy,view,background",
+    [
+        (True, "", "NEW_IMAGE", False),
+        (True, "ON_REQUEST", "NEW_IMAGE", False),
+        (True, "SCHEDULED", "NEW_IMAGE", True),
+        (False, "", "NEW_IMAGE", True),
+        (True, "", None, True),
+    ],
+)
+def test_stream_write_waits_for_request_checkpoint(
+    monkeypatch, state_account_id, state_region_name, enabled, strategy, view, background
+):
+    from unittest.mock import Mock
+
+    from localstack import config
+    from localstack.services.dynamodb.models import TableStreamType
+    from localstack.services.dynamodb.provider import DynamoDBProvider
+
+    monkeypatch.setattr(config, "PERSISTENCE", enabled)
+    monkeypatch.setattr(config, "KINESIS_PERSISTENCE", True)
+    monkeypatch.setattr(config, "SNAPSHOT_SAVE_STRATEGY", strategy)
+    provider = Mock()
+    records = {
+        "orders": {"table_stream_type": TableStreamType(view, is_kinesis=True), "records": []}
+    }
+    DynamoDBProvider.forward_stream_records(provider, state_account_id, state_region_name, records)
+    provider._event_forwarder.forward_to_targets.assert_called_once_with(
+        state_account_id, state_region_name, records, background=background
+    )
