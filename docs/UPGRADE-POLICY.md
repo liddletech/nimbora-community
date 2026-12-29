@@ -30,8 +30,8 @@ Export in-memory resources before stopping the old container. Review the
 
 CI also checks the most recent earlier prerelease of the exact target
 version, when one exists. This exercises services introduced during the
-current development cycle. For example, Alpha.8 checks Alpha.7 and Alpha.9
-checks Alpha.8. The first alpha has only the two stable sources. This
+current development cycle. For example, Alpha.9 checks Alpha.8 and Alpha.10
+checks Alpha.9. The first alpha has only the two stable sources. This
 extra check does not extend the stable support window.
 
 ## Protect your data

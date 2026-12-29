@@ -113,7 +113,7 @@ Read-only checks against the 4.20.0 image confirmed that DynamoDB Streams
 - **ECR**. Alpha.9 connects [private repositories](docs/ecr-persistence.md) to CloudFormation and snapshots.
   Repository metadata can support infrastructure tests. Docker login, push,
   pull, image layers and scanning require a separate registry implementation.
-- **Cloud Map**. Start with HTTP namespace discovery. DNS namespaces, DNS
+- **Cloud Map**. Alpha.10 supports [HTTP namespace discovery](docs/servicediscovery-persistence.md). DNS namespaces, DNS
   registration and automatic container discovery remain future work.
 - **AppConfig**. Support basic hosted configuration delivery. Clients open
   new sessions after recovery. Defer gradual rollouts and automated rollback.

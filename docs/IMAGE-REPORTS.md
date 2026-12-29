@@ -38,11 +38,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4210-alpha9-locally). Then run:
+[build the release image](../README.md#test-4210-alpha10-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.9
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.10
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -61,19 +61,19 @@ then validate the [report conversions](https://trivy.dev/latest/docs/configurati
 ## Compare two image scans
 
 Use the same Trivy binary and advisory databases for both images. After
-building Alpha.9, run the baseline scan first to refresh the databases.
+building Alpha.10, run the baseline scan first to refresh the databases.
 Keep the raw reports local.
 
 ```bash
 export PATH="$PWD/target/tools:$PATH"
-docker pull liddletech/nimbora-community:4.21.0-alpha.8
-LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0-alpha.8 \
-  bash scripts/scan_image.sh target/security-4210-a9-baseline
+docker pull liddletech/nimbora-community:4.21.0-alpha.9
+LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0-alpha.9 \
+  bash scripts/scan_image.sh target/security-4210-a10-baseline
 TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE=true \
-  LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.9 \
-  bash scripts/scan_image.sh target/security-4210-a9
+  LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.10 \
+  bash scripts/scan_image.sh target/security-4210-a10
 python3 scripts/compare_image_scans.py \
-  target/security-4210-a9-baseline/trivy.json target/security-4210-a9/trivy.json
+  target/security-4210-a10-baseline/trivy.json target/security-4210-a10/trivy.json
 ```
 
 The comparison counts occurrences by severity, package type, package name
@@ -81,6 +81,13 @@ and advisory ID. A version change counts as retained if the finding remains.
 A severity change moves the occurrence between rows. Review the detailed
 critical and high rows before promotion. The separate release gate still
 requires an inventory and zero critical findings.
+
+## 4.21.0-alpha.10 local scan
+
+On December 29, 2026, the local Linux AMD64 Alpha.10 and Alpha.9 images had
+identical findings with the same Trivy databases. Both had zero critical
+and 73 high findings, three with listed fixes. Alpha.10 measured 1105 MiB
+and contained 471 distinct package records.
 
 ## 4.21.0-alpha.9 local scan
 

@@ -8,6 +8,10 @@ before opening an existing volume with a newer image.
 covers two earlier stable minor series and the preceding development build.
 Historical comparisons are available separately. No image version change.
 
+## 4.21.0-alpha.10
+
+- Add [AWS Cloud Map](docs/servicediscovery-persistence.md) HTTP namespaces, services, instance discovery, custom health and tags. Persistence now covers 27 services. DNS namespaces and automatic registration remain out of scope.
+
 ## 4.21.0-alpha.9
 
 - Add [private ECR](docs/ecr-persistence.md) repositories, tags, policies and image manifests with encrypted snapshot support. This brings persistence coverage to 26 services.
