@@ -33,12 +33,20 @@ using the same databases before reviewing changes in advisory counts.
 
 The build exports one `release-image` artifact. Recovery, scan and upgrade workers
 verify its Docker image ID before use. Each matrix job tests one published source.
-Up to four run concurrently. A failed source leaves the others running for diagnostics.
+Up to nine run concurrently. A failed source leaves the others running for diagnostics.
 The required `persistence` job checks all results. Only PRs into release branches
 skip the upgrade matrix. Retry failed jobs while artifacts are available (three days
 for release workflows, one day otherwise). After expiry rerun the full workflow.
 
-Compare three full previews with the [4.20.0 baseline](../ROADMAP.md#ci-measurements-and-safeguards).
+The `persistence` job summary lists the elapsed span and combined runner time
+of completed jobs in the current attempt. The upgrade span includes gaps
+between workers. The report excludes initial queue time, jobs still running
+and later release steps. Reporting errors leave the required check result intact.
+
+Compare three full previews with the [Alpha.8 baseline](../ROADMAP.md#phase-2-verification-plan).
+Use the same commit and upgrade list for all three runs. Dispatch one preview
+at a time on the release branch. Keep the existing Alpha.8 version for the CI
+maintenance change and do not create another tag.
 Measure dispatch through the end of `verify`, including queues. Record runner minutes
 and artifact transfer overhead separately. The median target is under 15 minutes.
 PRs consume existing cache entries. Only branch builds export layers and scheduled

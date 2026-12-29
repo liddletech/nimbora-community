@@ -20,11 +20,13 @@ Lambda event source mappings extend an existing service and do not increase the 
 | Alpha.6 | Lambda event source mappings | Start with SQS. Restore UUIDs, filters, batch settings and enabled state. Reconcile one poller per enabled mapping after queue and function recovery. Test disabled mappings and deletion. |
 | Alpha.7 | DynamoDB Streams | Preserve stream identity, shard relationships, retained records and sequence numbers. Read old and new records with fresh iterators after restart. |
 | Alpha.8 | AWS Config | Restore recorder definitions and recording status, delivery channels and rule definitions. Verify updates and stopped recorders after recovery. |
+| CI performance before Alpha.9 | Raise upgrade concurrency, reduce redundant PR runs and report timings. Keep the Alpha.8 image version. | Benchmark the same 18 upgrade paths before ECR work. No tag or publication. |
 | Alpha.9 | Amazon ECR repository API and persistence | Enable repository creation, lookup, deletion, tags, repository policies and lifecycle policies. Verify recovery and CloudFormation repository references. |
 | Alpha.10 | AWS Cloud Map API and persistence | Restore HTTP namespaces, services, registered instances, attributes, custom health status and tags. Verify discovery and deregistration after recovery. |
 | Alpha.11 | AWS AppConfig API and persistence | Restore applications, environments, profiles, hosted configuration versions, tags and basic deployment state. Fetch the active version with a fresh session after restart. |
 | Alpha.12 | Service Quotas API and persistence | List services and default quotas. Retrieve applied quotas and restore local overrides. Verify isolation and reset to defaults after deleting an override and restarting. |
 | Beta.1 | Cross-service recovery | Test all 29 services together. Exercise upgrades from 4.20.0, encrypted rollback, restored stack references and fresh Firehose and Lambda deliveries. |
+| Beta.2 | Performance and security review | Recheck the full matrix at 29 services, compare runner time and review high findings against the same advisory database. |
 | RC.1 | Freeze scope | Check security deltas, CI timings, support matrix, upgrade guide, changelog, README and Docker Hub overview. Run the hosted preview. |
 | Stable | Promote to main | Verify the merge and preview before tagging. Check assets, matching image digests and the public overview. |
 
@@ -47,13 +49,33 @@ Alpha.8 adds Alpha.7 as the eighteenth source.
 
 - Export one image per run. Check its image ID in each worker and before publication.
   Run scanning alongside upgrade tests. Keep publication dependent on every required result.
-- Start with four concurrent workers. Compare grouped seeds with one job per seed,
+- Benchmark nine concurrent upgrades against the four-worker baseline. Compare grouped seeds with one job per seed,
   including image transfer time, queue delays, runner minutes and artifact storage.
   Keep the existing required check names and report failures by source version.
 - Cache verified build inputs and Docker layers. Isolate untrusted PR caches from releases.
   Cancel superseded PR runs without cancelling tag deployments.
 - Measure three comparable full runs. Aim for a median under 15 minutes from dispatch
   to verification, excluding production approval. Preserve all upgrade and rollback checks.
+
+#### Phase 2 verification plan
+
+The [Alpha.8 preview](https://github.com/liddletech/nimbora-community/actions/runs/52517345311)
+took 22m 09s with four workers. Its 18 upgrade jobs spanned 20m 15s.
+Combined job time was 84m 48s. The build took 61s and recovery took 234s.
+
+1. **2A**. Cap concurrent upgrades at nine. Keep every source and record
+   [verification timings](docs/RELEASING.md#parallel-verification).
+   Check runner availability and registry throttling. If nine workers cause
+   contention, compare six before deciding on the cap.
+2. **2B**. Design reuse of artifacts from a successful trusted release-branch
+   run. Check the exact commit, version, workflow, image ID, artifact digest,
+   reports and expiration before promotion. Require fresh verification on
+   missing or invalid evidence. Preserve production approval and stable tag checks.
+3. **2C**. Compare dedicated recovery tests with repeated framework checks
+   inside each upgrade. Retain per-source migration and rollback. Require
+   equivalent coverage before removing any repeated tests.
+4. **2D**. Compare three full previews at each change with the same source
+   matrix. Record the median and runner time before accepting the change.
 
 ### Dependency priorities
 
@@ -125,6 +147,7 @@ The published `v4.20.0` tag is the base for `release/4.21.0`.
 | Alpha.6 | EC2 route tables, routes, subnet associations, internet gateways, NAT gateways and network ACLs. | Recover gateway attachments, NAT address and interface dependencies, route targets, ACL associations and ordered ingress and egress rules. Check main and default mappings and deletion of a restored network. |
 | Alpha.7 | Kinesis Data Streams, shard topology, retained records, stream settings and tags. | Verify shard relationships after resharding. Use fresh iterators to read records in shard order with original sequence numbers and partition keys. Check retention, then append and read new records after recovery. |
 | Beta.1 | Exercise all 20 services together and check CloudFormation stacks with restored resources. | Upgrade an encrypted 4.19.0 volume, roll back from a pre-upgrade backup and test stack updates and deletion. |
+| Beta.2 | Performance and security review | Recheck the full matrix at 29 services, compare runner time and review high findings against the same advisory database. |
 | RC.1 | Freeze scope and review security, compatibility and documentation. | Verify the service matrix, exclusions, upgrade instructions, image reports and hosted preview. |
 | Stable | Promote the verified release branch to `main` with a merge commit. | Check release assets, matching version and `latest` digests, and the published Docker Hub overview. |
 

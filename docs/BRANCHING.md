@@ -14,6 +14,7 @@ Confirm the stable image and release assets before publishing prereleases.
 | `feature/4.21.0-alpha.6` | `release/4.21.0` | Lambda SQS mapping persistence |
 | `feature/4.21.0-alpha.7` | `release/4.21.0` | DynamoDB Streams persistence |
 | `feature/4.21.0-alpha.8` | `release/4.21.0` | AWS Config persistence |
+| `feature/4.21.0-alpha.9` | `release/4.21.0` | CI maintenance first, then ECR in a separate PR |
 | `feature/4.21.0-beta.1` | `release/4.21.0` | Stabilization |
 | `feature/4.21.0-rc.1` | `release/4.21.0` | Release candidate |
 | `feature/4.21.0-rc.2` | `release/4.21.0` | Stable preparation |
@@ -27,6 +28,11 @@ Forks may submit milestone branches. Stable promotions, hotfixes, syncs and
 Dependabot updates must originate in this repository. The policy checks
 branch names and provenance. Maintainers review the version changes,
 release contents and testing evidence before merging.
+
+CI and Docker jobs run when a PR opens, receives a push, reopens or becomes
+ready for review. Title and description edits still run the lightweight policy
+and CODEOWNERS checks. If the base branch changes, close and reopen the PR
+to verify the new target before merging.
 
 ## Stable handoff
 

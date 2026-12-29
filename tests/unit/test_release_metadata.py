@@ -190,7 +190,7 @@ def test_parallel_image_checks_preserve_upgrade_coverage():
     jobs = workflow["jobs"]
     strategy = jobs["upgrade"]["strategy"]
     assert strategy["fail-fast"] is False
-    assert strategy["max-parallel"] == 4
+    assert strategy["max-parallel"] == 9
     seeds = strategy["matrix"]["seed"]
     assert len(seeds) == len(set(seeds))
     assert {
@@ -274,3 +274,59 @@ def test_worker_rejects_missing_or_different_image_id(tmp_path, expected_id):
     )
     assert (result.returncode == 0) == (expected_id == "sha256:built")
     assert summary.exists() == (result.returncode == 0)
+
+
+def test_ci_performance_triggers():
+    import yaml
+
+    for name in ("ci", "docker-build"):
+        workflow = yaml.load(
+            (ROOT / f".github/workflows/{name}.yml").read_text(), Loader=yaml.BaseLoader
+        )
+        assert set(workflow["on"]["pull_request"]["types"]) == {
+            "opened",
+            "synchronize",
+            "reopened",
+            "ready_for_review",
+        }
+        assert (
+            workflow["concurrency"]["cancel-in-progress"]
+            == "${{ github.event_name == 'pull_request' }}"
+        )
+        if name == "docker-build":
+            gate = workflow["jobs"]["persistence"]
+            assert gate["permissions"]["actions"] == "read"
+            timing = gate["steps"][-1]
+            assert timing["continue-on-error"] == "true"
+            assert timing["if"] == "always()"
+            assert "workflow_timings.py" in timing["run"]
+
+
+def test_workflow_timings():
+    def job(name, start, finish):
+        return {
+            "name": name,
+            "started_at": f"2026-12-29T12:{start}:00Z",
+            "completed_at": f"2026-12-29T12:{finish}:00Z",
+            "conclusion": "success",
+        }
+
+    jobs = [
+        job("image / build", "00", "02"),
+        job("image / upgrade (old)", "02", "06"),
+        job("image / upgrade (new)", "03", "08"),
+        job("ci / unit", "00", "05"),
+        {"name": "image / persistence", "conclusion": None},
+        {"name": "publish", "conclusion": "skipped"},
+    ]
+    for rows, matrix in [(jobs, "6m 00s"), ([job("build", "00", "02")], "No upgrade jobs")]:
+        report = subprocess.check_output(
+            [sys.executable, ROOT / "scripts/workflow_timings.py"],
+            input=json.dumps({"jobs": rows}),
+            text=True,
+        )
+        assert matrix in report
+        if rows == jobs:
+            assert "16m 00s" in report
+            assert "8m 00s" in report
+            assert "upgrade (new)" in report
