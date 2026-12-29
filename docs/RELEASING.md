@@ -31,6 +31,38 @@ See [release checks](CONTRIBUTING.md#release-checks) for the full upgrade list a
 [Compare the candidate with Alpha.7](IMAGE-REPORTS.md#compare-two-image-scans)
 using the same databases before reviewing changes in advisory counts.
 
+### Trusted artifact reuse
+
+The release workflow first looks up the latest CI and Docker **push** runs for
+the exact commit in `liddletech/nimbora-community`. Prereleases use the matching
+`release/X.Y.Z` branch and stable releases use `main`. Both runs must have started
+less than 24 hours ago and completed successfully. The Docker run must be on
+its first attempt so a partial retry cannot mix artifacts. Pull requests,
+scheduled runs and manual previews cannot supply artifacts.
+
+The lookup verifies lint, unit tests, build, recovery, scan, every required
+upgrade and the persistence gate. It checks the two archive digests against
+GitHub, validates the version, commit, package inventory, critical count,
+SBOM and SARIF, then loads the image and compares its ID with the scan.
+The run summary identifies the source runs. A hit skips duplicate CI and
+image jobs. Helper tests, tag eligibility and deployment approval still apply.
+
+If the lookup fails or times out, the workflow runs full CI and image
+verification. Set `force_full` on a manual dispatch to exercise that path
+or obtain a new scan. This setting affects only that preview. The tag run
+independently checks for eligible branch artifacts. A preview never publishes.
+
+After approval, publication rechecks the pinned run IDs, artifact IDs and
+digests, expiration and report identity. If evidence has changed or expired,
+publication stops before Docker Hub login. Rerun **all jobs** on the same tag
+to select a fresh verification path and obtain a new approval. Never move the
+tag to recover from an expired artifact.
+
+For the Phase 2C maintenance PR, compare normal and forced previews of the
+same merged SHA after the push checks pass. Expect the same helper checks,
+a verified image ID in each summary, and no deployment. No tag is needed.
+Each checkout has a five-minute timeout.
+
 ### Parallel verification
 
 The build exports one `release-image` artifact. Recovery, scan and upgrade workers
@@ -198,14 +230,14 @@ defaults, changelog and build examples for each milestone.
 | `v4.16.0-rc.1` | `4.16.0-rc.1` | `4.16.0rc1` | No |
 | `v4.16.0` | `4.16.0` | `4.16.0` | Yes |
 
-The release workflow runs lint, unit and helper tests, Kinesis TLS,
+The release workflow requires lint, unit and helper tests, Kinesis TLS,
 fresh persistence, encrypted upgrade and rollback, and Trivy. Any critical
-finding or missing inventory blocks publication. The four reports
+finding or missing inventory blocks publication. The four public reports
 remain available even when the critical threshold fails.
 
 Review the exact commit, image ID, findings and test results before
-approving the pending deployment. Approve within three days while the
-image artifact is available. The production job loads the tested archive,
+approving the pending deployment. Reused evidence expires 24 hours after
+the source runs started. Fresh release builds retain images for three days. The production job loads the tested archive,
 checks the image ID, pushes the version, pulls it back and compares the ID.
 It creates a GitHub release with generated notes, the image digest,
 CycloneDX SBOM, package inventory, SARIF and scan summary. Only the highest
