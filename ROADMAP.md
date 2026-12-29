@@ -66,8 +66,9 @@ Combined job time was 84m 48s. The build took 61s and recovery took 234s.
    completed in 9m 57s with all 18 sources.
 2. **2B** selects two stable minor releases and the previous prerelease of the
    candidate version. Older builds move to a manual diagnostic. Keep full
-   recovery, scan and rollback checks. Target 5–7 minutes for the Docker workflow.
-3. **2C**. Design reuse of trusted release-branch artifacts. Check the commit,
+   recovery, scan and rollback checks. The [post-merge Docker run](https://github.com/liddletech/nimbora-community/actions/runs/52534438908)
+   finished in 5m 48s.
+3. **2C**. [Reuse verified branch artifacts](docs/RELEASING.md#trusted-artifact-reuse) for up to 24 hours. Check the commit,
    version, workflow, image ID, digest, reports and expiration. Require fresh
    verification on missing or invalid evidence. Preserve production approval.
 4. **2D**. Reassess duplicate recovery work after measuring the bounded matrix.

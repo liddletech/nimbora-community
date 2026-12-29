@@ -2,7 +2,7 @@
 
 The Docker workflow scans the same image used by the parallel persistence
 checks. It runs on pull requests and pushes to `main` and `release/*`,
-version tags starting with `v`, manual dispatch and every Monday at
+release runs that need a fresh build, manual dispatch and every Monday at
 06:17 UTC. The weekly build checks installed dependencies against current
 advisories even when source files have not changed. It rebuilds the current
 default branch. It does not scan previously published Docker Hub tags.
@@ -19,6 +19,7 @@ artifact within 30 days.
 | `packages.json` | Package type, name, version and package URL when available |
 | `sbom.cdx.json` | CycloneDX software bill of materials |
 | `trivy.sarif` | Findings for code scanning |
+| `candidate.json` | CI-only record of the Git SHA, version tag and scanned image ID |
 
 Each affected package occurrence contributes to the severity totals.
 One advisory can affect multiple packages. The fix column counts findings
@@ -28,9 +29,10 @@ The local image size is separate from compressed registry transfer size.
 
 For `main` pushes, scheduled builds and manual runs on `main`, a separate
 job uploads SARIF to GitHub code scanning. PR jobs have read-only repository
-permissions. Routine builds report all severities. [Release previews and
-tag runs](RELEASING.md) block on any critical finding, including those
-without a reported fix. Other severities remain visible for review.
+permissions. Pushes to release branches and `main` enforce the same
+critical finding and inventory checks as releases. [Release previews and
+tag runs](RELEASING.md#trusted-artifact-reuse) can reuse these verified reports
+for up to 24 hours. Critical findings block promotion even without a listed fix. Other severities remain visible for review.
 Scan, report or upload errors fail the corresponding job.
 
 ## Reproduce locally

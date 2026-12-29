@@ -30,6 +30,7 @@ jobs:
       SEED_ENCRYPTED: ${{ inputs.encrypted && '1' || '0' }}
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 5
         with:
           persist-credentials: false
       - name: Validate published version format and upgrade direction
@@ -40,6 +41,7 @@ jobs:
         id: version
       - name: Load the target release's recovery tests
         uses: actions/checkout@v7
+        timeout-minutes: 5
         with:
           ref: refs/tags/v${{ inputs.target }}
           path: target-release
