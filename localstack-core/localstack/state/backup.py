@@ -98,6 +98,7 @@ _SNAPSHOTS = {
     "firehose/state.json",
     "dynamodbstreams/state.json",
     "config/state.json",
+    "ecr/state.json",
     "route53resolver/state.json",
 }
 
@@ -173,6 +174,7 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                 elif name in {
                     "acm/state.json",
                     "config/state.json",
+                    "ecr/state.json",
                     "route53/state.json",
                     "ses/state.json",
                     "scheduler/state.json",
@@ -183,6 +185,10 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                         from moto.config.models import ConfigBackend as Backend
 
                         from localstack.services.configservice.persistence import load_backend
+                    elif name == "ecr/state.json":
+                        from moto.ecr.models import ECRBackend as Backend
+
+                        from localstack.services.ecr.persistence import load_backend
                     elif name == "acm/state.json":
                         from moto.acm.models import AWSCertificateManagerBackend as Backend
 

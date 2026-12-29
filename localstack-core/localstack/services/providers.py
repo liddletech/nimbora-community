@@ -169,6 +169,23 @@ def dynamodbstreams():
 
 
 @aws_provider()
+def ecr():
+    from localstack import config
+    from localstack.aws.skeleton import Skeleton
+    from localstack.aws.spec import load_service
+    from localstack.services.ecr.provider import OPERATIONS, dispatch
+
+    service = Service(
+        "ecr", skeleton=Skeleton(load_service("ecr"), dict.fromkeys(OPERATIONS, dispatch))
+    )
+    if config.PERSISTENCE:
+        from localstack.services.ecr.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
+
+
+@aws_provider()
 def ec2():
     from localstack import config
     from localstack.services.ec2.provider import Ec2Provider

@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  LOCALSTACK_IMAGE: nimbora-community:4.21.0-alpha.8
+  LOCALSTACK_IMAGE: nimbora-community:4.21.0-alpha.9
 
 jobs:
   build:

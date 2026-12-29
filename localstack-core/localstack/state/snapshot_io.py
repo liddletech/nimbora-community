@@ -38,6 +38,7 @@ _SERVICES = (
     "firehose",
     "dynamodbstreams",
     "config",
+    "ecr",
     "route53resolver",
     "cloudformation",
 )
