@@ -51,6 +51,9 @@ Use synthetic development data and one running instance per volume.
 
 ## Build and upgrade
 
+Check the [supported direct upgrades and rollback steps](UPGRADE-POLICY.md)
+before changing versions. Historical prerelease migrations are best effort.
+
 > **AWS Config upgrade warning** — Versions before 4.21.0-alpha.8 kept Config definitions in memory. [Export them before stopping your container](config-persistence.md#upgrades-and-backups).
 
 > **DynamoDB Streams upgrade warning** — The default provider cannot recover
@@ -393,13 +396,12 @@ bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
-The upgrade test seeds ten services on 4.17.0, thirteen on 4.18.0 and
-4.19.0-alpha.1, fourteen on alpha.2 and all sixteen on alpha.3, beta.1, RC.1, stable 4.19.0 and 4.20.0-alpha.1.
-In 4.20.0, Alpha.2 seeds 17 services, Alpha.3 seeds 18 and Alpha.4 through Alpha.6 seed 19. Alpha.7 through stable 4.20.0 and the first two 4.21.0 alphas seed 20. Alpha.3 seeds 21 including Firehose. Alpha.4 seeds 22 including DNS Firewall. Alpha.5 seeds 23 including ACM. Alpha.6 also seeds 23. Alpha.7 seeds 24 including DynamoDB Streams. Alpha.8 adds AWS Config after upgrade. Each command creates new test data. The encrypted cases use the
-same disposable key before and after upgrading.
+For Alpha.8, the required encrypted sources seed 16 services on 4.19.0,
+20 on 4.20.0 and 24 on 4.21.0-alpha.7. Use the
+[historical workflow](UPGRADE-POLICY.md#optional-historical-checks) for other pairs.
 
 ```sh
-for version in 4.17.0 4.18.0 4.19.0-alpha.1 4.19.0-alpha.2 4.19.0-alpha.3 4.19.0-beta.1 4.19.0-rc.1 4.19.0 4.20.0-alpha.1 4.20.0-alpha.2 4.20.0-alpha.3 4.20.0-alpha.4 4.20.0-alpha.5 4.20.0-alpha.6 4.20.0-alpha.7 4.20.0-beta.1 4.20.0-rc.1 4.20.0 4.21.0-alpha.1 4.21.0-alpha.2 4.21.0-alpha.3 4.21.0-alpha.4 4.21.0-alpha.5 4.21.0-alpha.6 4.21.0-alpha.7; do
+for version in 4.19.0 4.20.0 4.21.0-alpha.7; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -417,8 +419,7 @@ The [Lambda check](lambda-persistence.md#sqs-event-source-mappings) restores a d
 The DynamoDB Streams check resumes after a saved sequence number and verifies the old and new images of a changed item.
 The [AWS Config check](config-persistence.md) verifies recorder status, channel updates, stable rule identity, tags and deletion.
 The final message is `PASS all twenty-five services`.
-The rollback count reflects the source version. Expect 16 encrypted
-services for 4.19.0 and 20 for Alpha.7, Beta.1 or RC.1.
+The rollback count reflects the source version.
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror

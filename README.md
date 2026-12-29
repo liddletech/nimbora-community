@@ -42,7 +42,7 @@ without installing a separate CLI.
 
 For a fresh installation, clone the fork and pull the stable image from
 [Docker Hub](https://hub.docker.com/r/liddletech/nimbora-community).
-If you have existing data, [back up your volume](docs/persistence.md#build-and-upgrade)
+If you have existing data, check the [upgrade policy](docs/UPGRADE-POLICY.md) and [back up your volume](docs/persistence.md#build-and-upgrade)
 before starting the new image.
 
 ```bash
@@ -93,8 +93,8 @@ bash scripts/test_dynamodbstreams_persistence.sh
 bash scripts/test_persistence.sh
 ```
 
-See the [release checks](docs/CONTRIBUTING.md#release-checks) for upgrades
-from 4.19.0, the 4.20.0 prereleases, stable 4.20.0, Alpha.1, Alpha.2, Alpha.3, Alpha.4, Alpha.5, Alpha.6 and Alpha.7. Unset `LOCALSTACK_IMAGE` before using
+The [release checks](docs/CONTRIBUTING.md#release-checks) cover stable 4.19.0,
+stable 4.20.0 and the preceding 4.21.0 prerelease. Unset `LOCALSTACK_IMAGE` before using
 the published image in Compose.
 
 Check the runtime version (`4.21.0a8` for Alpha.8, `4.20.0` for stable) at `/_localstack/health` and distribution details at `/_localstack/info`.

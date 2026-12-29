@@ -1,0 +1,60 @@
+name: Historical Upgrade Verification
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Published source version without v
+        required: true
+        type: string
+      target:
+        description: Published target version without v
+        required: true
+        type: string
+      encrypted:
+        description: Seed encrypted snapshots
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  historical:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SOURCE: ${{ inputs.source }}
+      TARGET: ${{ inputs.target }}
+      SEED_ENCRYPTED: ${{ inputs.encrypted && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Validate published version format and upgrade direction
+        shell: bash
+        run: |
+          python3 scripts/upgrade_policy.py "$TARGET" --source "$SOURCE"
+          python3 scripts/release_metadata.py "v$TARGET" >> "$GITHUB_OUTPUT"
+        id: version
+      - name: Load the target release's recovery tests
+        uses: actions/checkout@v7
+        with:
+          ref: refs/tags/v${{ inputs.target }}
+          path: target-release
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Test historical migration and rollback
+        working-directory: target-release
+        env:
+          EXPECTED_RUNTIME_VERSION: ${{ steps.version.outputs.runtime }}
+        shell: bash
+        run: |
+          export SEED_IMAGE="liddletech/nimbora-community:$SOURCE"
+          export LOCALSTACK_IMAGE="liddletech/nimbora-community:$TARGET"
+          test -f scripts/test_persistence.sh
+          docker pull "$SEED_IMAGE"
+          docker pull "$LOCALSTACK_IMAGE"
+          bash scripts/test_persistence.sh
+          echo "Passed $SOURCE → $TARGET and rollback (encrypted seed: $SEED_ENCRYPTED)" >> "$GITHUB_STEP_SUMMARY"

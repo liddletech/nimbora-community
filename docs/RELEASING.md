@@ -17,6 +17,8 @@ bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_dynamodbstreams_persistence.sh
 bash scripts/test_persistence.sh
+docker pull liddletech/nimbora-community:4.19.0
+SEED_IMAGE=liddletech/nimbora-community:4.19.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.20.0
 SEED_IMAGE=liddletech/nimbora-community:4.20.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.21.0-alpha.7
@@ -33,7 +35,12 @@ using the same databases before reviewing changes in advisory counts.
 
 The build exports one `release-image` artifact. Recovery, scan and upgrade workers
 verify its Docker image ID before use. Each matrix job tests one published source.
-Up to nine run concurrently. A failed source leaves the others running for diagnostics.
+The build runs `python3 scripts/upgrade_policy.py 4.21.0-alpha.8` with the
+candidate version to select up to three concurrent sources from the changelog.
+Check the [upgrade policy](UPGRADE-POLICY.md) and confirm that all selected
+Docker tags exist before the preview. Mark unpublished past entries as development
+milestones and keep release headings in the form `## X.Y.Z` or `## X.Y.Z-rc.N`.
+A failed source leaves the others running for diagnostics.
 The required `persistence` job checks all results. Only PRs into release branches
 skip the upgrade matrix. Retry failed jobs while artifacts are available (three days
 for release workflows, one day otherwise). After expiry rerun the full workflow.
@@ -76,7 +83,7 @@ gh api "$run/jobs?per_page=100" | jq -e --arg start "$start" '
 
 - [ ] Review the service matrix, recovery instructions, security results and CI timings.
 - [ ] Update stable defaults, release notes, Docker Hub overview and next Dependabot target.
-- [ ] Test upgrades from stable 4.20.0 and the published 4.21.0 prereleases.
+- [ ] Test upgrades from 4.19.0, 4.20.0 and the final 4.21.0 release candidate.
 - [ ] Verify the stable preview, merge into `main` with a merge commit and repeat verification.
 - [ ] Tag the verified commit. Check assets, matching stable and `latest` digests and the live overview.
 
@@ -242,7 +249,7 @@ Existing containers keep their original image until recreated.
    final adjustments. Verify the exact stable build before promotion.
 4. Open a PR from the release branch into `main`. Confirm that the
    runtime reports the stable version, that upgrade tests use the
-   previous stable image and that the release checklist is complete.
+   two preceding stable minor releases and the latest RC, and that the release checklist is complete.
    Merge with a merge commit to retain milestone ancestry.
 5. Wait for CI on the merged commit, tag that commit with the stable
    version, and approve the verified production deployment. Confirm
