@@ -16,6 +16,7 @@ Confirm the stable image and release assets before publishing prereleases.
 | `feature/4.21.0-alpha.8` | `release/4.21.0` | AWS Config persistence |
 | `feature/4.21.0-beta.4` | `release/4.21.0` | Alpha.9 ECR persistence (Alpha.9 branch used for CI) |
 | `feature/4.21.0-alpha.9` | `release/4.21.0` | Phase 2A CI maintenance |
+| `feature/4.21.0-alpha.10` | `release/4.21.0` | Cloud Map HTTP service discovery and persistence |
 | `feature/4.21.0-beta.1` | `release/4.21.0` | Stabilization |
 | `feature/4.21.0-beta.2` | `release/4.21.0` | CI performance and upgrade policy maintenance |
 | `feature/4.21.0-beta.3` | `release/4.21.0` | Phase 2C artifact reuse maintenance, no new image tag |

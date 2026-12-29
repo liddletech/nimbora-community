@@ -99,6 +99,7 @@ _SNAPSHOTS = {
     "dynamodbstreams/state.json",
     "config/state.json",
     "ecr/state.json",
+    "servicediscovery/state.json",
     "route53resolver/state.json",
 }
 
@@ -215,6 +216,12 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                             load_backend(Backend(region, account), data)
                             if name == "ec2/state.json":
                                 vpcs.update((account, region, key) for key in data["vpcs"])
+                elif name == "servicediscovery/state.json":
+                    from localstack.services.servicediscovery.persistence import validate_store
+
+                    for account, regions in state.items():
+                        for region, data in regions.items():
+                            validate_store(data, account, region)
                 elif name == "route53resolver/state.json":
                     from localstack.services.route53resolver.persistence import validate_store
 

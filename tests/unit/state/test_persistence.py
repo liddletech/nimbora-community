@@ -303,6 +303,7 @@ def test_service_counters_and_disk_usage(tmp_path, persistence_status):
         "dynamodbstreams",
         "config",
         "ecr",
+        "servicediscovery",
         "route53resolver",
     }
     ssm = services["ssm"]

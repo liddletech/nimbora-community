@@ -422,6 +422,24 @@ def secretsmanager():
 
 
 @aws_provider()
+def servicediscovery():
+    from localstack import config
+    from localstack.aws.skeleton import Skeleton
+    from localstack.aws.spec import load_service
+    from localstack.services.servicediscovery.provider import OPERATIONS, dispatch
+
+    service = Service(
+        "servicediscovery",
+        skeleton=Skeleton(load_service("servicediscovery"), dict.fromkeys(OPERATIONS, dispatch)),
+    )
+    if config.PERSISTENCE:
+        from localstack.services.servicediscovery.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
+
+
+@aws_provider()
 def ses():
     from localstack import config
     from localstack.services.moto import MotoFallbackDispatcher

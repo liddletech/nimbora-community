@@ -39,6 +39,7 @@ _SERVICES = (
     "dynamodbstreams",
     "config",
     "ecr",
+    "servicediscovery",
     "route53resolver",
     "cloudformation",
 )
