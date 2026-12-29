@@ -68,6 +68,7 @@ CloudWatch metric samples use a separate unencrypted SQLite file. S3 saves
 synchronously. DynamoDB Local manages its own database and normally writes
 metadata synchronously. Avoid MANUAL when relying on DynamoDB persistence.
 It uses a temporary database location and skips automatic metadata storage.
+The default [DynamoDB Streams](dynamodbstreams-persistence.md) provider also requires persistent Kinesis storage.
 
 To batch writes every five seconds and retain three hourly backups, edit
 these lines in `.env` with persistence enabled.

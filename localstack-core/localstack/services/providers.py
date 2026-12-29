@@ -120,6 +120,9 @@ def _dynamodb_service(provider) -> Service:
     )
     if config.PERSISTENCE and provider.server.db_path and config.SNAPSHOT_SAVE_STRATEGY != "MANUAL":
         from localstack.services.dynamodb.persistence import enable_persistence
+        from localstack.services.dynamodbstreams import persistence
+
+        persistence.enable_persistence()
 
         enable_persistence(service)
     return service
@@ -149,8 +152,12 @@ def dynamodb_v2():
 
 @aws_provider()
 def dynamodbstreams():
+    from localstack import config
+    from localstack.services.dynamodbstreams import persistence
     from localstack.services.dynamodbstreams.provider import DynamoDBStreamsProvider
 
+    if config.PERSISTENCE:
+        persistence.enable_persistence()
     provider = DynamoDBStreamsProvider()
     return Service.for_provider(provider)
 

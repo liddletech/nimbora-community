@@ -4,6 +4,13 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.21.0-alpha.7
+
+**Known limitation** — The default provider cannot recover DynamoDB Streams mappings lost before Alpha.7. See the [pre-upgrade steps](docs/dynamodbstreams-persistence.md#upgrading-from-versions-before-4210-alpha7).
+
+- Restore [DynamoDB Streams](docs/dynamodbstreams-persistence.md) identities and shard mappings alongside Kinesis records and sequence numbers. This brings persistence coverage to 24 services.
+- Verify fresh iterators, updates and deletion across recovery and add encrypted upgrade and rollback from Alpha.6.
+
 ## 4.21.0-alpha.6
 
 - Restore [Lambda event source mappings for SQS](docs/lambda-persistence.md#sqs-event-source-mappings) with their UUIDs, targets, filters, batching settings, tags and enabled state.

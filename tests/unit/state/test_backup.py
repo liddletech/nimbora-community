@@ -263,6 +263,7 @@ def test_strict_detects_orphaned_lambda_version(tmp_path, state_account_id, stat
     "service,broken",
     [
         ("firehose", {"logs": {"kind": "HttpEndpointDestinationDescription"}}),
+        ("dynamodbstreams", {"orders": {"label": "bad"}}),
         ("route53resolver", {"firewall_rules": {}}),
         ("apigateway", {"active": {"api": {"prod": "missing"}}, "deployments": {}}),
         ("events", {"buses": {"orders": {"rules": {"send": {"targets": {"a": {"Id": "b"}}}}}}}),

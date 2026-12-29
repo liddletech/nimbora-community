@@ -14,6 +14,7 @@ from localstack.aws.api.dynamodbstreams import (
 )
 from localstack.aws.connect import connect_to
 from localstack.services.dynamodb.v2.provider import DynamoDBProvider
+from localstack.services.dynamodbstreams import persistence
 from localstack.services.dynamodbstreams.models import (
     DynamoDbStreamsStore,
     StreamWrapper,
@@ -89,7 +90,9 @@ def add_dynamodb_stream(
         Shards=[],
         StreamViewType=view_type,
     )
-    store.ddb_streams[table_name] = StreamWrapper(StreamDescription=stream)
+    with persistence.lock:
+        store.ddb_streams[table_name] = StreamWrapper(StreamDescription=stream)
+        persistence.save()
 
 
 def get_stream_for_table(
@@ -167,7 +170,11 @@ def forward_events(account_id: str, region_name: str, records_map: dict[TableNam
 def delete_streams(account_id: str, region_name: str, table_arn: str) -> None:
     store = get_dynamodbstreams_store(account_id, region_name)
     table_name = table_name_from_table_arn(table_arn)
-    if store.ddb_streams.pop(table_name, None):
+    with persistence.lock:
+        removed = store.ddb_streams.pop(table_name, None)
+        if removed:
+            persistence.save()
+    if removed:
         stream_name = get_kinesis_stream_name(table_name)
         # stream_arn = stream["StreamArn"]
 
@@ -187,7 +194,10 @@ def delete_streams(account_id: str, region_name: str, table_arn: str) -> None:
                     exc_info=LOG.isEnabledFor(logging.DEBUG),
                 )
 
-        FuncThread(_delete_stream).start()  # fire & forget
+        if config.PERSISTENCE:
+            _delete_stream()
+        else:
+            FuncThread(_delete_stream).start()
 
 
 def get_kinesis_stream_name(table_name: str) -> str:
@@ -220,10 +230,11 @@ def kinesis_shard_id(dynamodbstream_shard_id: str) -> str:
 
 
 def get_shard_id(stream: StreamWrapper, kinesis_shard_id: str) -> str:
-    ddb_stream_shard_id = stream.shards_id_map.get(kinesis_shard_id)
-    if not ddb_stream_shard_id:
-        ddb_stream_shard_id = shard_id(kinesis_shard_id)
-        stream.shards_id_map[kinesis_shard_id] = ddb_stream_shard_id
+    with persistence.lock:
+        if not (ddb_stream_shard_id := stream.shards_id_map.get(kinesis_shard_id)):
+            ddb_stream_shard_id = shard_id(kinesis_shard_id)
+            stream.shards_id_map[kinesis_shard_id] = ddb_stream_shard_id
+            persistence.save()
 
     return ddb_stream_shard_id
 
