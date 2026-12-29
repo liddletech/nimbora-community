@@ -268,6 +268,7 @@ def test_strict_detects_orphaned_lambda_version(tmp_path, state_account_id, stat
         ("ecr", {"repositories": [{"name": "broken"}]}),
         ("servicediscovery", {"services": {"broken": {}}}),
         ("appconfig", {"applications": {"broken": {}}}),
+        ("service-quotas", {"vpc": {"bad": 1}}),
         ("route53resolver", {"firewall_rules": {}}),
         ("apigateway", {"active": {"api": {"prod": "missing"}}, "deployments": {}}),
         ("events", {"buses": {"orders": {"rules": {"send": {"targets": {"a": {"Id": "b"}}}}}}}),

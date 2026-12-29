@@ -7,7 +7,7 @@ Persistence defaults to off.
 [Configuration](persistence-configuration.md) · [Troubleshooting](persistence-troubleshooting.md) ·
 [Architecture](persistence-architecture.md) · [Release history](../CHANGELOG.md)
 
-The 4.21.0-alpha.11 preview includes [Firehose](firehose-persistence.md), [Route 53 Resolver DNS Firewall](route53resolver-persistence.md), [ACM](acm-persistence.md), [DynamoDB Streams](dynamodbstreams-persistence.md), [AWS Config](config-persistence.md), [ECR](ecr-persistence.md), [Cloud Map](servicediscovery-persistence.md) and [AppConfig](appconfig-persistence.md), bringing the total to 28 services. ACM requires a snapshot key. The table below covers the stable release.
+The 4.21.0-alpha.12 preview includes [Firehose](firehose-persistence.md), [Route 53 Resolver DNS Firewall](route53resolver-persistence.md), [ACM](acm-persistence.md), [DynamoDB Streams](dynamodbstreams-persistence.md), [AWS Config](config-persistence.md), [ECR](ecr-persistence.md), [Cloud Map](servicediscovery-persistence.md), [AppConfig](appconfig-persistence.md) and [Service Quotas](servicequotas-persistence.md), bringing the total to 29 services. ACM requires a snapshot key. The table below covers the stable release.
 
 ## Persistence support
 
@@ -385,23 +385,23 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building the image](../README.md#test-4210-alpha11-locally).
+Run from the repository root after [building the image](../README.md#test-4210-alpha12-locally).
 The disabled check creates resources in Scheduler, CloudWatch, EC2, Kinesis,
 Firehose, Route 53 Resolver, ACM, DynamoDB Streams and AWS Config, recreates the container with the same disposable volume and
 verifies that the resources are gone. The next check enables persistence.
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.11
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.12
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
-For Alpha.11, the required encrypted sources seed 16 services on 4.19.0,
-20 on 4.20.0 and 27 on 4.21.0-alpha.10. Use the
+For Alpha.12, the required encrypted sources seed 16 services on 4.19.0,
+20 on 4.20.0 and 28 on 4.21.0-alpha.11. Use the
 [historical workflow](UPGRADE-POLICY.md#optional-historical-checks) for other pairs.
 
 ```sh
-for version in 4.19.0 4.20.0 4.21.0-alpha.10; do
+for version in 4.19.0 4.20.0 4.21.0-alpha.11; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -418,12 +418,12 @@ The ACM check compares the restored certificate and exported key and verifies ta
 The [Lambda check](lambda-persistence.md#sqs-event-source-mappings) restores a disabled SQS mapping, updates its batch size and verifies deletion.
 The DynamoDB Streams check resumes after a saved sequence number and verifies the old and new images of a changed item.
 The [AWS Config check](config-persistence.md) verifies recorder status, channel updates, stable rule identity, tags and deletion.
-The final message is `PASS all twenty-eight services`.
+The final message is `PASS all twenty-nine services`.
 The rollback count reflects the source version.
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
-recovery for 28 services on 4.21.0-alpha.11. The plaintext test starts with six services. Each path adds any remaining
+recovery for 29 services on 4.21.0-alpha.12. The plaintext test starts with six services. Each path adds any remaining
 services after upgrade and checks the original data again after rollback. The [stack and log checks](stack-and-log-persistence.md)
 verify restored references and deletion. The test also checks independent KMS aliases,
 SSM parameters, SES templates and schedules with matching names in two accounts and two

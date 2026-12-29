@@ -68,11 +68,13 @@ Run `docker compose config --images` and confirm it prints
 
 To build the stable image from a separate `v4.20.0` checkout, run
 `docker build -t nimbora-community:4.20.0 .` there. For this development
-branch, use the Alpha.11 commands below.
+branch, use the Alpha.12 commands below.
 
-### Test 4.21.0-alpha.11 locally
+### Test 4.21.0-alpha.12 locally
 
-Alpha.11 adds [AWS AppConfig](docs/appconfig-persistence.md) hosted configurations and immediate deployments, bringing the total to 28 persistent services. Start a new AppConfig Data session after a restart.
+Alpha.12 adds [Service Quotas](docs/servicequotas-persistence.md) reads and local overrides for VPC, EC2 and Lambda, bringing persistence coverage to 29 services. Overrides affect quota queries only.
+
+Alpha.11 adds [AWS AppConfig](docs/appconfig-persistence.md) hosted configurations and immediate deployments. Start a new AppConfig Data session after a restart.
 
 Alpha.10 adds [AWS Cloud Map](docs/servicediscovery-persistence.md) HTTP namespaces, service discovery, custom health and tags.
 
@@ -87,11 +89,11 @@ Git and GnuPG are absent at runtime. Review [custom Kinesis versions](docs/kines
 and any initialization scripts that require those tools before upgrading.
 The recovery test updates and deletes a restored CloudFormation stack spanning the four services added in 4.20.0.
 
-Build from the repository root to run the [28-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
+Build from the repository root to run the [29-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
 These tests use disposable volumes and a temporary encryption key.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.11
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.12
 docker build -t "$LOCALSTACK_IMAGE" .
 bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence_disabled.sh
@@ -103,7 +105,7 @@ The [release checks](docs/CONTRIBUTING.md#release-checks) cover stable 4.19.0,
 stable 4.20.0 and the preceding 4.21.0 prerelease. Unset `LOCALSTACK_IMAGE` before using
 the published image in Compose.
 
-Check the runtime version (`4.21.0a11` for Alpha.11, `4.20.0` for stable) at `/_localstack/health` and distribution details at `/_localstack/info`.
+Check the runtime version (`4.21.0a12` for Alpha.12, `4.20.0` for stable) at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).
 

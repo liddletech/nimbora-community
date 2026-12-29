@@ -138,6 +138,32 @@ class PersistenceResource:
         }
 
 
+class QuotaOverrideResource:
+    """Manage local test limits without submitting AWS quota increase requests."""
+
+    def _change(self, request: Request, account: str, region: str, service: str, code: str):
+        from localstack.aws.api import CommonServiceException
+        from localstack.services.plugins import SERVICE_PLUGINS
+
+        quotas = SERVICE_PLUGINS.require("service-quotas")
+        try:
+            if request.method == "DELETE":
+                result = quotas.clear_override(account, region, service, code)
+            else:
+                body = request.get_json(silent=True)
+                if not isinstance(body, dict) or set(body) != {"Value"}:
+                    return Response("Expected a JSON object containing Value", status=400)
+                result = quotas.set_override(account, region, service, code, body["Value"])
+        except CommonServiceException as exc:
+            return Response(str(exc), status=404 if exc.code == "NoSuchResourceException" else 400)
+        except ValueError:
+            return Response("Invalid account or region", status=400)
+        return {"Quota": result}
+
+    on_put = _change
+    on_delete = _change
+
+
 class PersistenceFlushResource:
     def on_post(self, request: Request):
         from localstack.state.persistence import deferred_snapshots
@@ -358,6 +384,12 @@ class LocalstackResources(Router):
         health_resource = HealthResource(SERVICE_PLUGINS)
         self.add(Resource("/_localstack/health", health_resource))
         self.add(Resource("/_localstack/info", InfoResource()))
+        self.add(
+            Resource(
+                "/_localstack/service-quotas/<account>/<region>/<service>/<code>",
+                QuotaOverrideResource(),
+            )
+        )
         self.add(Resource("/_localstack/persistence", PersistenceResource()))
         self.add(Resource("/_localstack/persistence/flush", PersistenceFlushResource()))
         self.add(Resource("/_localstack/plugins", PluginsResource()))

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reuse a disposable volume across two offline containers with persistence off.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.11}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.12}
 volume=$(docker volume create)
 container=
 cleanup() {
@@ -12,12 +12,13 @@ trap cleanup EXIT
 
 for phase in create recreate; do
     container=$(docker run --pull never --network none -d -v "$volume:/var/lib/localstack" \
-        -e PERSISTENCE=0 -e SERVICES=scheduler,cloudwatch,ec2,kinesis,firehose,route53resolver,acm,dynamodb,dynamodbstreams,config,ecr,servicediscovery,appconfig,appconfigdata "$image")
+        -e PERSISTENCE=0 -e SERVICES=scheduler,cloudwatch,ec2,kinesis,firehose,route53resolver,acm,dynamodb,dynamodbstreams,config,ecr,servicediscovery,appconfig,appconfigdata,service-quotas "$image")
     docker exec -i "$container" /opt/code/localstack/.venv/bin/python - "$phase" <<'PY'
 import json
 import sys
 import time
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
+from uuid import NAMESPACE_DNS, uuid4, uuid5
 
 import boto3
 
@@ -38,10 +39,15 @@ scheduler, cloudwatch, ec2, kinesis, firehose, resolver, acm, ddb, streams, conf
     session.client(service, region_name=region, endpoint_url=endpoint)
     for service in ("scheduler", "cloudwatch", "ec2", "kinesis", "firehose", "route53resolver", "acm", "dynamodb", "dynamodbstreams", "config", "ecr", "servicediscovery", "appconfig")
 ]
+account = str(uuid5(NAMESPACE_DNS, "quota.example.test").int)[:12]
+quotas = boto3.client("service-quotas", aws_access_key_id=account, aws_secret_access_key="test", region_name=region, endpoint_url=endpoint)
 name = "transient-check"
 cidr = "10.82.0.0/16"
 creating = sys.argv[1] == "create"
 if creating:
+    url = f"{endpoint}/_localstack/service-quotas/{account}/{region}/vpc/L-F678F1CE"
+    with urlopen(Request(url, data=json.dumps({"Value":12}).encode(), method="PUT", headers={"Content-Type":"application/json"}), timeout=10) as response:
+        assert json.load(response)["Quota"]["Value"] == 12
     appconfig.create_application(Name=name)
     discovery.create_http_namespace(Name=name)
     ecr.create_repository(repositoryName=name)
@@ -57,7 +63,6 @@ if creating:
         Period=60, EvaluationPeriods=1, Threshold=1, ComparisonOperator="GreaterThanThreshold",
     )
     ec2.create_vpc(CidrBlock=cidr)
-    from uuid import uuid4
     resolver.create_firewall_rule_group(Name=name, CreatorRequestId=str(uuid4()))
     acm.request_certificate(DomainName="memory.example.test")
     firehose.create_delivery_stream(DeliveryStreamName=name, S3DestinationConfiguration={
@@ -70,6 +75,7 @@ if creating:
     )
 
 observed = {
+    "service-quotas": quotas.get_service_quota(ServiceCode="vpc", QuotaCode="L-F678F1CE")["Quota"]["Value"] == 12,
     "appconfig": bool(appconfig.list_applications()["Items"]),
     "servicediscovery": bool(discovery.list_namespaces()["Namespaces"]),
     "ecr": bool(ecr.describe_repositories()["repositories"]),

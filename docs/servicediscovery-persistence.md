@@ -68,16 +68,16 @@ Strict backup verification checks namespace references, instance attributes,
 health values and revision counters. Keep the original volume when rolling back
 to an image without Cloud Map support.
 
-[Build Alpha.11](../README.md#test-4210-alpha11-locally) and run the checks on
+[Build Alpha.12](../README.md#test-4210-alpha12-locally) and run the checks on
 disposable volumes from the repository root.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.11
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.12
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
 Look for `PASS Cloud Map HTTP discovery` during upgrade, recovery, restart
-and deletion, followed by `PASS all twenty-eight services`. The encrypted
+and deletion, followed by `PASS all twenty-nine services`. The encrypted
 upgrade from Alpha.9 seeds 26 services before creating the first HTTP
 namespace on Alpha.10.

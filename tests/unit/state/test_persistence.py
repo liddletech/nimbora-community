@@ -305,6 +305,7 @@ def test_service_counters_and_disk_usage(tmp_path, persistence_status):
         "ecr",
         "servicediscovery",
         "appconfig",
+        "service-quotas",
         "route53resolver",
     }
     ssm = services["ssm"]
