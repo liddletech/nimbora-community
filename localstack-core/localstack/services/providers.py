@@ -448,6 +448,19 @@ def secretsmanager():
     return service
 
 
+@aws_provider(api="service-quotas")
+def servicequotas():
+    from localstack import config
+    from localstack.services.servicequotas.provider import QuotaService
+
+    service = QuotaService()
+    if config.PERSISTENCE:
+        from localstack.services.servicequotas.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
+
+
 @aws_provider()
 def servicediscovery():
     from localstack import config

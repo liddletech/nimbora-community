@@ -117,8 +117,7 @@ Read-only checks against the 4.20.0 image confirmed that DynamoDB Streams
   registration and automatic container discovery remain future work.
 - **AppConfig**. Alpha.11 supports [hosted freeform configuration](docs/appconfig-persistence.md). Clients open
   new sessions after recovery. Defer gradual rollouts and automated rollback.
-- **Service Quotas**. Keep defaults separate from persisted overrides. Document
-  how to set and reset local overrides. Cross-service quota enforcement is deferred.
+- **Service Quotas**. Alpha.12 keeps [local overrides](docs/servicequotas-persistence.md) separate from defaults. Cross-service quota enforcement is deferred.
 
 ### Backlog beyond 4.21.0
 

@@ -37,14 +37,14 @@ Use a snapshot key if manifests or policies contain sensitive metadata.
 Strict backup verification reconstructs the repositories in isolation.
 Keep the original volume for rollback to a version without ECR.
 
-[Build Alpha.11](../README.md#test-4210-alpha11-locally), then run from the repository root.
+[Build Alpha.12](../README.md#test-4210-alpha12-locally), then run from the repository root.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.11
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.12
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
 Look for `PASS ECR repository` during upgrade, recovery, restart and deletion,
-then `PASS all twenty-eight services`. The encrypted Alpha.8 upgrade starts
+then `PASS all twenty-nine services`. The encrypted Alpha.8 upgrade starts
 with 25 services and creates the repository on Alpha.9.

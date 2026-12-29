@@ -89,15 +89,15 @@ bytes are Base64-encoded within the JSON. Set `PERSISTENCE_KEY_FILE` before
 saving sensitive content to encrypt the snapshot. Strict backup verification
 checks references, version counters, encoded content and active deployments.
 
-[Build Alpha.11](../README.md#test-4210-alpha11-locally) and run these checks
+[Build Alpha.12](../README.md#test-4210-alpha12-locally) and run these checks
 from the repository root with disposable volumes.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.11
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.12
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
 Look for `PASS AppConfig hosted versions` during upgrade, recovery, restart
-and deletion, followed by `PASS all twenty-eight services`. The encrypted
+and deletion, followed by `PASS all twenty-nine services`. The encrypted
 upgrade from Alpha.10 seeds 27 services before adding AppConfig.
