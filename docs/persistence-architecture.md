@@ -65,6 +65,7 @@ JSON primary has a sibling with the suffix `.mirror`.
 | [S3](../localstack-core/localstack/services/s3/persistence.py) | `s3/<bucket>/metadata.json` | One bucket at a time, alongside content-addressed object and part files |
 | [DynamoDB](../localstack-core/localstack/services/dynamodb/persistence.py) | `dynamodb/metadata.json` | Table metadata alongside DynamoDB Local database files |
 | [DynamoDB Streams](../localstack-core/localstack/services/dynamodbstreams/persistence.py) | `dynamodbstreams/state.json` | Stream identities and shard mappings alongside Kinesis checkpoints |
+| [AWS Config](../localstack-core/localstack/services/configservice/persistence.py) | `config/state.json` | Regional recorders and status, delivery channels, rule definitions, identities and tags |
 
 [Mutation wrappers](../localstack-core/localstack/state/persistence.py)
 serialize a successful handler and its save callback under a shared lock.

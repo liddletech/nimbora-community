@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.21.0-alpha.8
+
+- Restore [AWS Config](docs/config-persistence.md) recorder definitions, recording status and timestamps, delivery channels, rules and rule tags. This brings persistence coverage to 25 services.
+- Validate Config snapshots during strict backup verification and test encrypted upgrade and rollback from Alpha.7.
+
 ## 4.21.0-alpha.7
 
 **Known limitation** — The default provider cannot recover DynamoDB Streams mappings lost before Alpha.7. See the [pre-upgrade steps](docs/dynamodbstreams-persistence.md#upgrading-from-versions-before-4210-alpha7).

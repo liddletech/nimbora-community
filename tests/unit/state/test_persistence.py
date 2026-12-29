@@ -301,6 +301,7 @@ def test_service_counters_and_disk_usage(tmp_path, persistence_status):
         "kinesis",
         "firehose",
         "dynamodbstreams",
+        "config",
         "route53resolver",
     }
     ssm = services["ssm"]

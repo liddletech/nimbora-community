@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  LOCALSTACK_IMAGE: nimbora-community:4.21.0-alpha.7
+  LOCALSTACK_IMAGE: nimbora-community:4.21.0-alpha.8
 
 jobs:
   build:
@@ -124,6 +124,7 @@ jobs:
           - 4.21.0-alpha.4
           - 4.21.0-alpha.5
           - 4.21.0-alpha.6
+          - 4.21.0-alpha.7
     env:
       EXPECTED_RUNTIME_VERSION: ${{ needs.build.outputs.runtime }}
       SEED_IMAGE: liddletech/nimbora-community:${{ matrix.seed }}
