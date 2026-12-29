@@ -62,12 +62,10 @@ bash scripts/test_runtime_dependencies.sh
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_dynamodbstreams_persistence.sh
 bash scripts/test_persistence.sh
-# Read the full upgrade list from CI using the project's Python environment.
+# Use the same sources as the Docker workflow.
 (
-  set -e
-  seeds=$(.venv/bin/python -c 'import yaml
-with open(".github/workflows/docker-build.yml") as f:
-    print(*yaml.safe_load(f)["jobs"]["upgrade"]["strategy"]["matrix"]["seed"])')
+  set -eo pipefail
+  seeds=$(python3 scripts/upgrade_policy.py "${LOCALSTACK_IMAGE##*:}" | jq -r '.[]')
   for version in $seeds; do
     image="liddletech/nimbora-community:$version"
     docker pull "$image"
@@ -75,6 +73,9 @@ with open(".github/workflows/docker-build.yml") as f:
   done
 )
 ```
+
+Use the [upgrade policy](UPGRADE-POLICY.md) for older prereleases. Keep
+release headings in the changelog accurate because CI reads them to select sources.
 
 For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)
 with `bash scripts/test_lambda_persistence.sh`. This separate local test

@@ -20,7 +20,7 @@ Lambda event source mappings extend an existing service and do not increase the 
 | Alpha.6 | Lambda event source mappings | Start with SQS. Restore UUIDs, filters, batch settings and enabled state. Reconcile one poller per enabled mapping after queue and function recovery. Test disabled mappings and deletion. |
 | Alpha.7 | DynamoDB Streams | Preserve stream identity, shard relationships, retained records and sequence numbers. Read old and new records with fresh iterators after restart. |
 | Alpha.8 | AWS Config | Restore recorder definitions and recording status, delivery channels and rule definitions. Verify updates and stopped recorders after recovery. |
-| CI performance before Alpha.9 | Raise upgrade concurrency, reduce redundant PR runs and report timings. Keep the Alpha.8 image version. | Benchmark the same 18 upgrade paths before ECR work. No tag or publication. |
+| CI performance before Alpha.9 | Raise upgrade concurrency, reduce redundant PR runs and report timings. Keep the Alpha.8 image version. | Measure the bounded upgrade matrix against the 18-source baseline. No tag or publication. |
 | Alpha.9 | Amazon ECR repository API and persistence | Enable repository creation, lookup, deletion, tags, repository policies and lifecycle policies. Verify recovery and CloudFormation repository references. |
 | Alpha.10 | AWS Cloud Map API and persistence | Restore HTTP namespaces, services, registered instances, attributes, custom health status and tags. Verify discovery and deregistration after recovery. |
 | Alpha.11 | AWS AppConfig API and persistence | Restore applications, environments, profiles, hosted configuration versions, tags and basic deployment state. Fetch the active version with a fresh session after restart. |
@@ -49,13 +49,12 @@ Alpha.8 adds Alpha.7 as the eighteenth source.
 
 - Export one image per run. Check its image ID in each worker and before publication.
   Run scanning alongside upgrade tests. Keep publication dependent on every required result.
-- Benchmark nine concurrent upgrades against the four-worker baseline. Compare grouped seeds with one job per seed,
-  including image transfer time, queue delays, runner minutes and artifact storage.
-  Keep the existing required check names and report failures by source version.
+- Run up to three [required upgrade paths](docs/UPGRADE-POLICY.md) concurrently.
+  Keep the required check names and report failures by source version.
 - Cache verified build inputs and Docker layers. Isolate untrusted PR caches from releases.
   Cancel superseded PR runs without cancelling tag deployments.
 - Measure three comparable full runs. Aim for a median under 15 minutes from dispatch
-  to verification, excluding production approval. Preserve all upgrade and rollback checks.
+  to verification, excluding production approval. Preserve rollback checks for every required source.
 
 #### Phase 2 verification plan
 
@@ -63,19 +62,17 @@ The [Alpha.8 preview](https://github.com/liddletech/nimbora-community/actions/ru
 took 22m 09s with four workers. Its 18 upgrade jobs spanned 20m 15s.
 Combined job time was 84m 48s. The build took 61s and recovery took 234s.
 
-1. **2A**. Cap concurrent upgrades at nine. Keep every source and record
-   [verification timings](docs/RELEASING.md#parallel-verification).
-   Check runner availability and registry throttling. If nine workers cause
-   contention, compare six before deciding on the cap.
-2. **2B**. Design reuse of artifacts from a successful trusted release-branch
-   run. Check the exact commit, version, workflow, image ID, artifact digest,
-   reports and expiration before promotion. Require fresh verification on
-   missing or invalid evidence. Preserve production approval and stable tag checks.
-3. **2C**. Compare dedicated recovery tests with repeated framework checks
-   inside each upgrade. Retain per-source migration and rollback. Require
-   equivalent coverage before removing any repeated tests.
-4. **2D**. Compare three full previews at each change with the same source
-   matrix. Record the median and runner time before accepting the change.
+1. **2A** raised concurrency to nine. The [post-merge Docker run](https://github.com/liddletech/nimbora-community/actions/runs/52527532657)
+   completed in 9m 57s with all 18 sources.
+2. **2B** selects two stable minor releases and the previous prerelease of the
+   candidate version. Older builds move to a manual diagnostic. Keep full
+   recovery, scan and rollback checks. Target 5–7 minutes for the Docker workflow.
+3. **2C**. Design reuse of trusted release-branch artifacts. Check the commit,
+   version, workflow, image ID, digest, reports and expiration. Require fresh
+   verification on missing or invalid evidence. Preserve production approval.
+4. **2D**. Reassess duplicate recovery work after measuring the bounded matrix.
+5. **2E**. Measure three full previews with the same sources and record the
+   median elapsed time and runner time separately.
 
 ### Dependency priorities
 

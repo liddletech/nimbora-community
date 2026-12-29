@@ -35,6 +35,7 @@ jobs:
     outputs:
       image_id: ${{ steps.package.outputs.image_id }}
       runtime: ${{ steps.version.outputs.runtime }}
+      seeds: ${{ steps.version.outputs.seeds }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -47,6 +48,9 @@ jobs:
           version="v${LOCALSTACK_IMAGE##*:}"
           if [[ -n "$TAG" ]]; then test "$version" = "$TAG"; fi
           python3 scripts/release_metadata.py "$version" --dockerfile Dockerfile >> "$GITHUB_OUTPUT"
+          seeds=$(python3 scripts/upgrade_policy.py "${version#v}")
+          echo "seeds=$seeds" >> "$GITHUB_OUTPUT"
+          echo "Encrypted upgrade sources: $seeds" >> "$GITHUB_STEP_SUMMARY"
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the local test image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -104,27 +108,9 @@ jobs:
     timeout-minutes: 20
     strategy:
       fail-fast: false
-      max-parallel: 9
+      max-parallel: 3
       matrix:
-        seed:
-          - 4.19.0
-          - 4.20.0-alpha.1
-          - 4.20.0-alpha.2
-          - 4.20.0-alpha.3
-          - 4.20.0-alpha.4
-          - 4.20.0-alpha.5
-          - 4.20.0-alpha.6
-          - 4.20.0-alpha.7
-          - 4.20.0-beta.1
-          - 4.20.0-rc.1
-          - 4.20.0
-          - 4.21.0-alpha.1
-          - 4.21.0-alpha.2
-          - 4.21.0-alpha.3
-          - 4.21.0-alpha.4
-          - 4.21.0-alpha.5
-          - 4.21.0-alpha.6
-          - 4.21.0-alpha.7
+        seed: ${{ fromJSON(needs.build.outputs.seeds) }}
     env:
       EXPECTED_RUNTIME_VERSION: ${{ needs.build.outputs.runtime }}
       SEED_IMAGE: liddletech/nimbora-community:${{ matrix.seed }}

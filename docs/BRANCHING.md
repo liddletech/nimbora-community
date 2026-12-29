@@ -16,6 +16,7 @@ Confirm the stable image and release assets before publishing prereleases.
 | `feature/4.21.0-alpha.8` | `release/4.21.0` | AWS Config persistence |
 | `feature/4.21.0-alpha.9` | `release/4.21.0` | CI maintenance first, then ECR in a separate PR |
 | `feature/4.21.0-beta.1` | `release/4.21.0` | Stabilization |
+| `feature/4.21.0-beta.2` | `release/4.21.0` | CI performance and upgrade policy maintenance |
 | `feature/4.21.0-rc.1` | `release/4.21.0` | Release candidate |
 | `feature/4.21.0-rc.2` | `release/4.21.0` | Stable preparation |
 | `dependabot/...` | `release/4.21.0` | Routine dependency PRs from Dependabot |

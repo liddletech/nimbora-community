@@ -1,5 +1,4 @@
 import json
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -119,6 +118,14 @@ def test_stable_preview_matches_compose_default():
     )
 
 
+def upgrade_sources(candidate):
+    return json.loads(
+        subprocess.check_output(
+            [sys.executable, ROOT / "scripts/upgrade_policy.py", candidate], cwd=ROOT
+        )
+    )
+
+
 def test_prerelease_uses_stable_upgrade_source_and_matching_dependency_branch():
     import yaml
 
@@ -135,7 +142,7 @@ def test_prerelease_uses_stable_upgrade_source_and_matching_dependency_branch():
     compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text())
     image = compose["services"]["localstack"]["image"].split(":-")[1].removesuffix("}")
     assert "-" not in image.split(":")[-1]
-    assert image.split(":")[-1] in docker["jobs"]["upgrade"]["strategy"]["matrix"]["seed"]
+    assert image.split(":")[-1] in upgrade_sources(candidate)
 
 
 def test_candidate_documentation_matches_release():
@@ -170,17 +177,11 @@ def test_stable_checks_previous_release_and_rc_upgrade():
     version = workflow["env"]["LOCALSTACK_IMAGE"].split(":")[-1]
     if "-" in version:
         pytest.skip("Upgrade sources change during prerelease development")
-    releases = re.findall(
-        r"^## \[?(\d+\.\d+\.\d+(?:-rc\.\d+)?)(?:\]|$)",
-        (ROOT / "CHANGELOG.md").read_text(),
-        re.MULTILINE,
-    )
-    previous = next(v for v in releases if "-" not in v and v != version)
-    candidate = next((v for v in releases if v.startswith(f"{version}-rc.")), None)
-    seeds = workflow["jobs"]["upgrade"]["strategy"]["matrix"]["seed"]
-    assert previous in seeds
-    if candidate:
-        assert candidate in seeds
+    seeds = upgrade_sources(version)
+    if version.endswith(".0"):
+        assert seeds[-1].startswith(f"{version}-rc.")
+    elif len(seeds) == 3:
+        assert seeds[-1].startswith(f"{version}-")
 
 
 def test_parallel_image_checks_preserve_upgrade_coverage():
@@ -190,23 +191,13 @@ def test_parallel_image_checks_preserve_upgrade_coverage():
     jobs = workflow["jobs"]
     strategy = jobs["upgrade"]["strategy"]
     assert strategy["fail-fast"] is False
-    assert strategy["max-parallel"] == 9
-    seeds = strategy["matrix"]["seed"]
-    assert len(seeds) == len(set(seeds))
-    assert {
-        "4.19.0",
-        *(f"4.20.0-alpha.{n}" for n in range(1, 8)),
-        "4.20.0-beta.1",
-        "4.20.0-rc.1",
-        "4.20.0",
-        "4.21.0-alpha.1",
-        "4.21.0-alpha.2",
-        "4.21.0-alpha.3",
-        "4.21.0-alpha.4",
-        "4.21.0-alpha.5",
-        "4.21.0-alpha.6",
-        "4.21.0-alpha.7",
-    } <= set(seeds)
+    assert strategy["max-parallel"] == 3
+    assert strategy["matrix"]["seed"] == "${{ fromJSON(needs.build.outputs.seeds) }}"
+    assert jobs["build"]["outputs"]["seeds"] == "${{ steps.version.outputs.seeds }}"
+    candidate = workflow["env"]["LOCALSTACK_IMAGE"].split(":")[-1]
+    seeds = upgrade_sources(candidate)
+    assert 2 <= len(seeds) == len(set(seeds)) <= 3
+    assert all("-" not in seed for seed in seeds[:2])
     assert jobs["upgrade"]["env"]["SEED_ENCRYPTED"] == "1"
     assert jobs["upgrade"]["env"]["SEED_IMAGE"] == "liddletech/nimbora-community:${{ matrix.seed }}"
     assert set(jobs["persistence"]["needs"]) == {"build", "recovery", "upgrade", "scan"}

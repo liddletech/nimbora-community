@@ -83,6 +83,10 @@ CloudWatch metrics and Kinesis working files outside its coverage.
 See the [persistence guide](https://github.com/liddletech/nimbora-community/blob/main/docs/persistence.md)
 for service limitations, save strategies, backups, restore and upgrade instructions.
 
+Starting with 4.21, review the [upgrade policy](https://github.com/liddletech/nimbora-community/blob/main/docs/UPGRADE-POLICY.md)
+before changing minor versions. Move historical prereleases to their matching
+stable release first. Keep the original volume for rollback.
+
 ## Choose a tag
 
 - `latest` follows the current stable release. Pull it before starting a new

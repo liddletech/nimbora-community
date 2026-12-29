@@ -4,6 +4,10 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+**Unreleased CI maintenance** — The [upgrade policy](docs/UPGRADE-POLICY.md)
+covers two earlier stable minor series and the preceding development build.
+Historical comparisons are available separately. No image version change.
+
 ## 4.21.0-alpha.8
 
 - Restore [AWS Config](docs/config-persistence.md) recorder definitions, recording status and timestamps, delivery channels, rules and rule tags. This brings persistence coverage to 25 services.
