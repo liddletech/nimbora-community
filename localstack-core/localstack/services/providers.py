@@ -70,11 +70,17 @@ def cloudformation_v2():
 
 @aws_provider(api="config")
 def awsconfig():
+    from localstack import config
     from localstack.services.configservice.provider import ConfigProvider
     from localstack.services.moto import MotoFallbackDispatcher
 
     provider = ConfigProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.configservice.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 def _cloudwatch_service() -> Service:

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reuse a disposable volume across two offline containers with persistence off.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.7}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.8}
 volume=$(docker volume create)
 container=
 cleanup() {
@@ -12,7 +12,7 @@ trap cleanup EXIT
 
 for phase in create recreate; do
     container=$(docker run --pull never --network none -d -v "$volume:/var/lib/localstack" \
-        -e PERSISTENCE=0 -e SERVICES=scheduler,cloudwatch,ec2,kinesis,firehose,route53resolver,acm,dynamodb,dynamodbstreams "$image")
+        -e PERSISTENCE=0 -e SERVICES=scheduler,cloudwatch,ec2,kinesis,firehose,route53resolver,acm,dynamodb,dynamodbstreams,config "$image")
     docker exec -i "$container" /opt/code/localstack/.venv/bin/python - "$phase" <<'PY'
 import json
 import sys
@@ -34,14 +34,16 @@ else:
 
 session = boto3.Session(aws_access_key_id="test", aws_secret_access_key="test")
 region = next(r for r in session.get_available_regions("kinesis") if r.startswith("eu-"))
-scheduler, cloudwatch, ec2, kinesis, firehose, resolver, acm, ddb, streams = [
+scheduler, cloudwatch, ec2, kinesis, firehose, resolver, acm, ddb, streams, config = [
     session.client(service, region_name=region, endpoint_url=endpoint)
-    for service in ("scheduler", "cloudwatch", "ec2", "kinesis", "firehose", "route53resolver", "acm", "dynamodb", "dynamodbstreams")
+    for service in ("scheduler", "cloudwatch", "ec2", "kinesis", "firehose", "route53resolver", "acm", "dynamodb", "dynamodbstreams", "config")
 ]
 name = "transient-check"
 cidr = "10.82.0.0/16"
 creating = sys.argv[1] == "create"
 if creating:
+    config.put_config_rule(ConfigRule={"ConfigRuleName": name, "Source": {
+        "Owner": "AWS", "SourceIdentifier": "S3_BUCKET_VERSIONING_ENABLED"}})
     ddb.create_table(TableName=name, BillingMode="PAY_PER_REQUEST",
         KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"}],
         AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"}],
@@ -65,6 +67,7 @@ if creating:
     )
 
 observed = {
+    "config": bool(config.describe_config_rules()["ConfigRules"]),
     "dynamodbstreams": bool(streams.list_streams(TableName=name)["Streams"]),
     "scheduler": name in {g["Name"] for g in scheduler.list_schedule_groups()["ScheduleGroups"]},
     "cloudwatch": bool(cloudwatch.describe_alarms(AlarmNames=[name])["MetricAlarms"]),

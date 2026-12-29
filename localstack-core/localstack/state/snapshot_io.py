@@ -37,6 +37,7 @@ _SERVICES = (
     "kinesis",
     "firehose",
     "dynamodbstreams",
+    "config",
     "route53resolver",
     "cloudformation",
 )
