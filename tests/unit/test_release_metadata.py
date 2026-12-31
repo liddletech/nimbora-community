@@ -22,6 +22,7 @@ SCRIPT = ROOT / "scripts/release_metadata.py"
         ("v4.21.0-alpha.11", "4.21.0a11", True),
         ("v4.21.0-alpha.12", "4.21.0a12", True),
         ("v4.21.0-beta.1", "4.21.0b1", True),
+        ("v4.21.0-beta.2", "4.21.0b2", True),
     ],
 )
 def test_release_version(tag, runtime, prerelease):
@@ -326,3 +327,43 @@ def test_workflow_timings():
             assert "16m 00s" in report
             assert "8m 00s" in report
             assert "upgrade (new)" in report
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "",
+        "runtime_dependencies",
+        "persistence_disabled",
+        "dynamodbstreams_persistence",
+        "persistence",
+    ],
+)
+def test_recovery_checks_overlap_and_propagate_failures(tmp_path, failure):
+    import yaml
+
+    workflow = yaml.safe_load((ROOT / ".github/workflows/docker-build.yml").read_text())
+    assert any(
+        step.get("run") == "bash scripts/test_recovery.sh"
+        for step in workflow["jobs"]["recovery"]["steps"]
+    )
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    checks = [
+        "runtime_dependencies",
+        "persistence_disabled",
+        "dynamodbstreams_persistence",
+        "persistence",
+    ]
+    for check in checks:
+        # Each side must start before the other can finish.
+        peer = "runtime_dependencies" if check == "persistence" else "persistence"
+        (scripts / f"test_{check}.sh").write_text(
+            f"touch {check}\n"
+            f"for i in {{1..100}}; do if test -f {peer}; then break; fi; sleep 0.02; done\n"
+            f"test -f {peer} || exit 2\n"
+            f"exit {int(check == failure)}\n"
+        )
+    result = subprocess.run(["bash", ROOT / "scripts/test_recovery.sh"], cwd=tmp_path, timeout=10)
+    assert result.returncode == int(bool(failure))
+    assert all((tmp_path / check).exists() for check in checks)

@@ -8,6 +8,12 @@ before opening an existing volume with a newer image.
 covers two earlier stable minor series and the preceding development build.
 Historical comparisons are available separately. No image version change.
 
+## 4.21.0-beta.2
+
+- Run 29-service recovery alongside the runtime, disabled persistence and DynamoDB Streams checks. Report individual durations and require all four results.
+- Wait for Kinesis streams to become active before changing retention or writing records in recovery tests.
+- List high-severity findings with available fixes in the image report, grouped by package, version and advisory.
+
 ## 4.21.0-beta.1
 
 - Exercise recovery across all 29 services. Send a fresh message through a restored CloudFormation queue export, forward it through Firehose and verify the S3 contents after restart.

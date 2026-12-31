@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  LOCALSTACK_IMAGE: nimbora-community:4.21.0-beta.1
+  LOCALSTACK_IMAGE: nimbora-community:4.21.0-beta.2
 
 jobs:
   build:
@@ -94,14 +94,8 @@ jobs:
       - uses: ./.github/actions/load-image
         with:
           image-id: ${{ needs.build.outputs.image_id }}
-      - name: Check Lambda runtime, Node.js, AWS CLI, JSONata, Python and Kinesis TLS
-        run: bash scripts/test_runtime_dependencies.sh
-      - name: Check recreation with persistence disabled
-        run: bash scripts/test_persistence_disabled.sh
-      - name: Test default and native DynamoDB Streams recovery
-        run: bash scripts/test_dynamodbstreams_persistence.sh
-      - name: Test persistence, backup rotation and crash recovery
-        run: bash scripts/test_persistence.sh
+      - name: Run persistence recovery alongside runtime, disabled persistence and Streams checks
+        run: bash scripts/test_recovery.sh
 
   upgrade:
     needs: build

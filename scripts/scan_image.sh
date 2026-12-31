@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Generate one set of reports from the exact local image under test.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-beta.1}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-beta.2}
 out=${1:-target/security}
 mkdir -p "$out"
 metadata=$(docker image inspect --format '{{.Id}} {{.Size}}' "$image")
@@ -34,5 +34,17 @@ jq -e 'length > 0' "$out/packages.json" >/dev/null
     "| \($severity) | \($rows | length) | \([$rows[] | select((.FixedVersion // "") != "")] | length) |"' "$out/trivy.json"
   echo
   echo 'Critical findings block publication. Counts include each affected package occurrence.'
+  jq -r '
+    [.Results[].Vulnerabilities[]? |
+      select(.Severity == "HIGH" and (.FixedVersion // "") != "")] |
+    group_by(.PkgName, .InstalledVersion, .FixedVersion, .VulnerabilityID) |
+    if length > 0 then
+      "", "### High findings with listed fixes", "",
+      "| Package | Installed | Listed fix | Advisory | Occurrences |",
+      "| --- | --- | --- | --- | ---: |",
+      (.[] | length as $count | .[0] |
+        [.PkgName, .InstalledVersion, .FixedVersion, .VulnerabilityID, $count] |
+        map(tostring | @html | gsub("[|\\r\\n]"; " ")) | "| " + join(" | ") + " |")
+    else empty end' "$out/trivy.json"
 } > "$out/summary.md"
 cat "$out/summary.md"

@@ -21,7 +21,7 @@ images because those versions never saved Firehose definitions.
 
 ## Verify recovery
 
-[Build Beta.1](../README.md#test-4210-beta1-locally) and run
+[Build Beta.2](../README.md#test-4210-beta2-locally) and run
 `bash scripts/test_persistence.sh`. The test updates a stream and its tags,
 restores an encrypted backup and sends a unique message to the queue exported
 by CloudFormation. The script reads the SQS message, forwards it through Firehose and

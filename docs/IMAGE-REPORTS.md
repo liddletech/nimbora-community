@@ -38,11 +38,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4210-beta1-locally). Then run:
+[build the release image](../README.md#test-4210-beta2-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.2
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -61,19 +61,19 @@ then validate the [report conversions](https://trivy.dev/latest/docs/configurati
 ## Compare two image scans
 
 Use the same Trivy binary and advisory databases for both images. After
-building Beta.1, run the baseline scan first to refresh the databases.
+building Beta.2, run the baseline scan first to refresh the databases.
 Keep the raw reports local.
 
 ```bash
 export PATH="$PWD/target/tools:$PATH"
-docker pull liddletech/nimbora-community:4.21.0-alpha.12
-LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0-alpha.12 \
-  bash scripts/scan_image.sh target/security-4210-b1-baseline
+docker pull liddletech/nimbora-community:4.21.0-beta.1
+LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0-beta.1 \
+  bash scripts/scan_image.sh target/security-4210-b2-baseline
 TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE=true \
-  LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.1 \
-  bash scripts/scan_image.sh target/security-4210-b1
+  LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.2 \
+  bash scripts/scan_image.sh target/security-4210-b2
 python3 scripts/compare_image_scans.py \
-  target/security-4210-b1-baseline/trivy.json target/security-4210-b1/trivy.json
+  target/security-4210-b2-baseline/trivy.json target/security-4210-b2/trivy.json
 ```
 
 The comparison counts occurrences by severity, package type, package name
@@ -81,6 +81,23 @@ and advisory ID. A version change counts as retained if the finding remains.
 A severity change moves the occurrence between rows. Review the detailed
 critical and high rows before promotion. The separate release gate still
 requires an inventory and zero critical findings.
+
+## 4.21.0-beta.2 security review
+
+On December 30, 2026, the published Linux AMD64 Beta.1 image and the local
+Beta.2 build had identical findings with the same Trivy databases. Both had
+zero critical and 73 high findings. The [original Beta.1 report](https://github.com/liddletech/nimbora-community/releases/tag/v4.21.0-beta.1)
+recorded 74 high findings. Rescanning the unchanged baseline also produced
+73, so the count difference does not establish a remediation.
+
+The new summary groups high findings with listed fixes by package, installed
+version, fix and advisory. It retains the occurrence counts. The 70 other
+high findings have no listed fix in this scan.
+
+| Advisory | Occurrences | Dependency constraint |
+| --- | ---: | --- |
+| CVE-2026-144963 | 2 | The system AWS CLI 1.46.3 and application AWS CLI 1.44.49 require docutils through 0.19. Trivy lists 0.23.1. Recheck both CLI dependency ranges before upgrading. |
+| CVE-2025-47273 | 1 | pip 26.3.1 bundles setuptools 70.3.0. Trivy lists 78.1.1. Check the vendored version in the next pip release. Updating standalone setuptools leaves the bundled copy unchanged. |
 
 ## 4.21.0-beta.1 local scan
 
