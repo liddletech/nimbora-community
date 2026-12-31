@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Requires a trusted local Docker daemon and access to the Python Lambda runtime image.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-alpha.12}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0-beta.1}
 docker image inspect "$image" >/dev/null
 volume=$(docker volume create)
 name="lambda-test-${volume:0:12}"
@@ -33,9 +33,9 @@ import boto3
 phase = sys.argv[1]
 session = boto3.Session(aws_access_key_id="test", aws_secret_access_key="test")
 region = next(r for r in session.get_available_regions("lambda") if r.startswith("eu-"))
-iam, functions, logs, sqs = [
+iam, functions, logs, sqs, cfn = [
     session.client(service, region_name=region, endpoint_url="http://localhost:4566")
-    for service in ("iam", "lambda", "logs", "sqs")
+    for service in ("iam", "lambda", "logs", "sqs", "cloudformation")
 ]
 name = "restart-demo"
 
@@ -92,8 +92,17 @@ if phase == "create":
     result = functions.invoke(FunctionName=name, Qualifier="live", Payload=b"{}")
     assert json.load(result["Payload"]) == ["first", "original"]
     check_log("persist-first")
+    template = {
+        "Resources": {"Orders": {"Type": "AWS::SQS::Queue", "Properties": {"QueueName": "orders"}}},
+        "Outputs": {"Url": {"Value": {"Ref": "Orders"}}},
+    }
+    cfn.create_stack(StackName=name, TemplateBody=json.dumps(template))
+    cfn.get_waiter("stack_create_complete").wait(
+        StackName=name, WaiterConfig={"Delay": 1, "MaxAttempts": 60}
+    )
+    sqs.create_queue(QueueName="paused")
     for queue, enabled in (("orders", True), ("paused", False)):
-        url = sqs.create_queue(QueueName=queue)["QueueUrl"]
+        url = sqs.get_queue_url(QueueName=queue)["QueueUrl"]
         source = sqs.get_queue_attributes(QueueUrl=url, AttributeNames=["QueueArn"])["Attributes"]["QueueArn"]
         functions.create_event_source_mapping(
             FunctionName=name + ":live", EventSourceArn=source, Enabled=enabled,
@@ -101,7 +110,10 @@ if phase == "create":
         )
 else:
     # A restored worker must deliver before any Lambda control-plane request.
-    url = sqs.get_queue_url(QueueName="orders")["QueueUrl"]
+    (stack,) = cfn.describe_stacks(StackName=name)["Stacks"]
+    url = stack["Outputs"][0]["OutputValue"]
+    assert url == sqs.get_queue_url(QueueName="orders")["QueueUrl"]
+    source = sqs.get_queue_attributes(QueueUrl=url, AttributeNames=["QueueArn"])["Attributes"]["QueueArn"]
     ignored = sqs.send_message(QueueUrl=url, MessageBody='{"kind":"other"}')["MessageId"]
     paused = sqs.get_queue_url(QueueName="paused")["QueueUrl"]
     held = sqs.send_message(QueueUrl=paused, MessageBody='{"kind":"order"}')["MessageId"]
@@ -110,6 +122,7 @@ else:
     assert sqs.receive_message(QueueUrl=paused, VisibilityTimeout=0)["Messages"][0]["MessageId"] == held
     mappings = functions.list_event_source_mappings()["EventSourceMappings"]
     assert len(mappings) == 2
+    assert [m["EventSourceArn"] for m in mappings if m["State"] == "Enabled"] == [source]
     for mapping in mappings:
         uid = mapping["UUID"]
         expected = "Disabled" if mapping["EventSourceArn"].endswith(":paused") else "Enabled"

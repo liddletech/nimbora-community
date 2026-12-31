@@ -89,11 +89,11 @@ bytes are Base64-encoded within the JSON. Set `PERSISTENCE_KEY_FILE` before
 saving sensitive content to encrypt the snapshot. Strict backup verification
 checks references, version counters, encoded content and active deployments.
 
-[Build Alpha.12](../README.md#test-4210-alpha12-locally) and run these checks
+[Build Beta.1](../README.md#test-4210-beta1-locally) and run these checks
 from the repository root with disposable volumes.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.12
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.1
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```

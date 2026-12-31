@@ -8,6 +8,11 @@ before opening an existing volume with a newer image.
 covers two earlier stable minor series and the preceding development build.
 Historical comparisons are available separately. No image version change.
 
+## 4.21.0-beta.1
+
+- Exercise recovery across all 29 services. Send a fresh message through a restored CloudFormation queue export, forward it through Firehose and verify the S3 contents after restart.
+- Check that a restored Lambda mapping delivers from a stack-managed queue to the published alias in the trusted local runtime test.
+
 ## 4.21.0-alpha.12
 
 - Add [Service Quotas](docs/servicequotas-persistence.md) default and applied quota reads, with regional local overrides and reset. Persistence now covers 29 services. Overrides do not change limits enforced by other services.

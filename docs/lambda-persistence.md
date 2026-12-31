@@ -23,10 +23,10 @@ volumes since queued messages can trigger code before any Lambda API call.
 
 ## Verify a restart
 
-From the repository root, [build Alpha.12](../README.md#test-4210-alpha12-locally) and run
+From the repository root, [build Beta.1](../README.md#test-4210-beta1-locally) and run
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.12
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.1
 bash scripts/test_lambda_persistence.sh
 ```
 
@@ -37,7 +37,8 @@ image may need to be pulled from public ECR.
 
 The first container creates an IAM role, publishes a function version,
 assigns the `live` alias and changes the code and environment on `$LATEST`.
-The second sends a fresh message to a restored mapping before calling Lambda,
+The second reads the restored CloudFormation queue URL, sends a fresh
+message before calling Lambda, checks the enabled mapping against the queue ARN,
 checks delivery to the alias, verifies filtering and confirms a disabled
 queue still holds its message. It also checks the role ARN, tags and alias
 policy and invokes both versions. The third confirms deletion.
