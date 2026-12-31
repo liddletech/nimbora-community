@@ -7,7 +7,7 @@ Persistence defaults to off.
 [Configuration](persistence-configuration.md) · [Troubleshooting](persistence-troubleshooting.md) ·
 [Architecture](persistence-architecture.md) · [Release history](../CHANGELOG.md)
 
-The 4.21.0-alpha.12 preview includes [Firehose](firehose-persistence.md), [Route 53 Resolver DNS Firewall](route53resolver-persistence.md), [ACM](acm-persistence.md), [DynamoDB Streams](dynamodbstreams-persistence.md), [AWS Config](config-persistence.md), [ECR](ecr-persistence.md), [Cloud Map](servicediscovery-persistence.md), [AppConfig](appconfig-persistence.md) and [Service Quotas](servicequotas-persistence.md), bringing the total to 29 services. ACM requires a snapshot key. The table below covers the stable release.
+The 4.21.0-beta.1 preview includes [Firehose](firehose-persistence.md), [Route 53 Resolver DNS Firewall](route53resolver-persistence.md), [ACM](acm-persistence.md), [DynamoDB Streams](dynamodbstreams-persistence.md), [AWS Config](config-persistence.md), [ECR](ecr-persistence.md), [Cloud Map](servicediscovery-persistence.md), [AppConfig](appconfig-persistence.md) and [Service Quotas](servicequotas-persistence.md), bringing the total to 29 services. ACM requires a snapshot key. The table below covers the stable release.
 
 ## Persistence support
 
@@ -385,23 +385,23 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building the image](../README.md#test-4210-alpha12-locally).
+Run from the repository root after [building the image](../README.md#test-4210-beta1-locally).
 The disabled check creates resources in Scheduler, CloudWatch, EC2, Kinesis,
 Firehose, Route 53 Resolver, ACM, DynamoDB Streams and AWS Config, recreates the container with the same disposable volume and
 verifies that the resources are gone. The next check enables persistence.
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.12
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.1
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
-For Alpha.12, the required encrypted sources seed 16 services on 4.19.0,
-20 on 4.20.0 and 28 on 4.21.0-alpha.11. Use the
+For Beta.1, the required encrypted sources seed 16 services on 4.19.0,
+20 on 4.20.0 and 29 on 4.21.0-alpha.12. Use the
 [historical workflow](UPGRADE-POLICY.md#optional-historical-checks) for other pairs.
 
 ```sh
-for version in 4.19.0 4.20.0 4.21.0-alpha.11; do
+for version in 4.19.0 4.20.0 4.21.0-alpha.12; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -412,7 +412,9 @@ route table, a Kinesis stream, a CloudWatch alarm referencing that stream,
 and an SSM parameter. After backup recovery the test updates the parameter
 and compares physical IDs and record contents. It forces a restart, verifies
 the update, deletes the stack and checks each service for leftover resources
-after another restart. The Firehose check delivers a fresh record to S3 through a restored stream.
+after another restart. The test reads the restored CloudFormation export, sends a unique message to
+the exported queue and forwards its body through Firehose. It compares the S3
+object with the original message before and after restart.
 The Resolver check updates DNS Firewall priorities and verifies the restored VPC association.
 The ACM check compares the restored certificate and exported key and verifies tag updates and deletion.
 The [Lambda check](lambda-persistence.md#sqs-event-source-mappings) restores a disabled SQS mapping, updates its batch size and verifies deletion.
@@ -423,7 +425,7 @@ The rollback count reflects the source version.
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
-recovery for 29 services on 4.21.0-alpha.12. The plaintext test starts with six services. Each path adds any remaining
+recovery for 29 services on 4.21.0-beta.1. The plaintext test starts with six services. Each path adds any remaining
 services after upgrade and checks the original data again after rollback. The [stack and log checks](stack-and-log-persistence.md)
 verify restored references and deletion. The test also checks independent KMS aliases,
 SSM parameters, SES templates and schedules with matching names in two accounts and two

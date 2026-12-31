@@ -21,6 +21,7 @@ SCRIPT = ROOT / "scripts/release_metadata.py"
         ("v4.21.0-alpha.10", "4.21.0a10", True),
         ("v4.21.0-alpha.11", "4.21.0a11", True),
         ("v4.21.0-alpha.12", "4.21.0a12", True),
+        ("v4.21.0-beta.1", "4.21.0b1", True),
     ],
 )
 def test_release_version(tag, runtime, prerelease):

@@ -37,10 +37,10 @@ Use a snapshot key if manifests or policies contain sensitive metadata.
 Strict backup verification reconstructs the repositories in isolation.
 Keep the original volume for rollback to a version without ECR.
 
-[Build Alpha.12](../README.md#test-4210-alpha12-locally), then run from the repository root.
+[Build Beta.1](../README.md#test-4210-beta1-locally), then run from the repository root.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.12
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.1
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```

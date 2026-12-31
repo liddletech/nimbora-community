@@ -21,8 +21,9 @@ images because those versions never saved Firehose definitions.
 
 ## Verify recovery
 
-[Build Alpha.12](../README.md#test-4210-alpha12-locally) and run
+[Build Beta.1](../README.md#test-4210-beta1-locally) and run
 `bash scripts/test_persistence.sh`. The test updates a stream and its tags,
-restores an encrypted backup, writes a fresh record through Firehose and
+restores an encrypted backup and sends a unique message to the queue exported
+by CloudFormation. The script reads the SQS message, forwards it through Firehose and
 reads its bytes from S3. It checks that a restart leaves exactly one object
 and that the deleted stream stays absent after container recreation.

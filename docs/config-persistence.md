@@ -65,11 +65,11 @@ are managed by their respective services.
 
 ## Verify recovery
 
-[Build Alpha.12](../README.md#test-4210-alpha12-locally) and run these checks
+[Build Beta.1](../README.md#test-4210-beta1-locally) and run these checks
 from the repository root. They use disposable volumes.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-alpha.12
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.1
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
