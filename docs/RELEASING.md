@@ -293,7 +293,7 @@ Existing containers keep their original image until recreated.
 
    ```bash
    git fetch origin
-   git switch -c feature/4.21.0-beta.2-stabilization origin/release/4.21.0
+   git switch -c feature/4.21.0-beta.5 origin/release/4.21.0
    ```
 
 2. Open the milestone PR against `release/4.21.0`. Review CI and squash
