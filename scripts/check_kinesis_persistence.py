@@ -17,6 +17,12 @@ name = "recovery-stream"
 parameter = "/checks/kinesis"
 
 
+def wait_active() -> None:
+    client.get_waiter("stream_exists").wait(
+        StreamName=name, WaiterConfig={"Delay": 1, "MaxAttempts": 30}
+    )
+
+
 def put(value: bytes) -> dict:
     response = client.put_record(
         StreamName=name, Data=value, PartitionKey="events", ExplicitHashKey="1"
@@ -40,12 +46,15 @@ def read(shard: str) -> list:
 
 if phase == "upgrade":
     client.create_stream(StreamName=name, ShardCount=1)
+    wait_active()
     client.increase_stream_retention_period(StreamName=name, RetentionPeriodHours=48)
+    wait_active()
     client.add_tags_to_stream(StreamName=name, Tags={"stage": "test"})
     parent = put(b"before-split")
     client.split_shard(
         StreamName=name, ShardToSplit=parent["ShardId"], NewStartingHashKey=str(2**127)
     )
+    wait_active()
     child = put(b"\x00after-split")
     batch = client.put_records(
         StreamName=name,

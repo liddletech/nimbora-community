@@ -70,15 +70,15 @@ catalog. Strict backup verification rejects unknown codes, nonadjustable
 overrides and invalid values. The usual [save strategy and encryption
 settings](persistence-configuration.md) apply.
 
-[Build Beta.1](../README.md#test-4210-beta1-locally) and run the checks
+[Build Beta.2](../README.md#test-4210-beta2-locally) and run the checks
 from the repository root. Both scripts use disposable containers and volumes.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.2
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
 Look for `PASS Service Quotas` during upgrade, recovery, restart and deletion,
 followed by `PASS all twenty-nine services`. The encrypted upgrade from
-Alpha.12 seeds all 29 services, including the local quota override.
+Beta.1 seeds all 29 services, including the local quota override.

@@ -68,11 +68,11 @@ Run `docker compose config --images` and confirm it prints
 
 To build the stable image from a separate `v4.20.0` checkout, run
 `docker build -t nimbora-community:4.20.0 .` there. For this development
-branch, use the Beta.1 commands below.
+branch, use the Beta.2 commands below.
 
-### Test 4.21.0-beta.1 locally
+### Test 4.21.0-beta.2 locally
 
-Beta.1 checks recovery across all 29 services. It verifies a restored CloudFormation queue export and fresh Firehose delivery to S3. The separate [Lambda test](docs/lambda-persistence.md#verify-a-restart) requires a trusted Docker host.
+Beta.2 runs the 29-service recovery suite alongside runtime, persistence-disabled and DynamoDB Streams checks. It verifies a restored CloudFormation queue export and fresh Firehose delivery to S3. The separate [Lambda test](docs/lambda-persistence.md#verify-a-restart) requires a trusted Docker host.
 
 Alpha.12 adds [Service Quotas](docs/servicequotas-persistence.md) reads and local overrides for VPC, EC2 and Lambda, bringing persistence coverage to 29 services. Overrides affect quota queries only.
 
@@ -95,19 +95,16 @@ Build from the repository root to run the [29-service recovery checks](docs/pers
 These tests use disposable volumes and a temporary encryption key.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.1
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.2
 docker build -t "$LOCALSTACK_IMAGE" .
-bash scripts/test_runtime_dependencies.sh
-bash scripts/test_persistence_disabled.sh
-bash scripts/test_dynamodbstreams_persistence.sh
-bash scripts/test_persistence.sh
+bash scripts/test_recovery.sh
 ```
 
 The [release checks](docs/CONTRIBUTING.md#release-checks) cover stable 4.19.0,
 stable 4.20.0 and the preceding 4.21.0 prerelease. Unset `LOCALSTACK_IMAGE` before using
 the published image in Compose.
 
-Check the runtime version (`4.21.0b1` for Beta.1, `4.20.0` for stable) at `/_localstack/health` and distribution details at `/_localstack/info`.
+Check the runtime version (`4.21.0b2` for Beta.2, `4.20.0` for stable) at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).
 

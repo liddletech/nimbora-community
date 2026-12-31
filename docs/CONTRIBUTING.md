@@ -52,16 +52,13 @@ PR checks and manual previews require no publishing credentials. Only
 
 See [image reports](IMAGE-REPORTS.md) for local scans and CI artifacts.
 
-After [building the release image](../README.md#test-4210-beta1-locally), run
+After [building the release image](../README.md#test-4210-beta2-locally), run
 the same Docker checks from the repository root. The script uses disposable
 volumes and does not mount your Compose data directory.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.1
-bash scripts/test_runtime_dependencies.sh
-bash scripts/test_persistence_disabled.sh
-bash scripts/test_dynamodbstreams_persistence.sh
-bash scripts/test_persistence.sh
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.2
+bash scripts/test_recovery.sh
 # Use the same sources as the Docker workflow.
 (
   set -eo pipefail

@@ -1,34 +1,31 @@
 # Releasing Nimbora-Community
 
-## Preview 4.21.0-beta.1
+## Preview 4.21.0-beta.2
 
 After merging the milestone to `release/4.21.0`, wait for the post-merge checks.
 Select **Actions → Nimbora release → Run workflow**, choose `release/4.21.0`
-and enter `v4.21.0-beta.1`. Manual runs verify the build without publishing.
+and enter `v4.21.0-beta.2`. Manual runs verify the build without publishing.
 Tag the verified release-branch commit only after the preview passes. Confirm
 that `latest` and the overview still point to stable 4.20.0 after publication.
 
-For a local check, [build the image](../README.md#test-4210-beta1-locally)
+For a local check, [build the image](../README.md#test-4210-beta2-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally).
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.1
-bash scripts/test_runtime_dependencies.sh
-bash scripts/test_persistence_disabled.sh
-bash scripts/test_dynamodbstreams_persistence.sh
-bash scripts/test_persistence.sh
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.2
+bash scripts/test_recovery.sh
 docker pull liddletech/nimbora-community:4.19.0
 SEED_IMAGE=liddletech/nimbora-community:4.19.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.20.0
 SEED_IMAGE=liddletech/nimbora-community:4.20.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.21.0-alpha.12
-SEED_IMAGE=liddletech/nimbora-community:4.21.0-alpha.12 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4210-b1
-python3 scripts/release_metadata.py v4.21.0-beta.1 --dockerfile Dockerfile --report target/security-4210-b1/trivy.json
+docker pull liddletech/nimbora-community:4.21.0-beta.1
+SEED_IMAGE=liddletech/nimbora-community:4.21.0-beta.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4210-b2
+python3 scripts/release_metadata.py v4.21.0-beta.2 --dockerfile Dockerfile --report target/security-4210-b2/trivy.json
 ```
 
 See [release checks](CONTRIBUTING.md#release-checks) for the full upgrade list and Lambda test.
-[Compare the candidate with Alpha.12](IMAGE-REPORTS.md#compare-two-image-scans)
+[Compare the candidate with Beta.1](IMAGE-REPORTS.md#compare-two-image-scans)
 using the same databases before reviewing changes in advisory counts.
 
 ### Trusted artifact reuse
@@ -67,7 +64,7 @@ Each checkout has a five-minute timeout.
 
 The build exports one `release-image` artifact. Recovery, scan and upgrade workers
 verify its Docker image ID before use. Each matrix job tests one published source.
-The build runs `python3 scripts/upgrade_policy.py 4.21.0-beta.1` with the
+The build runs `python3 scripts/upgrade_policy.py 4.21.0-beta.2` with the
 candidate version to select up to three concurrent sources from the changelog.
 Check the [upgrade policy](UPGRADE-POLICY.md) and confirm that all selected
 Docker tags exist before the preview. Mark unpublished past entries as development
@@ -76,6 +73,27 @@ A failed source leaves the others running for diagnostics.
 The required `persistence` job checks all results. Only PRs into release branches
 skip the upgrade matrix. Retry failed jobs while artifacts are available (three days
 for release workflows, one day otherwise). After expiry rerun the full workflow.
+
+The recovery job runs `bash scripts/test_recovery.sh`. The full persistence
+test runs alongside a sequence of runtime, disabled persistence and DynamoDB
+Streams checks. Each test has its own containers and temporary storage.
+The job waits for both groups and reports each duration and exit code.
+Rerun an individual failure locally with `bash scripts/test_<name>.sh`.
+
+### Beta.2 timing comparison
+
+These completed Docker push runs include the persistence gate and exclude
+queue time before the first job started. The combined time sums job durations.
+
+| Run | Elapsed | Combined runner time | Recovery | Three upgrades |
+| --- | ---: | ---: | ---: | ---: |
+| [Alpha.12](https://github.com/liddletech/nimbora-community/actions/runs/52638340485) | 6m 29s | 19m 01s | 4m 01s | 4m 04s |
+| [Beta.1](https://github.com/liddletech/nimbora-community/actions/runs/52875315950) | 7m 56s | 21m 14s | 5m 18s | 4m 44s |
+
+Beta.1 spent 89 seconds on three checks before starting the 199-second
+persistence test. Beta.2 overlaps that work. Compare the Beta.2 release
+branch push with these runs once GitHub completes the full matrix. Runner
+load and the longest upgrade can limit the elapsed time saved.
 
 The `persistence` job summary lists the elapsed span and combined runner time
 of completed jobs in the current attempt. The upgrade span includes gaps
@@ -188,6 +206,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.21.0-beta.2` | `4.21.0-beta.2` | `4.21.0b2` | No |
 | `v4.21.0-beta.1` | `4.21.0-beta.1` | `4.21.0b1` | No |
 | `v4.21.0-alpha.12` | `4.21.0-alpha.12` | `4.21.0a12` | No |
 | `v4.21.0-alpha.11` | `4.21.0-alpha.11` | `4.21.0a11` | No |
@@ -274,13 +293,13 @@ Existing containers keep their original image until recreated.
 
    ```bash
    git fetch origin
-   git switch -c feature/4.21.0-beta.1 origin/release/4.21.0
+   git switch -c feature/4.21.0-beta.2-stabilization origin/release/4.21.0
    ```
 
 2. Open the milestone PR against `release/4.21.0`. Review CI and squash
    merge. Verify the merged commit passes the encrypted upgrade and
    rollback check before tagging it as a prerelease, such as
-   `v4.21.0-beta.1`. Repeat for any additional release candidates.
+   `v4.21.0-beta.2`. Repeat for any additional release candidates.
 3. Prepare stable metadata, release notes and the next Dependabot target on the final RC
    branch before its merge, or use the next numbered RC branch for
    final adjustments. Verify the exact stable build before promotion.
