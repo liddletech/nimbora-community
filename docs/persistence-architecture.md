@@ -113,7 +113,7 @@ the [scheduler](../localstack-core/localstack/state/scheduled.py) when
 persistence and a backup interval are enabled. One worker runs at a time.
 The [backup tool](../localstack-core/localstack/state/backup.py) compares
 file inventories and SHA-256 hashes across the original and staged copy.
-Scheduled copies and offline operations with [strict verification](persistence.md#strict-verification-in-4200)
+Scheduled copies and offline operations with [strict verification](persistence.md#strict-verification-in-4210)
 validate snapshot pairs, encrypted records, S3 bodies, Lambda package
 references, REST deployment links, EventBridge target IDs, execution history
 order and SQLite databases. Version 4.19.0 also checks KMS key identity

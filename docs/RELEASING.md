@@ -1,31 +1,34 @@
 # Releasing Nimbora-Community
 
-## Preview 4.21.0-rc.1
+## Preview 4.21.0
 
-After merging the milestone to `release/4.21.0`, wait for the post-merge checks.
-Select **Actions → Nimbora release → Run workflow**, choose `release/4.21.0`
-and enter `v4.21.0-rc.1`. Manual runs verify the build without publishing.
-Tag the verified release-branch commit only after the preview passes. Confirm
-that `latest` and the overview still point to stable 4.20.0 after publication.
+Merge stable preparation into `release/4.21.0` and wait for the post-merge
+checks. Select **Actions → Nimbora release → Run workflow**, choose
+`release/4.21.0` and enter `v4.21.0`. Manual runs verify without publishing.
 
-For a local check, [build the image](../README.md#test-4210-rc1-locally)
+After the preview passes, merge the release branch into `main` with a merge
+commit. Wait for the checks and repeat the preview on `main`. Tag only the
+verified main commit. After approval, verify that `4.21.0` and `latest` share
+a digest and that the Docker Hub overview recommends 4.21.0.
+
+For a local check, [build the image](../README.md#test-4210-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally).
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0
 bash scripts/test_recovery.sh
 docker pull liddletech/nimbora-community:4.19.0
 SEED_IMAGE=liddletech/nimbora-community:4.19.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.20.0
 SEED_IMAGE=liddletech/nimbora-community:4.20.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.21.0-beta.2
-SEED_IMAGE=liddletech/nimbora-community:4.21.0-beta.2 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4210-rc1
-python3 scripts/release_metadata.py v4.21.0-rc.1 --dockerfile Dockerfile --report target/security-4210-rc1/trivy.json
+docker pull liddletech/nimbora-community:4.21.0-rc.1
+SEED_IMAGE=liddletech/nimbora-community:4.21.0-rc.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4210
+python3 scripts/release_metadata.py v4.21.0 --dockerfile Dockerfile --report target/security-4210/trivy.json
 ```
 
 See [release checks](CONTRIBUTING.md#release-checks) for the full upgrade list and Lambda test.
-[Compare the candidate with Beta.2](IMAGE-REPORTS.md#compare-two-image-scans)
+[Compare the candidate with RC.1](IMAGE-REPORTS.md#compare-two-image-scans)
 using the same databases before reviewing changes in advisory counts.
 
 ### Trusted artifact reuse
@@ -64,7 +67,7 @@ Each checkout has a five-minute timeout.
 
 The build exports one `release-image` artifact. Recovery, scan and upgrade workers
 verify its Docker image ID before use. Each matrix job tests one published source.
-The build runs `python3 scripts/upgrade_policy.py 4.21.0-rc.1` with the
+The build runs `python3 scripts/upgrade_policy.py 4.21.0` with the
 candidate version to select up to three concurrent sources from the changelog.
 Check the [upgrade policy](UPGRADE-POLICY.md) and confirm that all selected
 Docker tags exist before the preview. Mark unpublished past entries as development
@@ -90,6 +93,7 @@ queue time before the first job started. The combined time sums job durations.
 | [Alpha.12](https://github.com/liddletech/nimbora-community/actions/runs/52638340485) | 6m 29s | 19m 01s | 4m 01s | 4m 04s |
 | [Beta.1](https://github.com/liddletech/nimbora-community/actions/runs/52875315950) | 7m 56s | 21m 14s | 5m 18s | 4m 44s |
 | [Beta.2](https://github.com/liddletech/nimbora-community/actions/runs/52891638596) | 6m 26s | 17m 18s | 2m 54s | 4m 06s |
+| [RC.1](https://github.com/liddletech/nimbora-community/actions/runs/53145112117) | 6m 00s | 17m 08s | 2m 55s | 3m 50s |
 
 Beta.2 ran recovery checks concurrently. Compared with Beta.1, recovery
 finished 2m 24s earlier and the full workflow finished 1m 30s earlier.
@@ -132,10 +136,10 @@ gh api "$run/jobs?per_page=100" | jq -e --arg start "$start" '
 
 ## 4.21.0 promotion checklist
 
-- [x] Review the [service matrix](persistence.md#new-in-4210-rc1), [recovery instructions](persistence.md#test-upgrades-rollback-and-crash-recovery), [local security comparison](IMAGE-REPORTS.md#4210-rc1-security-review) and [CI timings](#beta2-timing-comparison).
-- [ ] Verify the hosted RC.1 report, release assets and image digest. Confirm that `latest` still points to 4.20.0.
-- [ ] Update stable defaults, release notes, Docker Hub overview and next Dependabot target.
-- [ ] Test upgrades from 4.19.0, 4.20.0 and the final 4.21.0 release candidate.
+- [x] Review the [service matrix](persistence.md#new-in-4210), [recovery instructions](persistence.md#test-upgrades-rollback-and-crash-recovery), [local security comparison](IMAGE-REPORTS.md#4210-security-review) and [CI timings](#beta2-timing-comparison).
+- [x] Verified the [RC.1 release assets](https://github.com/liddletech/nimbora-community/releases/tag/v4.21.0-rc.1) and image digest. At RC.1 publication, `latest` still pointed to 4.20.0.
+- [x] Update stable defaults, release notes, Docker Hub overview and next Dependabot target.
+- [x] Verified local encrypted upgrades and rollback from 4.19.0, 4.20.0 and 4.21.0-rc.1.
 - [ ] Verify the stable preview, merge into `main` with a merge commit and repeat verification.
 - [ ] Tag the verified commit. Check assets, matching stable and `latest` digests and the live overview.
 
@@ -208,6 +212,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.21.0` | `4.21.0` | `4.21.0` | Yes |
 | `v4.21.0-rc.1` | `4.21.0-rc.1` | `4.21.0rc1` | No |
 | `v4.21.0-beta.2` | `4.21.0-beta.2` | `4.21.0b2` | No |
 | `v4.21.0-beta.1` | `4.21.0-beta.1` | `4.21.0b1` | No |
@@ -317,5 +322,5 @@ Existing containers keep their original image until recreated.
    retire the old branch after verifying its tags.
 
 For an urgent patch, branch from stable `main`, use a branch such as
-`hotfix/4.20.1` and complete the same stable checks. Sync the released fix
+`hotfix/4.21.1` and complete the same stable checks. Sync the released fix
 back into the active release branch through a PR from `main`.

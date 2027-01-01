@@ -38,11 +38,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4210-rc1-locally). Then run:
+[build the release image](../README.md#test-4210-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -61,19 +61,19 @@ then validate the [report conversions](https://trivy.dev/latest/docs/configurati
 ## Compare two image scans
 
 Use the same Trivy binary and advisory databases for both images. After
-building RC.1, run the baseline scan first to refresh the databases.
+building 4.21.0, run the baseline scan first to refresh the databases.
 Keep the raw reports local.
 
 ```bash
 export PATH="$PWD/target/tools:$PATH"
-docker pull liddletech/nimbora-community:4.21.0-beta.2
-LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0-beta.2 \
-  bash scripts/scan_image.sh target/security-4210-rc1-baseline
+docker pull liddletech/nimbora-community:4.21.0-rc.1
+LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0-rc.1 \
+  bash scripts/scan_image.sh target/security-4210-baseline
 TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE=true \
-  LOCALSTACK_IMAGE=nimbora-community:4.21.0-rc.1 \
-  bash scripts/scan_image.sh target/security-4210-rc1
+  LOCALSTACK_IMAGE=nimbora-community:4.21.0 \
+  bash scripts/scan_image.sh target/security-4210
 python3 scripts/compare_image_scans.py \
-  target/security-4210-rc1-baseline/trivy.json target/security-4210-rc1/trivy.json
+  target/security-4210-baseline/trivy.json target/security-4210/trivy.json
 ```
 
 The comparison counts occurrences by severity, package type, package name
@@ -81,6 +81,18 @@ and advisory ID. A version change counts as retained if the finding remains.
 A severity change moves the occurrence between rows. Review the detailed
 critical and high rows before promotion. The separate release gate still
 requires an inventory and zero critical findings.
+
+## 4.21.0 security review
+
+On January 1, 2027, the local Linux AMD64 4.21.0 build and the published
+RC.1 image had identical findings using the same Trivy databases. Both
+had 471 distinct package records, zero critical, 74 high, 189 medium,
+747 low and 28 unknown findings.
+
+Of the high findings, 71 had no listed fix. The remaining three affect
+two docutils installations and pip's bundled setuptools. The
+[dependency constraints](#4210-beta2-security-review) still apply.
+Check the report attached to the stable release for the published image.
 
 ## 4.21.0-rc.1 security review
 
@@ -92,7 +104,7 @@ advisory databases. Both had 0 critical, 74 high, 189 medium, 747 low and
 Of the 74 high findings, 71 had no listed fix. The other three are the
 two docutils installations and pip's vendored setuptools described in the
 [Beta.2 review](#4210-beta2-security-review). The earlier comparison used
-a different database. Recheck the hosted RC.1 report before stable promotion.
+a different database. The [published RC.1 report](https://github.com/liddletech/nimbora-community/releases/tag/v4.21.0-rc.1) matched these counts.
 
 ## 4.21.0-beta.2 security review
 

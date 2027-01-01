@@ -7,13 +7,11 @@ Persistence defaults to off.
 [Configuration](persistence-configuration.md) · [Troubleshooting](persistence-troubleshooting.md) ·
 [Architecture](persistence-architecture.md) · [Release history](../CHANGELOG.md)
 
-The [4.21.0 release candidate](#new-in-4210-rc1) adds nine services to the
-20 supported by stable 4.20.0. Use a separate volume to test the candidate.
-
 ## Persistence support
 
-Version 4.20.0 supports **20 persistent services**. KMS requires a snapshot key.
-The first 16 services also support recovery from 4.19.0.
+Version 4.21.0 supports **29 persistent services**. The first 16 also support
+recovery from 4.19.0 and the first 20 from 4.20.0. KMS and ACM require a
+snapshot key. See the [nine new services](#new-in-4210) below.
 
 | Service | What survives a restart | Optional JSON encryption | Save strategy | Scheduled backups |
 | --- | --- | --- | --- | --- |
@@ -45,7 +43,7 @@ These four services support configurable save strategies and scheduled backups.
 | [EC2 networking](ec2-persistence.md) | VPCs, subnets, security groups, routes, gateways, NAT dependencies and network ACLs | JSON snapshot. Instances and standalone network interfaces are excluded. |
 | [Kinesis Data Streams](kinesis-persistence.md) | Streams, tags, shards and retained records with original sequence numbers | JSON snapshot. Temporary working files and legacy account files remain plaintext. Use fresh iterators. |
 
-### New in 4.21.0-rc.1
+### New in 4.21.0
 
 These nine additions bring recovery coverage to **29 services**. AppConfig and
 AppConfig Data share a store and count as one service.
@@ -83,11 +81,11 @@ and curl. The monitoring examples use jq. Keep your existing
 `LOCALSTACK_VOLUME_DIR` setting (default `./volume`) when upgrading.
 
 ```sh
-docker pull liddletech/nimbora-community:4.20.0
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.20.0 PERSISTENCE=1
+docker pull liddletech/nimbora-community:4.21.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0 PERSISTENCE=1
 ```
 
-4.20.0 reads snapshots from 4.19.0. Keep your existing
+4.21.0 reads snapshots from 4.19.0 and 4.20.0. Keep your existing
 save strategy, backup settings and encryption key when upgrading.
 Your running container keeps its current
 image until you recreate it.
@@ -104,18 +102,18 @@ curl -fsS -X POST http://localhost:4566/_localstack/persistence/flush
 curl -fsS http://localhost:4566/_localstack/persistence | jq .pending
 ```
 
-Stop the current container and take an offline backup before starting 4.20.0.
+Stop the current container and take an offline backup before starting 4.21.0.
 Run the helper with the original image. This example assumes you're upgrading
-from 4.19.0. Substitute your current tag if different.
+from 4.20.0. Substitute your current tag if different.
 
 ```sh
 docker compose stop localstack
 state_tool() {
-  LOCALSTACK_IMAGE=liddletech/nimbora-community:4.19.0 docker compose run --rm --no-deps -T --entrypoint /opt/code/localstack/.venv/bin/python \
+  LOCALSTACK_IMAGE=liddletech/nimbora-community:4.20.0 docker compose run --rm --no-deps -T --entrypoint /opt/code/localstack/.venv/bin/python \
     localstack -m localstack.state.backup "$@"
 }
-state_tool backup /var/lib/localstack/state /var/lib/localstack/backups/before-4.20.0
-state_tool verify /var/lib/localstack/backups/before-4.20.0
+state_tool backup /var/lib/localstack/state /var/lib/localstack/backups/before-4.21.0
+state_tool verify /var/lib/localstack/backups/before-4.21.0
 ```
 
 Check that both commands succeed before continuing. Use a fresh backup
@@ -197,7 +195,7 @@ curl -fsS http://localhost:4566/_localstack/health | jq .version
 curl -fsS http://localhost:4566/_localstack/persistence
 ```
 
-Check that the health endpoint reports `4.20.0`. The persistence
+Check that the health endpoint reports `4.21.0`. The persistence
 endpoint reports whether persistence is enabled and a key path is
 configured. Snapshot counters reset at process start and appear after the
 first event. Services normally load on first use. Check recoveries,
@@ -223,7 +221,7 @@ curl -fsS http://localhost:4566/_localstack/persistence |
   jq '.services | to_entries | sort_by(.value.disk_bytes) | reverse | map({service: .key, bytes: .value.disk_bytes})'
 ```
 
-The `services` section lists all 20 services in the [support matrix](#persistence-support).
+The `services` section lists all 29 services in the [support matrix](#persistence-support).
 A service entry alone does not confirm that any data has been saved. Check
 `saves` and `disk_bytes` after writing and flushing. The `snapshots` section
 reports aggregate activity.
@@ -249,14 +247,14 @@ large volumes. Sizes exclude backups and symlinks, can change during a scan
 and are null if a directory cannot be read. With persistence disabled,
 the endpoint skips the scan and reports zero bytes.
 
-## Strict verification in 4.20.0
+## Strict verification in 4.21.0
 
 Scheduled backups automatically use strict checks before publishing a
 new copy or pruning older ones. For offline operations, opt in with
 `--strict`. Without it, the original inventory and SHA-256 checks still
 work for legacy backups and encrypted files without a key.
 
-Use the [4.20.0 image](../README.md#install) and select
+Use the [4.21.0 image](../README.md#install) and select
 the volume to back up. Pause writers, wait for stack operations, flush
 pending changes, then stop the service. Use a new backup name and an empty
 restore directory. For encrypted snapshots, export the original
@@ -264,7 +262,7 @@ restore directory. For encrypted snapshots, export the original
 shown in the comment.
 
 ```bash
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.20.0
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0
 compose_files=(-f docker-compose.yml)
 # For encrypted data, also run the following line.
 # compose_files+=(-f docker-compose.encrypted.yml)
@@ -302,9 +300,10 @@ and alias targets and reconstruct Route 53 and SES configuration in isolation.
 For 4.20.0 backups, use the 4.20.0 image for strict verification. It also
 checks Scheduler targets, CloudWatch alarms and the metrics database,
 EC2 network dependencies and Kinesis shard and record structure.
-To roll back from 4.20.0 to 4.19.0, restore the backup taken **before**
-the upgrade with the 4.19.0 image and original key into a fresh volume.
-Keep the 4.20.0 volume separate. Changes made after the backup will be
+
+To roll back from 4.21.0 to 4.20.0 or 4.19.0, restore the backup taken **before**
+the upgrade with the original image and original key into a fresh volume.
+Keep the 4.21.0 volume separate. Changes made after the backup will be
 absent from the restored volume.
 
 A successful check cannot prove a service directory was never lost or
@@ -315,7 +314,7 @@ backup and verify the restored application.
 
 Automatic backups are disabled by default. To take a full copy every hour
 and keep the five most recent automatic copies, set these values before
-starting Compose with the 4.20.0 image.
+starting Compose with the 4.21.0 image.
 
 ```sh
 export PERSISTENCE=1
@@ -337,7 +336,7 @@ docker compose exec localstack ls -lt /var/lib/localstack/backups/scheduled
 
 The status reports the latest published name and failure count for this
 process. The endpoint also reports UTC `last_success_at`, `last_failure_at` and a
-[redacted error category](persistence-troubleshooting.md#backup-diagnostics-in-4200).
+[redacted error category](persistence-troubleshooting.md#backup-diagnostics-in-4210).
 Successful publication clears the error category and retains the history. The directory appears on the first backup attempt. Each successful
 run creates a UTC timestamped directory under
 `/var/lib/localstack/backups/scheduled/` and then prunes older automatic
@@ -359,7 +358,7 @@ services. For a coordinated backup, pause writes, flush pending state, stop
 the container and use the offline backup command above.
 
 To restore, stop the container and use the fresh-volume instructions below,
-replacing `/var/lib/localstack/backups/before-4.20.0` with the full path of
+replacing `/var/lib/localstack/backups/before-4.21.0` with the full path of
 the chosen scheduled directory. Keep the same key for encrypted snapshots.
 
 ## Restore to a fresh volume
@@ -378,7 +377,7 @@ mkdir -m 700 restored-volume
 # export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.19.0
 docker compose run --rm --no-deps -T -v "$PWD/restored-volume:/restore" \
   --entrypoint /opt/code/localstack/.venv/bin/python localstack \
-  -m localstack.state.backup restore /var/lib/localstack/backups/before-4.20.0 /restore/state
+  -m localstack.state.backup restore /var/lib/localstack/backups/before-4.21.0 /restore/state
 export LOCALSTACK_VOLUME_DIR="$PWD/restored-volume"
 docker compose up -d --wait --force-recreate
 ```
@@ -403,23 +402,23 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building the image](../README.md#test-4210-rc1-locally).
+Run from the repository root after [building the image](../README.md#test-4210-locally).
 The disabled check creates resources in Scheduler, CloudWatch, EC2, Kinesis,
 Firehose, Route 53 Resolver, ACM, DynamoDB Streams and AWS Config, recreates the container with the same disposable volume and
 verifies that the resources are gone. The next check enables persistence.
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
-For RC.1, the required encrypted sources seed 16 services on 4.19.0,
-20 on 4.20.0 and 29 on 4.21.0-beta.2. Use the
+For 4.21.0, the required encrypted sources seed 16 services on 4.19.0,
+20 on 4.20.0 and 29 on 4.21.0-rc.1. Use the
 [historical workflow](UPGRADE-POLICY.md#optional-historical-checks) for other pairs.
 
 ```sh
-for version in 4.19.0 4.20.0 4.21.0-beta.2; do
+for version in 4.19.0 4.20.0 4.21.0-rc.1; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -443,7 +442,7 @@ The rollback count reflects the source version.
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
-recovery for 29 services on 4.21.0-rc.1. The plaintext test starts with six services. Each path adds any remaining
+recovery for 29 services on 4.21.0. The plaintext test starts with six services. Each path adds any remaining
 services after upgrade and checks the original data again after rollback. The [stack and log checks](stack-and-log-persistence.md)
 verify restored references and deletion. The test also checks independent KMS aliases,
 SSM parameters, SES templates and schedules with matching names in two accounts and two

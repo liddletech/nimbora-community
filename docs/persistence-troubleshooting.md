@@ -2,7 +2,7 @@
 
 [Configuration](persistence-configuration.md) · [Recovery and restore](persistence.md#restore-to-a-fresh-volume)
 
-## Backup diagnostics in 4.20.0
+## Backup diagnostics in 4.21.0
 
 ```bash
 curl -fsS http://localhost:4566/_localstack/persistence | jq '.backups'
@@ -24,7 +24,7 @@ Service diagnostics also record the most recent load or save error time
 (`last_error_at`) and mirror recovery time (`last_recovery_at`). These
 timestamps describe events during the current process. For legacy plaintext
 snapshots, complete migration with the intended key before running
-[strict verification](persistence.md#strict-verification-in-4200).
+[strict verification](persistence.md#strict-verification-in-4210).
 
 ## Start with the running container
 
@@ -41,11 +41,11 @@ curl -fsS http://localhost:4566/_localstack/persistence | jq .
 ```
 
 The first command shows the configured image. The second shows the
-container actually created. The health endpoint should report `4.20.0`.
+container actually created. The health endpoint should report `4.21.0`.
 The persistence endpoint reports runtime counters. It does not verify
 the entire volume.
 
-## Missing keys, DNS answers or templates in 4.20.0
+## Missing keys, DNS answers or templates in 4.21.0
 
 - For [KMS](kms-persistence.md), check that the original 32-byte snapshot key
   is mounted at `PERSISTENCE_KEY_FILE`. Preserve the volume and both snapshot
@@ -58,7 +58,7 @@ the entire volume.
   and region with the SES v1 client. Use `test-render-template` with the
   expected template data to check rendering independently of message delivery.
 
-## Missing schedules or alarm notifications in 4.20.0
+## Missing schedules or alarm notifications in 4.21.0
 
 - For [Scheduler](scheduler-persistence.md) on 4.20.0-alpha.2 or later, use
   `awslocal scheduler get-schedule --group-name GROUP --name NAME` with the

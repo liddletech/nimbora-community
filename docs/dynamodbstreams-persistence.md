@@ -51,7 +51,7 @@ deletion. Keep the same provider when restoring.
 
 ## Local checks
 
-[Build RC.1](../README.md#test-4210-rc1-locally) and run
+[Build 4.21.0](../README.md#test-4210-locally) and run
 `bash scripts/test_dynamodbstreams_persistence.sh` for both providers.
 The script uses separate offline volumes and replaces the container between
 writes. It checks account and region isolation, the original event ID,

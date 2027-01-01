@@ -4,9 +4,32 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.21.0
+
+Persistence now covers [29 services](docs/persistence.md#persistence-support).
+The nine additions are Firehose, Route 53 Resolver DNS Firewall, Certificate
+Manager, DynamoDB Streams, AWS Config, private ECR, Cloud Map, AppConfig and
+Service Quotas. See the [support matrix](docs/persistence.md#new-in-4210)
+for supported operations and limitations. Lambda also restores SQS event
+source mappings.
+
+### Before upgrading
+
+- Follow the [upgrade guide](docs/persistence.md#build-and-upgrade) from 4.19.0 or 4.20.0. Keep the original volume, image and snapshot key for rollback.
+- [Export existing Config definitions](docs/config-persistence.md#upgrades-and-backups) and [check DynamoDB Streams mappings](docs/dynamodbstreams-persistence.md#upgrading-from-versions-before-4210-alpha7) before shutdown.
+- Enable snapshot encryption to persist ACM certificates and KMS keys. Use encrypted storage for data outside the JSON snapshots.
+- Review initialization scripts that depend on npm, npx, Git or GnuPG. These build tools are no longer in the runtime image.
+
+### Release checks
+
+Recovery tests run in parallel with runtime and Streams checks. The required
+upgrade matrix covers two prior stable series and the preceding prerelease.
+See [CI timings](docs/RELEASING.md#beta2-timing-comparison) and the
+[security review](docs/IMAGE-REPORTS.md).
+
 ## 4.21.0-rc.1
 
-- Freeze the [29-service persistence scope](docs/persistence.md#new-in-4210-rc1) and document migration limits before stable promotion.
+- Freeze the [29-service persistence scope](docs/persistence.md#new-in-4210) and document migration limits before stable promotion.
 - Verify encrypted upgrades and rollback from 4.19.0, 4.20.0 and 4.21.0-beta.2 under the [upgrade policy](docs/UPGRADE-POLICY.md).
 - Record [CI timings](docs/RELEASING.md#beta2-timing-comparison) and review the [image reports](docs/IMAGE-REPORTS.md).
 

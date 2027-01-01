@@ -28,7 +28,7 @@ backups may still contain its encrypted key material.
 
 ## Verify recovery
 
-[Build RC.1](../README.md#test-4210-rc1-locally) and run
+[Build 4.21.0](../README.md#test-4210-locally) and run
 `bash scripts/test_persistence.sh`. The test requests an exportable certificate,
 imports a copy and verifies the original certificate and corresponding key
 after encrypted recovery. It also checks tag updates, account and region

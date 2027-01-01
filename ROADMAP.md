@@ -2,8 +2,9 @@
 
 ## 4.21.0 — Service expansion, security and performance
 
-Develop on `release/4.21.0` from `v4.20.0`. Keep Linux AMD64 for this release.
-Target **29 persistent services**, up from 20 in 4.20.0. Five existing services
+Version 4.21.0 targets Linux AMD64 and supports **29 persistent services**,
+up from 20 in 4.20.0. See the [release notes](CHANGELOG.md#4210) and
+[promotion checklist](docs/RELEASING.md#4210-promotion-checklist). Five existing services
 gain persistence and four new service APIs ship with persistence from day one.
 The [persistence requirement](docs/CONTRIBUTING.md#persistence-for-new-services)
 applies to every new service in this and future releases.
@@ -289,7 +290,7 @@ before each milestone tag.
 
 ### CloudFormation persistence acceptance criteria
 
-Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4200) and verifies stack-managed log groups.
+Beta.1 adds [strict backup checks](docs/persistence.md#strict-verification-in-4210) and verifies stack-managed log groups.
 See [verification and recovery limits](docs/stack-and-log-persistence.md).
 
 - [x] Define supported stack states and resource types. Preserve stack IDs, templates,
