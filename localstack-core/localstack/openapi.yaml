@@ -428,6 +428,61 @@ components:
         - metrics
       type: object
 paths:
+  /_localstack/service-quotas/{account}/{region}/{service}/{code}:
+    parameters:
+      - name: account
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: '^[0-9]{12}$'
+      - name: region
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: service
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: code
+        in: path
+        required: true
+        schema:
+          type: string
+    put:
+      description: Set the local applied value of an adjustable account quota.
+      operationId: set_service_quota_override
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [Value]
+              properties:
+                Value:
+                  type: number
+                  minimum: 0
+      responses:
+        '200':
+          description: Applied quota after the override
+        '400':
+          description: Invalid scope, value or nonadjustable quota
+        '404':
+          description: Unknown service or quota code
+    delete:
+      description: Remove a local override and return the current default.
+      operationId: clear_service_quota_override
+      responses:
+        '200':
+          description: Applied quota after reset
+        '400':
+          description: Invalid account or region
+        '404':
+          description: Unknown service or quota code
   /_aws/cloudwatch/metrics/raw:
     get:
       description: Retrieve CloudWatch metrics

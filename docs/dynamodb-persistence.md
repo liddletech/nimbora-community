@@ -1,11 +1,11 @@
 # DynamoDB persistence
 
 Follow the [build and upgrade guide](persistence.md#build-and-upgrade) first.
-These examples use the published `liddletech/nimbora-community:4.20.0` image and ON_REQUEST.
+These examples use the published `liddletech/nimbora-community:4.21.0` image and ON_REQUEST.
 Keep the same volume and encryption settings throughout the test.
 
 ```sh
-export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.20.0 PERSISTENCE=1
+export LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0 PERSISTENCE=1
 export SNAPSHOT_SAVE_STRATEGY=ON_REQUEST
 docker compose up -d --wait localstack
 docker compose exec -T localstack curl -fsS --max-time 10 http://localhost:4566/_localstack/health
@@ -55,6 +55,9 @@ To delete the test table, run `ddb delete-table --table-name "$table"`.
 - Persistence defaults to off. Automatic metadata persistence is also skipped
   with `DYNAMODB_IN_MEMORY=1` or `SNAPSHOT_SAVE_STRATEGY=MANUAL`. Keep
   `DYNAMODB_SHARE_DB` off for account and region isolation.
-- This feature does not restore global table replicas, stream consumers or
-  records, backups, or point-in-time recovery settings. TTL configuration and
+- This feature does not restore global table replicas, stream consumers,
+  backups, or point-in-time recovery settings. TTL configuration and
   automatic expiration are separate. The latter uses `DYNAMODB_REMOVE_EXPIRED_ITEMS`.
+
+Starting with 4.21.0-alpha.7, [DynamoDB Streams](dynamodbstreams-persistence.md)
+can recover retained records through the Kinesis checkpoint.

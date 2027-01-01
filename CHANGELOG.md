@@ -4,6 +4,111 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.21.0
+
+Persistence now covers [29 services](docs/persistence.md#persistence-support).
+The nine additions are Firehose, Route 53 Resolver DNS Firewall, Certificate
+Manager, DynamoDB Streams, AWS Config, private ECR, Cloud Map, AppConfig and
+Service Quotas. See the [support matrix](docs/persistence.md#new-in-4210)
+for supported operations and limitations. Lambda also restores SQS event
+source mappings.
+
+### Before upgrading
+
+- Follow the [upgrade guide](docs/persistence.md#build-and-upgrade) from 4.19.0 or 4.20.0. Keep the original volume, image and snapshot key for rollback.
+- [Export existing Config definitions](docs/config-persistence.md#upgrades-and-backups) and [check DynamoDB Streams mappings](docs/dynamodbstreams-persistence.md#upgrading-from-versions-before-4210-alpha7) before shutdown.
+- Enable snapshot encryption to persist ACM certificates and KMS keys. Use encrypted storage for data outside the JSON snapshots.
+- Review initialization scripts that depend on npm, npx, Git or GnuPG. These build tools are no longer in the runtime image.
+
+### Release checks
+
+Recovery tests run in parallel with runtime and Streams checks. The required
+upgrade matrix covers two prior stable series and the preceding prerelease.
+See [CI timings](docs/RELEASING.md#beta2-timing-comparison) and the
+[security review](docs/IMAGE-REPORTS.md).
+
+## 4.21.0-rc.1
+
+- Freeze the [29-service persistence scope](docs/persistence.md#new-in-4210) and document migration limits before stable promotion.
+- Verify encrypted upgrades and rollback from 4.19.0, 4.20.0 and 4.21.0-beta.2 under the [upgrade policy](docs/UPGRADE-POLICY.md).
+- Record [CI timings](docs/RELEASING.md#beta2-timing-comparison) and review the [image reports](docs/IMAGE-REPORTS.md).
+
+## 4.21.0-beta.2
+
+- Run 29-service recovery alongside the runtime, disabled persistence and DynamoDB Streams checks. Report individual durations and require all four results.
+- Wait for Kinesis streams to become active before changing retention or writing records in recovery tests.
+- List high-severity findings with available fixes in the image report, grouped by package, version and advisory.
+
+## 4.21.0-beta.1
+
+- Exercise recovery across all 29 services. Send a fresh message through a restored CloudFormation queue export, forward it through Firehose and verify the S3 contents after restart.
+- Check that a restored Lambda mapping delivers from a stack-managed queue to the published alias in the trusted local runtime test.
+
+## 4.21.0-alpha.12
+
+- Add [Service Quotas](docs/servicequotas-persistence.md) default and applied quota reads, with regional local overrides and reset. Persistence now covers 29 services. Overrides do not change limits enforced by other services.
+
+## 4.21.0-alpha.11
+
+- Add [AWS AppConfig](docs/appconfig-persistence.md) hosted freeform profiles, versioned content, application and environment management, tags and immediate deployments. Fresh AppConfig Data sessions serve the deployed version after recovery. Persistence now covers 28 services.
+
+## 4.21.0-alpha.10
+
+- Add [AWS Cloud Map](docs/servicediscovery-persistence.md) HTTP namespaces, services, instance discovery, custom health and tags. Persistence now covers 27 services. DNS namespaces and automatic registration remain out of scope.
+
+## 4.21.0-alpha.9
+
+- Add [private ECR](docs/ecr-persistence.md) repositories, tags, policies and image manifests with encrypted snapshot support. This brings persistence coverage to 26 services.
+- Create real local repositories for new CloudFormation stacks. Earlier placeholder repositories are not migrated. Docker registry operations remain unsupported.
+
+## 4.21.0-alpha.8
+
+- Restore [AWS Config](docs/config-persistence.md) recorder definitions, recording status and timestamps, delivery channels, rules and rule tags. This brings persistence coverage to 25 services.
+- Validate Config snapshots during strict backup verification and test encrypted upgrade and rollback from Alpha.7.
+
+## 4.21.0-alpha.7
+
+**Known limitation** — The default provider cannot recover DynamoDB Streams mappings lost before Alpha.7. See the [pre-upgrade steps](docs/dynamodbstreams-persistence.md#upgrading-from-versions-before-4210-alpha7).
+
+- Restore [DynamoDB Streams](docs/dynamodbstreams-persistence.md) identities and shard mappings alongside Kinesis records and sequence numbers. This brings persistence coverage to 24 services.
+- Verify fresh iterators, updates and deletion across recovery and add encrypted upgrade and rollback from Alpha.6.
+
+## 4.21.0-alpha.6
+
+- Restore [Lambda event source mappings for SQS](docs/lambda-persistence.md#sqs-event-source-mappings) with their UUIDs, targets, filters, batching settings, tags and enabled state.
+- Start polling after function recovery and keep disabled mappings idle. Verify updates, deletion and fresh delivery to a restored alias.
+- Extend encrypted upgrade and rollback coverage to Alpha.5. The service count remains 23.
+
+## 4.21.0-alpha.5
+
+- Persist [ACM certificates](docs/acm-persistence.md), private keys, tags and metadata only with snapshot encryption. This brings coverage to 23 services.
+- Verify certificate export, import and deletion after recovery. Reject unencrypted ACM snapshots and malformed certificate material.
+- Extend encrypted upgrade and rollback coverage to Alpha.4.
+
+## 4.21.0-alpha.4
+
+- Persist [Route 53 Resolver DNS Firewall](docs/route53resolver-persistence.md) domain lists, groups, rules, priorities, tags and VPC associations. This brings coverage to 22 services.
+- Fix incremental domain updates and keep rule and domain counts current. Reject strict backups with missing VPC references.
+- Extend encrypted upgrade and rollback coverage to Alpha.3.
+
+## 4.21.0-alpha.3
+
+- Restore [Amazon Data Firehose](docs/firehose-persistence.md) Direct PUT streams with S3 destinations and tags. This brings persistence coverage to 21 services.
+- Preserve existing bucket and role settings during prefix-only updates. Verify fresh delivery after recovery and encrypted rollback to Alpha.2.
+
+## 4.21.0-alpha.2
+
+- Refresh the pinned Python 3.13.18 base image. Keep npm and GnuPG in the build stage and omit Git from the runtime.
+- Bundle Node.js and Kinesis Mock for offline use. Build a [custom image](docs/kinesis-persistence.md#custom-node-runtime) for a different Kinesis Mock version or for initialization scripts that need additional tools.
+- Compare Trivy reports by package and advisory. Extend encrypted rollback coverage to Alpha.1.
+
+## 4.21.0-alpha.1
+
+- Build one Docker image per workflow and verify its ID before recovery tests, upgrade tests, scanning and publication.
+- Run up to four encrypted upgrade and rollback checks concurrently. Retain all ten previous paths and add stable 4.20.0.
+- Cache Docker layers on branch builds and keep the required `persistence` check for branch protection.
+- Require persistence for each new service starting with its first release. The stable Compose image remains 4.20.0.
+
 ## 4.20.0
 
 Persistence now covers 20 services. The four additions support scheduled backups and configurable saves.

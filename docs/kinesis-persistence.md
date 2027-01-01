@@ -1,10 +1,19 @@
 # Kinesis Data Streams persistence
 
-In 4.20.0, run the default Node Kinesis provider with
+In 4.21.0, run the default Node Kinesis provider with
 `PERSISTENCE=1` and reuse the same `/var/lib/localstack` volume.
 Keep `KINESIS_PERSISTENCE` enabled (the default). If you set `SERVICES`,
 include `kinesis`. The image bundles the existing Kinesis Mock runtime
 so stream operations work offline.
+
+## Custom Node runtime
+
+Starting with 4.21.0-alpha.2, npm is available only during the image build.
+The default image includes Kinesis Mock 0.5.2. To bundle another compatible
+version, pass `--build-arg KINESIS_MOCK_VERSION=<version>` to `docker build`.
+The resulting image selects that version automatically. A runtime override
+alone cannot install a missing Node package. Test a custom image on a
+disposable volume before upgrading.
 
 ## What survives
 
@@ -44,7 +53,7 @@ the managed Kinesis snapshot.
 
 ## Local checks
 
-After [building the image](../README.md#test-4200-locally), run
+After [building the image](../README.md#test-4210-locally), run
 `bash scripts/test_persistence.sh`. The disposable test writes a record,
 splits its shard, writes individual and batched records, then restores an
 encrypted backup. It checks the original records with fresh iterators,

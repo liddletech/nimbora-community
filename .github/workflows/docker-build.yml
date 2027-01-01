@@ -2,7 +2,7 @@ name: Nimbora Docker and persistence
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, edited, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main, 'release/*']
   push:
     branches: [main, 'release/*']
@@ -23,151 +23,197 @@ permissions:
 
 concurrency:
   group: docker-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  LOCALSTACK_IMAGE: nimbora-community:4.21.0
 
 jobs:
-  persistence:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 30
     outputs:
       image_id: ${{ steps.package.outputs.image_id }}
-    env:
-      LOCALSTACK_IMAGE: nimbora-community:4.20.0
+      runtime: ${{ steps.version.outputs.runtime }}
+      seeds: ${{ steps.version.outputs.seeds }}
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 5
         with:
           persist-credentials: false
+      - name: Validate the image version
+        id: version
+        env:
+          TAG: ${{ inputs.candidate_tag }}
+        run: |
+          version="v${LOCALSTACK_IMAGE##*:}"
+          if [[ -n "$TAG" ]]; then test "$version" = "$TAG"; fi
+          python3 scripts/release_metadata.py "$version" --dockerfile Dockerfile >> "$GITHUB_OUTPUT"
+          seeds=$(python3 scripts/upgrade_policy.py "${version#v}")
+          echo "seeds=$seeds" >> "$GITHUB_OUTPUT"
+          echo "Encrypted upgrade sources: $seeds" >> "$GITHUB_STEP_SUMMARY"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - name: Build the local test image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: ${{ env.LOCALSTACK_IMAGE }}
+          no-cache: ${{ github.event_name == 'schedule' }}
+          cache-from: type=gha,scope=nimbora-amd64
+          cache-to: ${{ github.event_name != 'pull_request' && github.ref_type == 'branch' && 'type=gha,scope=nimbora-amd64,mode=max,ignore-error=true' || '' }}
+      - name: Export the single build for verification and publication
+        id: package
+        shell: bash
         run: |
-          python3 scripts/release_metadata.py "v${LOCALSTACK_IMAGE##*:}" --dockerfile Dockerfile > "$RUNNER_TEMP/version"
-          expected=$(sed -n 's/^runtime=//p' "$RUNNER_TEMP/version")
-          echo "EXPECTED_RUNTIME_VERSION=$expected" >> "$GITHUB_ENV"
-          docker build -t "$LOCALSTACK_IMAGE" .
-      - name: Check Lambda runtime, npm, JSONata, Python and Kinesis TLS
-        run: bash scripts/test_runtime_dependencies.sh
-      - name: Check recreation with persistence disabled
-        run: bash scripts/test_persistence_disabled.sh
-      - name: Test persistence, backup rotation and crash recovery
-        run: bash scripts/test_persistence.sh
-      - name: Test encrypted upgrade and rollback
-        if: github.event_name != 'pull_request' || github.base_ref == 'main'
-        env:
-          SEED_IMAGE: liddletech/nimbora-community:4.19.0
-          SEED_ENCRYPTED: '1'
-        run: |
-          docker pull "$SEED_IMAGE"
-          bash scripts/test_persistence.sh
-      - name: Test alpha.1 encrypted upgrade and rollback
-        if: github.event_name != 'pull_request' || github.base_ref == 'main'
-        env:
-          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.1
-          SEED_ENCRYPTED: '1'
-        run: |
-          docker pull "$SEED_IMAGE"
-          bash scripts/test_persistence.sh
-      - name: Test alpha.2 encrypted upgrade and rollback
-        if: github.event_name != 'pull_request' || github.base_ref == 'main'
-        env:
-          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.2
-          SEED_ENCRYPTED: '1'
-        run: |
-          docker pull "$SEED_IMAGE"
-          bash scripts/test_persistence.sh
-      - name: Test alpha.3 encrypted upgrade and rollback
-        if: github.event_name != 'pull_request' || github.base_ref == 'main'
-        env:
-          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.3
-          SEED_ENCRYPTED: '1'
-        run: |
-          docker pull "$SEED_IMAGE"
-          bash scripts/test_persistence.sh
-      - name: Test alpha.4 encrypted upgrade and rollback
-        if: github.event_name != 'pull_request' || github.base_ref == 'main'
-        env:
-          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.4
-          SEED_ENCRYPTED: '1'
-        run: |
-          docker pull "$SEED_IMAGE"
-          bash scripts/test_persistence.sh
-      - name: Test alpha.5 encrypted upgrade and rollback
-        if: github.event_name != 'pull_request' || github.base_ref == 'main'
-        env:
-          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.5
-          SEED_ENCRYPTED: '1'
-        run: |
-          docker pull "$SEED_IMAGE"
-          bash scripts/test_persistence.sh
-      - name: Test alpha.6 encrypted upgrade and rollback
-        if: github.event_name != 'pull_request' || github.base_ref == 'main'
-        env:
-          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.6
-          SEED_ENCRYPTED: '1'
-        run: |
-          docker pull "$SEED_IMAGE"
-          bash scripts/test_persistence.sh
-      - name: Test alpha.7 encrypted upgrade and rollback
-        if: github.event_name != 'pull_request' || github.base_ref == 'main'
-        env:
-          SEED_IMAGE: liddletech/nimbora-community:4.20.0-alpha.7
-          SEED_ENCRYPTED: '1'
+          id=$(docker image inspect --format '{{.Id}}' "$LOCALSTACK_IMAGE")
+          echo "image_id=$id" >> "$GITHUB_OUTPUT"
+          docker save "$LOCALSTACK_IMAGE" | gzip -1 > "$RUNNER_TEMP/image.tar.gz"
+          size=$(du -h "$RUNNER_TEMP/image.tar.gz" | cut -f1)
+          echo "Built $LOCALSTACK_IMAGE ($id), compressed archive $size" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-image
+          path: ${{ runner.temp }}/image.tar.gz
+          compression-level: 0
+          retention-days: ${{ inputs.candidate_tag != '' && 3 || 1 }}
+          if-no-files-found: error
+          overwrite: true
+
+  recovery:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EXPECTED_RUNTIME_VERSION: ${{ needs.build.outputs.runtime }}
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/load-image
+        with:
+          image-id: ${{ needs.build.outputs.image_id }}
+      - name: Run persistence recovery alongside runtime, disabled persistence and Streams checks
+        run: bash scripts/test_recovery.sh
+
+  upgrade:
+    needs: build
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        seed: ${{ fromJSON(needs.build.outputs.seeds) }}
+    env:
+      EXPECTED_RUNTIME_VERSION: ${{ needs.build.outputs.runtime }}
+      SEED_IMAGE: liddletech/nimbora-community:${{ matrix.seed }}
+      SEED_ENCRYPTED: '1'
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/load-image
+        with:
+          image-id: ${{ needs.build.outputs.image_id }}
+      - name: Test encrypted upgrade and rollback from ${{ matrix.seed }}
         run: |
           docker pull "$SEED_IMAGE"
           bash scripts/test_persistence.sh
-      - name: Test beta.1 encrypted upgrade and rollback
-        if: github.event_name != 'pull_request' || github.base_ref == 'main'
-        env:
-          SEED_IMAGE: liddletech/nimbora-community:4.20.0-beta.1
-          SEED_ENCRYPTED: '1'
-        run: |
-          docker pull "$SEED_IMAGE"
-          bash scripts/test_persistence.sh
-      - name: Test rc.1 encrypted upgrade and rollback
-        if: github.event_name != 'pull_request' || github.base_ref == 'main'
-        env:
-          SEED_IMAGE: liddletech/nimbora-community:4.20.0-rc.1
-          SEED_ENCRYPTED: '1'
-        run: |
-          docker pull "$SEED_IMAGE"
-          bash scripts/test_persistence.sh
+
+  scan:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/load-image
+        with:
+          image-id: ${{ needs.build.outputs.image_id }}
       - name: Install verified Trivy binary
         run: bash scripts/install_trivy.sh "$RUNNER_TEMP/trivy-bin"
       - name: Scan image and generate CycloneDX and SARIF reports
         run: |
           PATH="$RUNNER_TEMP/trivy-bin:$PATH" bash scripts/scan_image.sh
           cat target/security/summary.md >> "$GITHUB_STEP_SUMMARY"
+          jq --arg tag "v${LOCALSTACK_IMAGE##*:}" --arg sha "$GITHUB_SHA" \
+            '{tag: $tag, sha: $sha, image: .Metadata.ImageID}' \
+            target/security/trivy.json > target/security/candidate.json
       - name: Archive image reports
         uses: actions/upload-artifact@v7
         with:
           name: image-reports
+          overwrite: true
           path: |
             target/security/sbom.cdx.json
             target/security/packages.json
             target/security/trivy.sarif
             target/security/summary.md
+            target/security/candidate.json
           if-no-files-found: error
           retention-days: 30
-
-      - name: Enforce release threshold and export the tested image
-        id: package
-        if: inputs.candidate_tag != ''
+      - name: Check the scanned image and enforce the release threshold
         env:
           TAG: ${{ inputs.candidate_tag }}
+          IMAGE_ID: ${{ needs.build.outputs.image_id }}
         run: |
-          python3 scripts/release_metadata.py "$TAG" --dockerfile Dockerfile --report target/security/trivy.json
-          test "$LOCALSTACK_IMAGE" = "nimbora-community:${TAG#v}"
-          id=$(docker image inspect --format '{{.Id}}' "$LOCALSTACK_IMAGE")
-          test "$id" = "$(jq -er '.Metadata.ImageID' target/security/trivy.json)"
-          echo "image_id=$id" >> "$GITHUB_OUTPUT"
-          docker save "$LOCALSTACK_IMAGE" | gzip -1 > "$RUNNER_TEMP/image.tar.gz"
-      - name: Transfer the verified image
-        if: inputs.candidate_tag != ''
-        uses: actions/upload-artifact@v7
+          test "$IMAGE_ID" = "$(jq -er '.Metadata.ImageID' target/security/trivy.json)"
+          if [[ -n "$TAG" || "$GITHUB_EVENT_NAME" == push ]]; then
+            python3 scripts/release_metadata.py "${TAG:-v${LOCALSTACK_IMAGE##*:}}" \
+              --dockerfile Dockerfile --report target/security/trivy.json
+          fi
+
+  # Keep this required check running even if a prerequisite failed or was skipped.
+  persistence:
+    permissions:
+      actions: read
+      contents: read
+    if: always()
+    needs: [build, recovery, upgrade, scan]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      image_id: ${{ needs.build.outputs.image_id }}
+    steps:
+      - name: Require every applicable check
+        env:
+          BUILD: ${{ needs.build.result }}
+          RECOVERY: ${{ needs.recovery.result }}
+          SCAN: ${{ needs.scan.result }}
+          UPGRADE: ${{ needs.upgrade.result }}
+          EXPECTED_UPGRADE: ${{ github.event_name == 'pull_request' && github.base_ref != 'main' && 'skipped' || 'success' }}
+        run: |
+          echo "Build $BUILD, recovery $RECOVERY, scan $SCAN, upgrades $UPGRADE" >> "$GITHUB_STEP_SUMMARY"
+          test "$BUILD" = success
+          test "$RECOVERY" = success
+          test "$SCAN" = success
+          test "$UPGRADE" = "$EXPECTED_UPGRADE"
+
+      - name: Load timing reporter
+        if: always()
+        continue-on-error: true
+        uses: actions/checkout@v7
+        timeout-minutes: 5
         with:
-          name: release-image
-          path: ${{ runner.temp }}/image.tar.gz
-          compression-level: 0
-          retention-days: 3
-          if-no-files-found: error
+          persist-credentials: false
+          sparse-checkout: scripts/workflow_timings.py
+          sparse-checkout-cone-mode: false
+      - name: Summarize verification times
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+            | python3 scripts/workflow_timings.py >> "$GITHUB_STEP_SUMMARY"
 
   code-scanning:
     needs: persistence

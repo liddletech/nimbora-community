@@ -585,14 +585,16 @@ class FirehoseProvider(FirehoseApi):
             )
 
         if s3_destination_update:
-            destination["S3DestinationDescription"] = convert_s3_update_to_desc(
-                s3_destination_update
-            )
+            destination["S3DestinationDescription"] = {
+                **(destination.get("S3DestinationDescription") or {}),
+                **convert_s3_update_to_desc(s3_destination_update),
+            }
 
         if extended_s3_destination_update:
-            destination["ExtendedS3DestinationDescription"] = convert_extended_s3_update_to_desc(
-                extended_s3_destination_update
-            )
+            destination["ExtendedS3DestinationDescription"] = {
+                **(destination.get("ExtendedS3DestinationDescription") or {}),
+                **convert_extended_s3_update_to_desc(extended_s3_destination_update),
+            }
 
         if http_endpoint_destination_update:
             destination["HttpEndpointDestinationDescription"] = convert_http_update_to_desc(

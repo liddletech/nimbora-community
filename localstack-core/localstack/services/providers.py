@@ -7,11 +7,16 @@ from localstack.services.plugins import (
 
 @aws_provider()
 def acm():
+    from localstack import config
     from localstack.services.acm.provider import AcmProvider
     from localstack.services.moto import MotoFallbackDispatcher
 
-    provider = AcmProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(AcmProvider(), dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.acm.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()
@@ -47,6 +52,33 @@ def apigateway_legacy():
     return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
 
 
+def _appconfig_service(name: str) -> Service:
+    from localstack import config
+    from localstack.aws.skeleton import Skeleton
+    from localstack.aws.spec import load_service
+    from localstack.services.appconfig.provider import DATA_OPERATIONS, OPERATIONS, dispatch
+
+    operations = OPERATIONS if name == "appconfig" else DATA_OPERATIONS
+    service = Service(
+        name, skeleton=Skeleton(load_service(name), dict.fromkeys(operations, dispatch))
+    )
+    if name == "appconfig" and config.PERSISTENCE:
+        from localstack.services.appconfig.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
+
+
+@aws_provider()
+def appconfig():
+    return _appconfig_service("appconfig")
+
+
+@aws_provider()
+def appconfigdata():
+    return _appconfig_service("appconfigdata")
+
+
 @aws_provider(api="cloudformation", name="engine-legacy")
 def cloudformation():
     from localstack.services.cloudformation.provider import CloudformationProvider
@@ -65,11 +97,17 @@ def cloudformation_v2():
 
 @aws_provider(api="config")
 def awsconfig():
+    from localstack import config
     from localstack.services.configservice.provider import ConfigProvider
     from localstack.services.moto import MotoFallbackDispatcher
 
     provider = ConfigProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    if config.PERSISTENCE:
+        from localstack.services.configservice.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 def _cloudwatch_service() -> Service:
@@ -115,6 +153,9 @@ def _dynamodb_service(provider) -> Service:
     )
     if config.PERSISTENCE and provider.server.db_path and config.SNAPSHOT_SAVE_STRATEGY != "MANUAL":
         from localstack.services.dynamodb.persistence import enable_persistence
+        from localstack.services.dynamodbstreams import persistence
+
+        persistence.enable_persistence()
 
         enable_persistence(service)
     return service
@@ -144,10 +185,31 @@ def dynamodb_v2():
 
 @aws_provider()
 def dynamodbstreams():
+    from localstack import config
+    from localstack.services.dynamodbstreams import persistence
     from localstack.services.dynamodbstreams.provider import DynamoDBStreamsProvider
 
+    if config.PERSISTENCE:
+        persistence.enable_persistence()
     provider = DynamoDBStreamsProvider()
     return Service.for_provider(provider)
+
+
+@aws_provider()
+def ecr():
+    from localstack import config
+    from localstack.aws.skeleton import Skeleton
+    from localstack.aws.spec import load_service
+    from localstack.services.ecr.provider import OPERATIONS, dispatch
+
+    service = Service(
+        "ecr", skeleton=Skeleton(load_service("ecr"), dict.fromkeys(OPERATIONS, dispatch))
+    )
+    if config.PERSISTENCE:
+        from localstack.services.ecr.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()
@@ -175,10 +237,15 @@ def es():
 
 @aws_provider()
 def firehose():
+    from localstack import config
     from localstack.services.firehose.provider import FirehoseProvider
 
-    provider = FirehoseProvider()
-    return Service.for_provider(provider)
+    service = Service.for_provider(FirehoseProvider())
+    if config.PERSISTENCE:
+        from localstack.services.firehose.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()
@@ -251,7 +318,7 @@ def _lambda_service():
     if config.PERSISTENCE:
         from localstack.services.lambda_.persistence import enable_persistence
 
-        enable_persistence(service, provider.lambda_service)
+        enable_persistence(service, provider)
     return service
 
 
@@ -314,11 +381,18 @@ def route53():
 
 @aws_provider()
 def route53resolver():
+    from localstack import config
     from localstack.services.moto import MotoFallbackDispatcher
     from localstack.services.route53resolver.provider import Route53ResolverProvider
 
-    provider = Route53ResolverProvider()
-    return Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
+    service = Service.for_provider(
+        Route53ResolverProvider(), dispatch_table_factory=MotoFallbackDispatcher
+    )
+    if config.PERSISTENCE:
+        from localstack.services.route53resolver.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
 
 
 @aws_provider()
@@ -369,6 +443,37 @@ def secretsmanager():
     service = Service.for_provider(provider, dispatch_table_factory=MotoFallbackDispatcher)
     if config.PERSISTENCE:
         from localstack.services.secretsmanager.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
+
+
+@aws_provider(api="service-quotas")
+def servicequotas():
+    from localstack import config
+    from localstack.services.servicequotas.provider import QuotaService
+
+    service = QuotaService()
+    if config.PERSISTENCE:
+        from localstack.services.servicequotas.persistence import enable_persistence
+
+        enable_persistence(service)
+    return service
+
+
+@aws_provider()
+def servicediscovery():
+    from localstack import config
+    from localstack.aws.skeleton import Skeleton
+    from localstack.aws.spec import load_service
+    from localstack.services.servicediscovery.provider import OPERATIONS, dispatch
+
+    service = Service(
+        "servicediscovery",
+        skeleton=Skeleton(load_service("servicediscovery"), dict.fromkeys(OPERATIONS, dispatch)),
+    )
+    if config.PERSISTENCE:
+        from localstack.services.servicediscovery.persistence import enable_persistence
 
         enable_persistence(service)
     return service

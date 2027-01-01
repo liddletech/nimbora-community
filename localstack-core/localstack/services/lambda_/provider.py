@@ -409,22 +409,22 @@ class LambdaProvider(LambdaApi, ServiceLifecycleHook):
                             function_arn,
                         )
 
-                    function_version = get_function_version_from_arn(function_arn)
-                    function_role = function_version.config.role
+                    self.restore_event_source_mapping(esm)
 
-                    is_esm_enabled = esm.get("State", EsmState.DISABLED) not in (
-                        EsmState.DISABLED,
-                        EsmState.DISABLING,
-                    )
-                    esm_worker = EsmWorkerFactory(
-                        esm, function_role, is_esm_enabled
-                    ).get_esm_worker()
-
-                    # Note: a worker is created in the DISABLED state if not enabled
-                    esm_worker.create()
-                    # TODO: assigning the esm_worker to the dict only works after .create(). Could it cause a race
-                    #  condition if we get a shutdown here and have a worker thread spawned but not accounted for?
-                    self.esm_workers[esm_worker.uuid] = esm_worker
+    def restore_event_source_mapping(self, mapping: EventSourceMappingConfiguration) -> None:
+        uid = mapping["UUID"]
+        if uid in self.esm_workers:
+            return
+        version = get_function_version_from_arn(mapping["FunctionArn"])
+        enabled = mapping.get("State", EsmState.DISABLED) not in (
+            EsmState.DISABLED,
+            EsmState.DISABLING,
+        )
+        worker = EsmWorkerFactory(mapping.copy(), version.config.role, enabled).get_esm_worker(
+            restoring=True
+        )
+        self.esm_workers[uid] = worker
+        worker.create()
 
     def on_after_init(self):
         self.router.register_routes()
@@ -2487,8 +2487,8 @@ class LambdaProvider(LambdaApi, ServiceLifecycleHook):
         updated_esm_worker = worker_factory.get_esm_worker()
         self.esm_workers[uuid] = updated_esm_worker
 
-        # We should stop() the worker since the delete() will remove the ESM from the state mapping.
-        esm_worker.stop()
+        # The retired poller must not overwrite the replacement worker’s state.
+        esm_worker.stop_for_shutdown()
         # This will either create an EsmWorker in the CREATING state if enabled. Otherwise, the DISABLING state is set.
         updated_esm_worker.create()
 
@@ -2516,6 +2516,8 @@ class LambdaProvider(LambdaApi, ServiceLifecycleHook):
         # always the case in AWS. Add more testing and align behavior with ``get_event_source_mapping``.
         self._remove_all_tags(event_source_mapping["EventSourceMappingArn"])
         esm_worker.delete()
+        if not esm_worker.enabled:
+            state.event_source_mappings.pop(uuid, None)
         return {**esm, "State": EsmState.DELETING}
 
     def get_event_source_mapping(

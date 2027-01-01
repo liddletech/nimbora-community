@@ -44,6 +44,9 @@ JSON primary has a sibling with the suffix `.mirror`.
 | [EventBridge](../localstack-core/localstack/services/events/persistence.py) | `events/state.json` | Bus, rule, permission, target and tag mutations. Rebuild senders and schedules on startup. |
 | [Step Functions](../localstack-core/localstack/services/stepfunctions/persistence.py) | `stepfunctions/state.json` | Definition, version, alias, tag and execution changes, including asynchronous completion. |
 | [Route 53](../localstack-core/localstack/services/route53/persistence.py) | `route53/state.json` | Hosted zones and record changes by account and partition. Rebuild optional local DNS answers during startup. |
+| [ACM](../localstack-core/localstack/services/acm/persistence.py) (4.21.0-alpha.5) | `acm/state.json` | Encrypted certificate bundles, metadata, tags and request tokens by account and region. Without a key, new certificates stay in memory. |
+| [Route 53 Resolver](../localstack-core/localstack/services/route53resolver/persistence.py) (4.21.0-alpha.4) | `route53resolver/state.json` | DNS Firewall configuration and tags by account and region. Strict verification matches VPC references against the EC2 snapshot. |
+| [Firehose](../localstack-core/localstack/services/firehose/persistence.py) (4.21.0-alpha.3) | `firehose/state.json` | Direct PUT stream definitions, S3 destinations and tags by account and region. Recovery starts no listeners and sends no records. |
 | [Kinesis](../localstack-core/localstack/services/kinesis/persistence.py) (4.20.0-alpha.7) | `kinesis/state.json` | Native stream and shard data per account, keyed by regional stream ARN. Expired records are filtered during capture and recovery. |
 | [EC2](../localstack-core/localstack/services/ec2/persistence.py) (4.20.0-alpha.4) | `ec2/state.json` | VPCs, subnets, security groups, rules and tags by account and region. Alpha.6 adds routing, gateway dependencies and network ACLs. |
 | [CloudWatch](../localstack-core/localstack/services/cloudwatch/persistence.py) (4.20.0-alpha.3) | `cloudwatch/state.json` | Metric alarms, tags and state by account and region. Alpha.5 adds composite alarms and transition history. Metric samples use a separate SQLite database. |
@@ -53,7 +56,7 @@ JSON primary has a sibling with the suffix `.mirror`.
 | [API Gateway](../localstack-core/localstack/services/apigateway/persistence.py) | `apigateway/state.json` | REST API configuration and independent deployed copies. Rebuild routing on startup. |
 | [CloudFormation](../localstack-core/localstack/services/cloudformation/v2/persistence.py) | `cloudformation/state.json` | v2 stack records before and after asynchronous deployments |
 | [Logs](../localstack-core/localstack/services/logs/persistence.py) | `logs/state.json` | Groups and event history across accounts and regions |
-| [Lambda](../localstack-core/localstack/services/lambda_/persistence.py) | `lambda/state.json` | Regional definitions, versions and alias links. ZIP archives use the S3 store. |
+| [Lambda](../localstack-core/localstack/services/lambda_/persistence.py) | `lambda/state.json` | Regional definitions, versions and alias links. Alpha.6 stores SQS mappings with their target function and recreates workers at startup. ZIP archives use the S3 store. |
 | [IAM](../localstack-core/localstack/services/iam/persistence.py) | `iam/state.json` | Identities and policy relationships by account and partition. User access keys require encryption. |
 | [SSM](../localstack-core/localstack/services/ssm/persistence.py) | `ssm/parameters.json` | Parameter history and tags across account and region backends |
 | [Secrets Manager](../localstack-core/localstack/services/secretsmanager/persistence.py) | `secretsmanager/secrets.json` | Secret records and versions, including rotation updates |
@@ -61,6 +64,12 @@ JSON primary has a sibling with the suffix `.mirror`.
 | [SQS](../localstack-core/localstack/services/sqs/persistence.py) | `sqs/queues.json` | Queue mutations, receives and background message moves |
 | [S3](../localstack-core/localstack/services/s3/persistence.py) | `s3/<bucket>/metadata.json` | One bucket at a time, alongside content-addressed object and part files |
 | [DynamoDB](../localstack-core/localstack/services/dynamodb/persistence.py) | `dynamodb/metadata.json` | Table metadata alongside DynamoDB Local database files |
+| [DynamoDB Streams](../localstack-core/localstack/services/dynamodbstreams/persistence.py) | `dynamodbstreams/state.json` | Stream identities and shard mappings alongside Kinesis checkpoints |
+| [AWS Config](../localstack-core/localstack/services/configservice/persistence.py) | `config/state.json` | Regional recorders and status, delivery channels, rule definitions, identities and tags |
+| [ECR](../localstack-core/localstack/services/ecr/persistence.py) | `ecr/state.json` | Regional repositories, tags, policies, image manifests and digests |
+| [Cloud Map](../localstack-core/localstack/services/servicediscovery/persistence.py) | `servicediscovery/state.json` | HTTP namespaces, services, tags, instances, discovery revisions, custom health and recent operations |
+| [AppConfig](../localstack-core/localstack/services/appconfig/persistence.py) | `appconfig/state.json` | Hosted versions, metadata, tags and deployments by account and region. Polling tokens remain in memory. |
+| [Service Quotas](../localstack-core/localstack/services/servicequotas/persistence.py) | `service-quotas/state.json` | Local overrides by account, region, service and quota code. Defaults come from the current image. |
 
 [Mutation wrappers](../localstack-core/localstack/state/persistence.py)
 serialize a successful handler and its save callback under a shared lock.
@@ -104,7 +113,7 @@ the [scheduler](../localstack-core/localstack/state/scheduled.py) when
 persistence and a backup interval are enabled. One worker runs at a time.
 The [backup tool](../localstack-core/localstack/state/backup.py) compares
 file inventories and SHA-256 hashes across the original and staged copy.
-Scheduled copies and offline operations with [strict verification](persistence.md#strict-verification-in-4200)
+Scheduled copies and offline operations with [strict verification](persistence.md#strict-verification-in-4210)
 validate snapshot pairs, encrypted records, S3 bodies, Lambda package
 references, REST deployment links, EventBridge target IDs, execution history
 order and SQLite databases. Version 4.19.0 also checks KMS key identity

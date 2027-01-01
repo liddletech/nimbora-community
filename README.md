@@ -6,14 +6,17 @@ Nimbora-Community is an independently maintained fork of
 [LocalStack Community Edition](https://github.com/localstack/localstack)
 based on version 4.14.0. It runs AWS-compatible services in Docker for
 local development, integration testing and CI. Built-in persistence lets
-you reuse test data across container restarts. Version 4.20.0 brings the total to **20 persistent services**.
-It adds [EventBridge Scheduler](docs/scheduler-persistence.md),
+you reuse test data across container restarts. Version 4.21.0 supports **29 persistent services**.
+
+The nine additions are [Firehose](docs/firehose-persistence.md), [Route 53 Resolver DNS Firewall](docs/route53resolver-persistence.md), [ACM](docs/acm-persistence.md), [DynamoDB Streams](docs/dynamodbstreams-persistence.md), [AWS Config](docs/config-persistence.md), [private ECR](docs/ecr-persistence.md), [Cloud Map](docs/servicediscovery-persistence.md), [AppConfig](docs/appconfig-persistence.md) and [Service Quotas](docs/servicequotas-persistence.md).
+
+Version 4.20.0 added [EventBridge Scheduler](docs/scheduler-persistence.md),
 [CloudWatch alarms and metrics](docs/cloudwatch-persistence.md),
 [EC2 networking](docs/ec2-persistence.md) and [Kinesis Data Streams](docs/kinesis-persistence.md).
 
 LiddleTech maintains this fork independently of the upstream LocalStack project.
 
-## Persistence in 4.20.0
+## Persistence in 4.21.0
 
 Nimbora-Community can preserve [SSM parameters](docs/ssm-persistence.md), [DynamoDB tables](docs/dynamodb-persistence.md), [S3 buckets and objects](docs/s3-persistence.md), [Secrets Manager secrets](docs/secretsmanager-persistence.md), and [SQS queues and SNS topics](docs/messaging-persistence.md) across container restarts.
 
@@ -42,13 +45,13 @@ without installing a separate CLI.
 
 For a fresh installation, clone the fork and pull the stable image from
 [Docker Hub](https://hub.docker.com/r/liddletech/nimbora-community).
-If you have existing data, [back up your volume](docs/persistence.md#build-and-upgrade)
+If you have existing data, check the [upgrade policy](docs/UPGRADE-POLICY.md) and [back up your volume](docs/persistence.md#build-and-upgrade)
 before starting the new image.
 
 ```bash
 git clone https://github.com/liddletech/nimbora-community.git
 cd nimbora-community
-docker pull liddletech/nimbora-community:4.20.0
+docker pull liddletech/nimbora-community:4.21.0
 ```
 
 Create a `.env` file in the repository root with the following settings.
@@ -56,34 +59,46 @@ If the file already exists, update the matching entries and keep your
 existing volume path.
 
 ```dotenv
-LOCALSTACK_IMAGE=liddletech/nimbora-community:4.20.0
+LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0
 PERSISTENCE=1
 LOCALSTACK_VOLUME_DIR=./volume
 ```
 
 Run `docker compose config --images` and confirm it prints
-`liddletech/nimbora-community:4.20.0`. Exported shell variables override values in `.env`.
+`liddletech/nimbora-community:4.21.0`. Exported shell variables override values in `.env`.
 
-### Test 4.20.0 locally
+### Test 4.21.0 locally
 
-The recovery test updates and deletes a restored CloudFormation stack spanning all four new services.
+Review the [service limits](docs/persistence.md#new-in-4210) and use a separate test volume.
+Configure a [snapshot key](docs/acm-persistence.md)
+before creating certificates. ECR persists repository metadata and manifests.
+Docker login, push and pull are outside this release.
 
-Build from the repository root to run the [20-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
+Before stopping an older container, [export existing Config definitions](docs/config-persistence.md#upgrades-and-backups)
+and [check DynamoDB Streams mappings](docs/dynamodbstreams-persistence.md#upgrading-from-versions-before-4210-alpha7).
+The default provider cannot reconstruct lost mappings.
+
+The image includes Node.js and Kinesis Mock. Build tools such as npm, npx,
+Git and GnuPG are absent at runtime. Review [custom Kinesis versions](docs/kinesis-persistence.md#custom-node-runtime)
+and any initialization scripts that require those tools before upgrading.
+The recovery test updates and deletes a restored CloudFormation stack spanning the four services added in 4.20.0.
+
+Build from the repository root to run the [29-service recovery checks](docs/persistence.md#test-upgrades-rollback-and-crash-recovery).
 These tests use disposable volumes and a temporary encryption key.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0
 docker build -t "$LOCALSTACK_IMAGE" .
-bash scripts/test_runtime_dependencies.sh
-bash scripts/test_persistence_disabled.sh
-bash scripts/test_persistence.sh
+bash scripts/test_recovery.sh
 ```
 
-See the [release checks](docs/CONTRIBUTING.md#release-checks) for upgrades
-from 4.19.0 and the 4.20.0 prereleases. Unset `LOCALSTACK_IMAGE` before using
+On a trusted Docker host, also run the [Lambda delivery test](docs/lambda-persistence.md#verify-a-restart). It mounts the Docker socket.
+
+The [release checks](docs/CONTRIBUTING.md#release-checks) cover stable 4.19.0,
+stable 4.20.0 and the preceding 4.21.0 prerelease. Unset `LOCALSTACK_IMAGE` before using
 the published image in Compose.
 
-Check the runtime version (`4.20.0`) at `/_localstack/health` and distribution details at `/_localstack/info`.
+Check the runtime version (`4.21.0`) at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).
 
@@ -141,7 +156,7 @@ Upstream LocalStack UI clients include the following.
 
 ## Releases
 
-See the [4.20.0 release notes](CHANGELOG.md#4200), [GitHub releases](https://github.com/liddletech/nimbora-community/releases) and [release roadmap](ROADMAP.md).
+See the [4.21.0 release notes](CHANGELOG.md#4210), [GitHub releases](https://github.com/liddletech/nimbora-community/releases) and [release roadmap](ROADMAP.md).
 
 ## Contributing
 

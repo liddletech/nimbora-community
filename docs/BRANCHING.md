@@ -1,25 +1,34 @@
 # Branching for Nimbora-Community
 
 Keep `main` at the latest stable release and integrate each milestone on
-one active release branch. The 4.20.0 branch starts at `v4.19.0`.
+one active release branch. The 4.21.0 branch starts at `v4.20.0`.
 Confirm the stable image and release assets before publishing prereleases.
 
 | Source example | Target | Purpose |
 | --- | --- | --- |
-| `feature/4.20.0-alpha.1` | `release/4.20.0` | Docker Hub credential separation |
-| `feature/4.20.0-alpha.2` | `release/4.20.0` | EventBridge Scheduler |
-| `feature/4.20.0-alpha.3` | `release/4.20.0` | CloudWatch metric alarms |
-| `feature/4.20.0-alpha.4` | `release/4.20.0` | EC2 networking foundations |
-| `feature/4.20.0-alpha.5` | `release/4.20.0` | CloudWatch composite alarms, alarm history and metric history |
-| `feature/4.20.0-alpha.6` | `release/4.20.0` | Advanced EC2 networking |
-| `feature/4.20.0-alpha.7` | `release/4.20.0` | Kinesis Data Streams |
-| `feature/4.20.0-beta.1` | `release/4.20.0` | Stabilization |
-| `feature/4.20.0-rc.1` | `release/4.20.0` | Release candidate |
-| `feature/4.20.0-rc.2` | `release/4.20.0` | Stable metadata and final verification |
-| `dependabot/...` | `release/4.20.0` | Routine dependency PRs from Dependabot |
-| `release/4.20.0` | `main` | Stable promotion |
-| `hotfix/4.20.1` | `main` | Urgent stable fix |
-| `main` | `release/4.20.0` | Sync a stable fix into development |
+| `feature/4.21.0-alpha.1` | `release/4.21.0` | Parallel verification |
+| `feature/4.21.0-alpha.2` | `release/4.21.0` | Dependency remediation |
+| `feature/4.21.0-alpha.3` | `release/4.21.0` | Firehose persistence |
+| `feature/4.21.0-alpha.4` | `release/4.21.0` | Route 53 Resolver persistence |
+| `feature/4.21.0-alpha.5` | `release/4.21.0` | Encrypted ACM persistence |
+| `feature/4.21.0-alpha.6` | `release/4.21.0` | Lambda SQS mapping persistence |
+| `feature/4.21.0-alpha.7` | `release/4.21.0` | DynamoDB Streams persistence |
+| `feature/4.21.0-alpha.8` | `release/4.21.0` | AWS Config persistence |
+| `feature/4.21.0-beta.4` | `release/4.21.0` | Alpha.9 ECR persistence (Alpha.9 branch used for CI) |
+| `feature/4.21.0-alpha.9` | `release/4.21.0` | Phase 2A CI maintenance |
+| `feature/4.21.0-alpha.10` | `release/4.21.0` | Cloud Map HTTP service discovery and persistence |
+| `feature/4.21.0-alpha.11` | `release/4.21.0` | AppConfig hosted configuration and persistence |
+| `feature/4.21.0-alpha.12` | `release/4.21.0` | Service Quotas and persistent local overrides |
+| `feature/4.21.0-beta.1` | `release/4.21.0` | Stabilization |
+| `feature/4.21.0-beta.2` | `release/4.21.0` | CI performance and upgrade policy maintenance |
+| `feature/4.21.0-beta.3` | `release/4.21.0` | Phase 2C artifact reuse maintenance, no new image tag |
+| `feature/4.21.0-beta.5` | `release/4.21.0` | Beta.2 parallel recovery checks and security review |
+| `feature/4.21.0-rc.1` | `release/4.21.0` | Release candidate |
+| `feature/4.21.0-rc.2` | `release/4.21.0` | Stable preparation |
+| `dependabot/...` | `release/4.22.0` | Routine dependency PRs from Dependabot |
+| `release/4.21.0` | `main` | Stable promotion |
+| `hotfix/4.21.1` | `main` | Urgent stable fix |
+| `main` | `release/4.22.0` | Sync a stable fix into development |
 
 Branch versions must match for milestone PRs. Milestone numbers start at 1.
 Forks may submit milestone branches. Stable promotions, hotfixes, syncs and
@@ -27,11 +36,15 @@ Dependabot updates must originate in this repository. The policy checks
 branch names and provenance. Maintainers review the version changes,
 release contents and testing evidence before merging.
 
+CI and Docker jobs run when a PR opens, receives a push, reopens or becomes
+ready for review. Title and description edits still run the lightweight policy
+and CODEOWNERS checks. If the base branch changes, close and reopen the PR
+to verify the new target before merging.
+
 ## Stable handoff
 
-The stable preparation PR moves both Dependabot targets to `release/4.21.0`.
-Create that branch from `v4.20.0` after verifying publication. Keep `main`
-as the default branch. Follow the [promotion checklist](RELEASING.md#4200-promotion-checklist)
+Both Dependabot entries target `release/4.22.0`. Create this branch from the verified stable `v4.21.0` commit after publication. See the [roadmap](../ROADMAP.md) for all milestones. Keep `main`
+as the default branch. Follow the [promotion checklist](RELEASING.md#4210-promotion-checklist)
 once the release candidate has passed verification.
 
 ## First rollout after 4.16.0

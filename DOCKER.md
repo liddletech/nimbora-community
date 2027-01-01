@@ -62,13 +62,13 @@ configuration sets. KMS retains keys, aliases, policies, grants and rotation
 history only when snapshot encryption is enabled. The example above keeps
 KMS keys in memory.
 
-Version 4.20.0 supports 20 services. EventBridge Scheduler saves groups and
+EventBridge Scheduler saves groups and
 schedule configuration without replaying missed runs. CloudWatch retains
 alarms, history and metric samples. EC2 restores VPC networking, including
 routes, gateways and network ACLs. Kinesis preserves stream settings, shards
 and retained records. Request fresh shard iterators after restarting.
 
-To retain KMS keys, mount a file containing 32 random bytes read-only and
+To retain KMS keys and ACM certificates, mount a file containing 32 random bytes read-only and
 set `PERSISTENCE_KEY_FILE` to its path inside the container. Keep the original
 file separate from the volume and backups. See the [encryption guide](https://github.com/liddletech/nimbora-community/blob/main/docs/persistence.md#optional-json-encryption).
 Local Route 53 answers are opt-in with `ROUTE53_LOCAL_DNS=1` for simple public
@@ -83,13 +83,29 @@ CloudWatch metrics and Kinesis working files outside its coverage.
 See the [persistence guide](https://github.com/liddletech/nimbora-community/blob/main/docs/persistence.md)
 for service limitations, save strategies, backups, restore and upgrade instructions.
 
+Starting with 4.21, review the [upgrade policy](https://github.com/liddletech/nimbora-community/blob/main/docs/UPGRADE-POLICY.md)
+before changing minor versions. Move historical prereleases to their matching
+stable release first. Keep the original volume for rollback.
+
+## New in 4.21.0
+
+Persistence now covers [29 services](https://github.com/liddletech/nimbora-community/blob/main/docs/persistence.md#new-in-4210).
+The nine additions are Firehose, Route 53 Resolver DNS Firewall, ACM,
+DynamoDB Streams, AWS Config, private ECR, Cloud Map, AppConfig and Service Quotas.
+ACM needs a snapshot key. ECR stores repository metadata and image manifests only.
+DNS Firewall settings and quota overrides do not enforce traffic or service limits.
+
+Before stopping an older container, review the migration steps for
+[AWS Config](https://github.com/liddletech/nimbora-community/blob/main/docs/config-persistence.md#upgrades-and-backups)
+and [DynamoDB Streams](https://github.com/liddletech/nimbora-community/blob/main/docs/dynamodbstreams-persistence.md#upgrading-from-versions-before-4210-alpha7).
+
 ## Choose a tag
 
 - `latest` follows the current stable release. Pull it before starting a new
   container to refresh the local cache. Existing containers use their original
   image until you recreate them.
 - Pin a [versioned tag](https://hub.docker.com/r/liddletech/nimbora-community/tags)
-  such as `liddletech/nimbora-community:4.20.0` for repeatable builds. Back up your volume before upgrading.
+  such as `liddletech/nimbora-community:4.21.0` for repeatable builds. Back up your volume before upgrading.
 - Test alpha, beta and RC images with separate volumes.
 
 [Source and Compose setup](https://github.com/liddletech/nimbora-community) ·

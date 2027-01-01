@@ -1,27 +1,24 @@
 #!/usr/bin/env bash
 # Exercise the installed KCL and TLS support without mounting user state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.20.0}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0}
 docker run --rm --pull never --network none -i --entrypoint /bin/bash "$image" -ec '
     source .venv/bin/activate
     python -m pip check
     python -c "from importlib.metadata import version; assert version(\"Pygments\") == \"2.21.0\""
-    (
-        cd /usr/local/lib/node_modules/npm
-        node <<NODE
-const assert = require("node:assert/strict");
-const semver = require("semver");
-const npm = require("./package.json");
-for (const [name, version] of Object.entries({tar: "7.5.24", glob: "13.0.7", minimatch: "10.2.6"})) {
-    const installed = require("./node_modules/" + name + "/package.json").version;
-    assert.equal(installed, version, name);
-    assert.ok(semver.satisfies(installed, npm.dependencies[name]), name);
-}
-assert.ok(require("minimatch").minimatch("lib/index.js", "lib/*.js"));
-assert.deepEqual(require("glob").globSync("package.jso?"), ["package.json"]);
-NODE
-    )
-    npm pack --offline --dry-run --ignore-scripts /usr/local/lib/node_modules/npm/node_modules/tar >/dev/null 2>&1
+    /usr/local/bin/python -m pip check
+    aws --version
+    awslocal --version
+    for tool in npm npx git gpg; do
+        if command -v "$tool" >/dev/null; then
+            echo "Unexpected build tool in the runtime image: $tool" >&2
+            exit 1
+        fi
+    done
+    test ! -e /usr/local/lib/node_modules/npm
+    test ! -e /root/.npm/_cacache
+    node --version
+    node --check "/usr/lib/localstack/kinesis-local/$KINESIS_MOCK_VERSION/node_modules/kinesis-local/main.js"
     cd /usr/lib/localstack/jsonata/0.9.7
     test -f jackson-databind-2.18.11.jar
     python -c "from localstack.services.stepfunctions.asl.jsonata.jsonata import eval_jsonata_expression; assert eval_jsonata_expression(\"[1,2+3]\") == [1,5]"

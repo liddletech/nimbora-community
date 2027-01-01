@@ -292,12 +292,21 @@ def test_service_counters_and_disk_usage(tmp_path, persistence_status):
         "stepfunctions",
         "apigateway",
         "kms",
+        "acm",
         "route53",
         "ses",
         "scheduler",
         "cloudwatch",
         "ec2",
         "kinesis",
+        "firehose",
+        "dynamodbstreams",
+        "config",
+        "ecr",
+        "servicediscovery",
+        "appconfig",
+        "service-quotas",
+        "route53resolver",
     }
     ssm = services["ssm"]
     assert ssm["saves"] == ssm["loads"] == ssm["recoveries"] == 1

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Exercise the local image without publishing ports or mounting existing state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.20.0}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.21.0}
 seed=${SEED_IMAGE:-${ALPHA_IMAGE:-$image}}
 docker image inspect "$image" "$seed" >/dev/null
 container=
@@ -22,7 +22,7 @@ python=/opt/code/localstack/.venv/bin/python
 
 start() {
     container=$(docker run --pull never -d --network none -v "$volume:/var/lib/localstack" \
-        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns,iam,lambda,logs,cloudformation,events,stepfunctions,apigateway,kms,route53,ses,scheduler,cloudwatch,ec2,kinesis -e ROUTE53_LOCAL_DNS=1 \
+        -e PERSISTENCE=1 -e SERVICES=ssm,s3,dynamodb,dynamodbstreams,secretsmanager,sqs,sns,iam,lambda,logs,cloudformation,events,stepfunctions,apigateway,kms,route53,ses,scheduler,cloudwatch,ec2,kinesis,firehose,route53resolver,acm,config,ecr,servicediscovery,appconfig,appconfigdata,service-quotas -e ROUTE53_LOCAL_DNS=1 \
         "${@:2}" "$1")
     for ((i=0; i<90; i++)); do
         if docker exec "$container" curl -fsS http://localhost:4566/_localstack/health >/dev/null 2>&1; then
@@ -66,6 +66,46 @@ check_dns_email() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_dns_email_persistence.py"
 }
 
+check_lambda_mapping() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_lambda_mapping_persistence.py"
+}
+
+check_acm() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_acm_persistence.py"
+}
+
+check_resolver() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_route53resolver_persistence.py"
+}
+
+check_quotas() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_servicequotas_persistence.py"
+}
+
+check_appconfig() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_appconfig_persistence.py"
+}
+
+check_cloud_map() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_servicediscovery_persistence.py"
+}
+
+check_ecr() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_ecr_persistence.py"
+}
+
+check_config() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_config_persistence.py"
+}
+
+check_dynamodbstreams() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_dynamodbstreams_persistence.py"
+}
+
+check_firehose() {
+    docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_firehose_persistence.py"
+}
+
 check_kinesis() {
     docker exec -i "$container" "$python" - "$1" <"$(dirname "$0")/check_kinesis_persistence.py"
 }
@@ -103,6 +143,15 @@ exercise() {
             if (( seed_count >= 18 )); then check_cloudwatch "$action"; fi
             if (( seed_count >= 19 )); then check_ec2 "$action"; fi
             if (( seed_count >= 20 )); then check_kinesis "$action"; fi
+            if (( seed_count >= 21 )); then check_firehose "$action"; fi
+            if (( seed_count >= 22 )); then check_resolver "$action"; fi
+            if (( seed_count >= 23 )); then check_acm "$action"; fi
+            if (( seed_count >= 24 )); then check_dynamodbstreams "$action"; fi
+            if (( seed_count >= 25 )); then check_config "$action"; fi
+            if (( seed_count >= 26 )); then check_ecr "$action"; fi
+            if (( seed_count >= 27 )); then check_cloud_map "$action"; fi
+            if (( seed_count >= 28 )); then check_appconfig "$action"; fi
+            if (( seed_count >= 29 )); then check_quotas "$action"; fi
             ;;
         upgrade)
             if (( seed_count >= 10 )); then check_stack baseline; else check_stack upgrade; fi
@@ -115,6 +164,15 @@ exercise() {
             if (( seed_count >= 19 )); then check_ec2 baseline; else check_ec2 upgrade; fi
             check_ec2 routing
             if (( seed_count >= 20 )); then check_kinesis baseline; else check_kinesis upgrade; fi
+            if (( seed_count >= 21 )); then check_firehose baseline; else check_firehose upgrade; fi
+            if (( seed_count >= 22 )); then check_resolver baseline; else check_resolver upgrade; fi
+            if (( seed_count >= 23 )); then check_acm baseline; else check_acm upgrade; fi
+            if (( seed_count >= 24 )); then check_dynamodbstreams baseline; else check_dynamodbstreams upgrade; fi
+            if (( seed_count >= 25 )); then check_config baseline; else check_config upgrade; fi
+            if (( seed_count >= 26 )); then check_ecr baseline; else check_ecr upgrade; fi
+            if (( seed_count >= 27 )); then check_cloud_map baseline; else check_cloud_map upgrade; fi
+            if (( seed_count >= 28 )); then check_appconfig baseline; else check_appconfig upgrade; fi
+            if (( seed_count >= 29 )); then check_quotas baseline; else check_quotas upgrade; fi
             check_stack_key upgrade
             check_infrastructure upgrade
             ;;
@@ -125,8 +183,18 @@ exercise() {
             check_dns_email "$1"
             check_scheduler "$1"
             check_cloudwatch "$1"
+            # Disassociate the firewall before the network stack deletes its VPC.
+            check_resolver "$1"
+            check_acm "$1"
+            check_dynamodbstreams "$1"
+            check_config "$1"
+            check_ecr "$1"
+            check_cloud_map "$1"
+            check_appconfig "$1"
+            check_quotas "$1"
             check_ec2 "$1"
             check_kinesis "$1"
+            check_firehose "$1"
             check_stack_key "$1"
             check_infrastructure "$1"
             ;;
@@ -145,7 +213,7 @@ import boto3
 phase = sys.argv[1]
 seed_count = int(sys.argv[5])
 endpoint = "http://localhost:4566"
-expected_version = sys.argv[4] or ("4.20.0" if sys.argv[3] == "nimbora-community:4.20.0" else "")
+expected_version = sys.argv[4] or ("4.21.0" if sys.argv[3] == "nimbora-community:4.21.0" else "")
 if phase == "upgrade" and expected_version:
     with urllib.request.urlopen(endpoint + "/_localstack/health", timeout=5) as response:
         version = json.load(response)["version"]
@@ -275,6 +343,33 @@ else:
     expected.add("kinesis")
     if seed_count >= 20:
         seeded.add("kinesis")
+    expected.add("firehose")
+    if seed_count >= 21:
+        seeded.add("firehose")
+    expected.add("route53resolver")
+    if seed_count >= 22:
+        seeded.add("route53resolver")
+    expected.add("acm")
+    if seed_count >= 23:
+        seeded.add("acm")
+    expected.add("dynamodbstreams")
+    if seed_count >= 24:
+        seeded.add("dynamodbstreams")
+    expected.add("config")
+    if seed_count >= 25:
+        seeded.add("config")
+    expected.add("ecr")
+    if seed_count >= 26:
+        seeded.add("ecr")
+    expected.add("servicediscovery")
+    if seed_count >= 27:
+        seeded.add("servicediscovery")
+    expected.add("appconfig")
+    if seed_count >= 28:
+        seeded.add("appconfig")
+    expected.add("service-quotas")
+    if seed_count >= 29:
+        seeded.add("service-quotas")
     if set(services) != expected:
         raise RuntimeError(
             f"{sys.argv[3]} reported {sorted(services)}, expected {sorted(expected)}. "
@@ -336,6 +431,7 @@ if [[ ${SEED_ENCRYPTED:-0} == 1 ]]; then
 fi
 start "$seed" "${seed_options[@]}"
 exercise seed
+if [[ $seed == "$image" && ${SEED_ENCRYPTED:-0} == 0 ]]; then check_acm memory; fi
 if [[ ${SEED_ENCRYPTED:-0} == 1 ]]; then
     seed_count=$(docker exec "$container" "$python" -c '
 import json, urllib.request
@@ -349,8 +445,17 @@ with urllib.request.urlopen("http://localhost:4566/_localstack/persistence", tim
         *:4.20.0-alpha.2) [[ $seed_count == 17 ]] ;;
         *:4.20.0-alpha.3) [[ $seed_count == 18 ]] ;;
         *:4.20.0-alpha.4|*:4.20.0-alpha.5|*:4.20.0-alpha.6) [[ $seed_count == 19 ]] ;;
-        *:4.20.0-alpha.7|*:4.20.0-beta.1|*:4.20.0-rc.1|*:4.20.0) [[ $seed_count == 20 ]] ;;
-        *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 || $seed_count == 14 || $seed_count == 16 || $seed_count == 17 || $seed_count == 18 || $seed_count == 19 || $seed_count == 20 ]] ;;
+        *:4.20.0-alpha.7|*:4.20.0-beta.1|*:4.20.0-rc.1|*:4.20.0|*:4.21.0-alpha.1|*:4.21.0-alpha.2) [[ $seed_count == 20 ]] ;;
+        *:4.21.0-alpha.3) [[ $seed_count == 21 ]] ;;
+        *:4.21.0-alpha.4) [[ $seed_count == 22 ]] ;;
+        *:4.21.0-alpha.5|*:4.21.0-alpha.6) [[ $seed_count == 23 ]] ;;
+        *:4.21.0-alpha.7) [[ $seed_count == 24 ]] ;;
+        *:4.21.0-alpha.8) [[ $seed_count == 25 ]] ;;
+        *:4.21.0-alpha.9) [[ $seed_count == 26 ]] ;;
+        *:4.21.0-alpha.10) [[ $seed_count == 27 ]] ;;
+        *:4.21.0-alpha.11) [[ $seed_count == 28 ]] ;;
+        *:4.21.0-alpha.12|*:4.21.0-beta.1|*:4.21.0-beta.2|*:4.21.0-rc.1|*:4.21.0) [[ $seed_count == 29 ]] ;;
+        *) [[ $seed_count == 6 || $seed_count == 10 || $seed_count == 13 || $seed_count == 14 || $seed_count == 16 || $seed_count == 17 || $seed_count == 18 || $seed_count == 19 || $seed_count == 20 || $seed_count == 21 || $seed_count == 22 || $seed_count == 23 || $seed_count == 24 || $seed_count == 25 || $seed_count == 26 || $seed_count == 27 || $seed_count == 28 || $seed_count == 29 ]] ;;
     esac
     if (( seed_count > 6 )); then exercise provision; fi
 fi
@@ -360,6 +465,7 @@ offline -m localstack.state.backup verify /original/before-upgrade
 start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key \
     -e PERSISTENCE_BACKUP_INTERVAL=2 -e PERSISTENCE_BACKUP_RETENTION=2
 exercise upgrade
+check_lambda_mapping upgrade
 docker exec -i "$container" "$python" - <<'PY'
 import json
 import time
@@ -376,6 +482,9 @@ for _ in range(60):
     time.sleep(1)
     report = status()
     current = report["last_backup"]
+    # A concurrent write can defer the next backup while last_backup still names a valid copy.
+    if report["last_error"] == "state_changed":
+        continue
     if current and current != previous:
         assert report["last_success_at"] and report["last_error"] is None, report
         observed.add(current)
@@ -437,6 +546,7 @@ PY
 volume=$restored
 start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
 exercise recover
+check_lambda_mapping recover
 
 # Keep writing until SIGKILL. Record the last completed request outside the snapshot.
 docker exec -d "$container" "$python" -c '
@@ -468,6 +578,7 @@ docker rm "$container" >/dev/null
 container=
 start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
 exercise restart
+check_lambda_mapping restart
 stop
 start "$image" -e PERSISTENCE_KEY_FILE=/var/lib/localstack/test-key
 check_stack deleted
@@ -478,6 +589,16 @@ check_scheduler deleted
 check_cloudwatch deleted
 check_ec2 deleted
 check_kinesis deleted
+check_firehose deleted
+check_resolver deleted
+check_acm deleted
+check_dynamodbstreams deleted
+check_config deleted
+check_ecr deleted
+check_cloud_map deleted
+check_appconfig deleted
+check_quotas deleted
+check_lambda_mapping deleted
 check_stack_key deleted
 check_infrastructure deleted
 stop
@@ -495,4 +616,4 @@ volume=$rollback
 start "$seed" "${seed_options[@]}"
 exercise rollback
 stop
-echo "PASS all twenty services"
+echo "PASS all twenty-nine services"

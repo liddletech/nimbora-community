@@ -1,68 +1,147 @@
 # Releasing Nimbora-Community
 
-## Preview 4.20.0
+## Preview 4.21.0
 
-Merge the [stable preparation PR](BRANCHING.md) into `release/4.20.0`.
-After the post-merge checks pass, select **Actions → Nimbora release → Run workflow**.
-Select `release/4.20.0` and enter `v4.20.0`. A manual preview checks and exports
-the image without publishing it or requesting production approval.
+Merge stable preparation into `release/4.21.0` and wait for the post-merge
+checks. Select **Actions → Nimbora release → Run workflow**, choose
+`release/4.21.0` and enter `v4.21.0`. Manual runs verify without publishing.
 
-Promote the verified release branch to `main` with a merge commit. Repeat the
-checks and preview on `main`. Tag only the verified main commit with `v4.20.0`.
-After approval, verify the release assets, matching Docker Hub digests for
-`4.20.0` and `latest`, and the updated overview.
+After the preview passes, merge the release branch into `main` with a merge
+commit. Wait for the checks and repeat the preview on `main`. Tag only the
+verified main commit. After approval, verify that `4.21.0` and `latest` share
+a digest and that the Docker Hub overview recommends 4.21.0.
 
-For a local check, [build the image](../README.md#test-4200-locally)
-and [install Trivy](IMAGE-REPORTS.md#reproduce-locally), then run:
+For a local check, [build the image](../README.md#test-4210-locally)
+and [install Trivy](IMAGE-REPORTS.md#reproduce-locally).
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0
-bash scripts/test_runtime_dependencies.sh
-bash scripts/test_persistence_disabled.sh
-bash scripts/test_persistence.sh
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0
+bash scripts/test_recovery.sh
 docker pull liddletech/nimbora-community:4.19.0
 SEED_IMAGE=liddletech/nimbora-community:4.19.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.1
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.2
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.2 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.3
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.3 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.4
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.4 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.5
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.5 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.6
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.6 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-alpha.7
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-alpha.7 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-beta.1
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-beta.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.20.0-rc.1
-SEED_IMAGE=liddletech/nimbora-community:4.20.0-rc.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4200
-python3 scripts/release_metadata.py v4.20.0 --dockerfile Dockerfile --report target/security-4200/trivy.json
+docker pull liddletech/nimbora-community:4.20.0
+SEED_IMAGE=liddletech/nimbora-community:4.20.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+docker pull liddletech/nimbora-community:4.21.0-rc.1
+SEED_IMAGE=liddletech/nimbora-community:4.21.0-rc.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4210
+python3 scripts/release_metadata.py v4.21.0 --dockerfile Dockerfile --report target/security-4210/trivy.json
 ```
 
-For a trusted build, run the [Lambda invocation test](lambda-persistence.md#verify-a-restart)
-with `bash scripts/test_lambda_persistence.sh`. This separate local test
-mounts the Docker socket to start the Lambda runtime.
+See [release checks](CONTRIBUTING.md#release-checks) for the full upgrade list and Lambda test.
+[Compare the candidate with RC.1](IMAGE-REPORTS.md#compare-two-image-scans)
+using the same databases before reviewing changes in advisory counts.
 
-## 4.20.0 promotion checklist
+### Trusted artifact reuse
 
-- [x] Verify the [RC.1 preview](https://github.com/liddletech/nimbora-community/actions/runs/51638567498) and [published prerelease](https://github.com/liddletech/nimbora-community/releases/tag/v4.20.0-rc.1). Confirm
-  that `latest` still matches 4.19.0 and the public overview remains unchanged.
-- [x] Prepare stable metadata on the [final adjustments branch](BRANCHING.md).
-  Set the image and runtime to 4.20.0, update the Compose and example defaults,
-  finalize the changelog and change the versioned example in `DOCKER.md` to
-  4.20.0. Keep 4.19.0 as the stable upgrade source and include RC.1 as a seed.
-- [ ] Review all supported service guides and support entries, the rollback example,
-  the security report and the next Dependabot target. Run the complete test
-  suite and verify the stable build on the release branch.
-- [ ] Promote to `main` with a merge commit. Verify the merged files, checks
-  and stable preview before tagging the exact commit.
-- [ ] Verify the release assets, 4.20.0 and `latest` digests, and the published
-  overview against the tagged `DOCKER.md`.
+The release workflow first looks up the latest CI and Docker **push** runs for
+the exact commit in `liddletech/nimbora-community`. Prereleases use the matching
+`release/X.Y.Z` branch and stable releases use `main`. Both runs must have started
+less than 24 hours ago and completed successfully. The Docker run must be on
+its first attempt so a partial retry cannot mix artifacts. Pull requests,
+scheduled runs and manual previews cannot supply artifacts.
+
+The lookup verifies lint, unit tests, build, recovery, scan, every required
+upgrade and the persistence gate. It checks the two archive digests against
+GitHub, validates the version, commit, package inventory, critical count,
+SBOM and SARIF, then loads the image and compares its ID with the scan.
+The run summary identifies the source runs. A hit skips duplicate CI and
+image jobs. Helper tests, tag eligibility and deployment approval still apply.
+
+If the lookup fails or times out, the workflow runs full CI and image
+verification. Set `force_full` on a manual dispatch to exercise that path
+or obtain a new scan. This setting affects only that preview. The tag run
+independently checks for eligible branch artifacts. A preview never publishes.
+
+After approval, publication rechecks the pinned run IDs, artifact IDs and
+digests, expiration and report identity. If evidence has changed or expired,
+publication stops before Docker Hub login. Rerun **all jobs** on the same tag
+to select a fresh verification path and obtain a new approval. Never move the
+tag to recover from an expired artifact.
+
+For the Phase 2C maintenance PR, compare normal and forced previews of the
+same merged SHA after the push checks pass. Expect the same helper checks,
+a verified image ID in each summary, and no deployment. No tag is needed.
+Each checkout has a five-minute timeout.
+
+### Parallel verification
+
+The build exports one `release-image` artifact. Recovery, scan and upgrade workers
+verify its Docker image ID before use. Each matrix job tests one published source.
+The build runs `python3 scripts/upgrade_policy.py 4.21.0` with the
+candidate version to select up to three concurrent sources from the changelog.
+Check the [upgrade policy](UPGRADE-POLICY.md) and confirm that all selected
+Docker tags exist before the preview. Mark unpublished past entries as development
+milestones and keep release headings in the form `## X.Y.Z` or `## X.Y.Z-rc.N`.
+A failed source leaves the others running for diagnostics.
+The required `persistence` job checks all results. Only PRs into release branches
+skip the upgrade matrix. Retry failed jobs while artifacts are available (three days
+for release workflows, one day otherwise). After expiry rerun the full workflow.
+
+The recovery job runs `bash scripts/test_recovery.sh`. The full persistence
+test runs alongside a sequence of runtime, disabled persistence and DynamoDB
+Streams checks. Each test has its own containers and temporary storage.
+The job waits for both groups and reports each duration and exit code.
+Rerun an individual failure locally with `bash scripts/test_<name>.sh`.
+
+### Beta.2 timing comparison
+
+These completed Docker push runs include the persistence gate and exclude
+queue time before the first job started. The combined time sums job durations.
+
+| Run | Elapsed | Combined runner time | Recovery | Three upgrades |
+| --- | ---: | ---: | ---: | ---: |
+| [Alpha.12](https://github.com/liddletech/nimbora-community/actions/runs/52638340485) | 6m 29s | 19m 01s | 4m 01s | 4m 04s |
+| [Beta.1](https://github.com/liddletech/nimbora-community/actions/runs/52875315950) | 7m 56s | 21m 14s | 5m 18s | 4m 44s |
+| [Beta.2](https://github.com/liddletech/nimbora-community/actions/runs/52891638596) | 6m 26s | 17m 18s | 2m 54s | 4m 06s |
+| [RC.1](https://github.com/liddletech/nimbora-community/actions/runs/53145112117) | 6m 00s | 17m 08s | 2m 55s | 3m 50s |
+
+Beta.2 ran recovery checks concurrently. Compared with Beta.1, recovery
+finished 2m 24s earlier and the full workflow finished 1m 30s earlier.
+The longest upgrade took 4m 01s. These are single runs with different
+prerelease sources and runner loads.
+
+The `persistence` job summary lists the elapsed span and combined runner time
+of completed jobs in the current attempt. The upgrade span includes gaps
+between workers. The report excludes initial queue time, jobs still running
+and later release steps. Reporting errors leave the required check result intact.
+
+Compare three full previews with the [Alpha.8 baseline](../ROADMAP.md#phase-2-verification-plan).
+Use the same commit and upgrade list for all three runs. Dispatch one preview
+at a time on the release branch. For CI maintenance, keep the current
+image version and do not create another tag.
+Measure dispatch through the end of `verify`, including queues. Record runner minutes
+and artifact transfer overhead separately. The median target is under 15 minutes.
+PRs consume existing cache entries. Only branch builds export layers and scheduled
+builds refresh them. Keep tag publication subject to production approval.
+
+For a successful first-attempt preview, use the GitHub CLI and jq to measure
+elapsed seconds and total active job seconds through verification. The
+[4.20.0 main preview](https://github.com/liddletech/nimbora-community/actions/runs/51964606779)
+took 2,257 elapsed seconds and 2,715 runner seconds. Replace the run ID to
+compare a new preview. Runner seconds here exclude billing rounding.
+
+```bash
+RUN_ID=51964606779
+run="repos/liddletech/nimbora-community/actions/runs/$RUN_ID"
+start=$(gh api "$run" --jq .created_at)
+gh api "$run/jobs?per_page=100" | jq -e --arg start "$start" '
+  [.jobs[] | select(.conclusion == "success")] as $jobs
+  | ($jobs[] | select(.name == "verify") | .completed_at) as $finish
+  | {
+      verification_seconds: (($finish | fromdateiso8601) - ($start | fromdateiso8601)),
+      runner_seconds: ([$jobs[] | select(.completed_at <= $finish)
+        | (.completed_at | fromdateiso8601) - (.started_at | fromdateiso8601)] | add)
+    }'
+```
+
+## 4.21.0 promotion checklist
+
+- [x] Review the [service matrix](persistence.md#new-in-4210), [recovery instructions](persistence.md#test-upgrades-rollback-and-crash-recovery), [local security comparison](IMAGE-REPORTS.md#4210-security-review) and [CI timings](#beta2-timing-comparison).
+- [x] Verified the [RC.1 release assets](https://github.com/liddletech/nimbora-community/releases/tag/v4.21.0-rc.1) and image digest. At RC.1 publication, `latest` still pointed to 4.20.0.
+- [x] Update stable defaults, release notes, Docker Hub overview and next Dependabot target.
+- [x] Verified local encrypted upgrades and rollback from 4.19.0, 4.20.0 and 4.21.0-rc.1.
+- [ ] Verify the stable preview, merge into `main` with a merge commit and repeat verification.
+- [ ] Tag the verified commit. Check assets, matching stable and `latest` digests and the live overview.
 
 ## Configure publishing before pushing a tag
 
@@ -133,6 +212,22 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.21.0` | `4.21.0` | `4.21.0` | Yes |
+| `v4.21.0-rc.1` | `4.21.0-rc.1` | `4.21.0rc1` | No |
+| `v4.21.0-beta.2` | `4.21.0-beta.2` | `4.21.0b2` | No |
+| `v4.21.0-beta.1` | `4.21.0-beta.1` | `4.21.0b1` | No |
+| `v4.21.0-alpha.12` | `4.21.0-alpha.12` | `4.21.0a12` | No |
+| `v4.21.0-alpha.11` | `4.21.0-alpha.11` | `4.21.0a11` | No |
+| `v4.21.0-alpha.10` | `4.21.0-alpha.10` | `4.21.0a10` | No |
+| `v4.21.0-alpha.9` | `4.21.0-alpha.9` | `4.21.0a9` | No |
+| `v4.21.0-alpha.8` | `4.21.0-alpha.8` | `4.21.0a8` | No |
+| `v4.21.0-alpha.7` | `4.21.0-alpha.7` | `4.21.0a7` | No |
+| `v4.21.0-alpha.6` | `4.21.0-alpha.6` | `4.21.0a6` | No |
+| `v4.21.0-alpha.5` | `4.21.0-alpha.5` | `4.21.0a5` | No |
+| `v4.21.0-alpha.4` | `4.21.0-alpha.4` | `4.21.0a4` | No |
+| `v4.21.0-alpha.3` | `4.21.0-alpha.3` | `4.21.0a3` | No |
+| `v4.21.0-alpha.2` | `4.21.0-alpha.2` | `4.21.0a2` | No |
+| `v4.21.0-alpha.1` | `4.21.0-alpha.1` | `4.21.0a1` | No |
 | `v4.20.0` | `4.20.0` | `4.20.0` | Yes |
 | `v4.20.0-rc.1` | `4.20.0-rc.1` | `4.20.0rc1` | No |
 | `v4.20.0-beta.1` | `4.20.0-beta.1` | `4.20.0b1` | No |
@@ -167,14 +262,14 @@ defaults, changelog and build examples for each milestone.
 | `v4.16.0-rc.1` | `4.16.0-rc.1` | `4.16.0rc1` | No |
 | `v4.16.0` | `4.16.0` | `4.16.0` | Yes |
 
-The release workflow runs lint, unit and helper tests, Kinesis TLS,
+The release workflow requires lint, unit and helper tests, Kinesis TLS,
 fresh persistence, encrypted upgrade and rollback, and Trivy. Any critical
-finding or missing inventory blocks image transfer. The four reports
+finding or missing inventory blocks publication. The four public reports
 remain available even when the critical threshold fails.
 
 Review the exact commit, image ID, findings and test results before
-approving the pending deployment. Approve within three days while the
-image artifact is available. The production job loads the tested archive,
+approving the pending deployment. Reused evidence expires 24 hours after
+the source runs started. Fresh release builds retain images for three days. The production job loads the tested archive,
 checks the image ID, pushes the version, pulls it back and compares the ID.
 It creates a GitHub release with generated notes, the image digest,
 CycloneDX SBOM, package inventory, SARIF and scan summary. Only the highest
@@ -206,19 +301,19 @@ Existing containers keep their original image until recreated.
 
    ```bash
    git fetch origin
-   git switch -c feature/4.20.0-rc.1 origin/release/4.20.0
+   git switch -c feature/4.21.0-rc.1 origin/release/4.21.0
    ```
 
-2. Open the milestone PR against `release/4.20.0`. Review CI and squash
+2. Open the milestone PR against `release/4.21.0`. Review CI and squash
    merge. Verify the merged commit passes the encrypted upgrade and
    rollback check before tagging it as a prerelease, such as
-   `v4.20.0-rc.1`. Repeat for any additional release candidates.
+   `v4.21.0-rc.1`. Repeat for any additional release candidates.
 3. Prepare stable metadata, release notes and the next Dependabot target on the final RC
    branch before its merge, or use the next numbered RC branch for
    final adjustments. Verify the exact stable build before promotion.
 4. Open a PR from the release branch into `main`. Confirm that the
    runtime reports the stable version, that upgrade tests use the
-   previous stable image and that the release checklist is complete.
+   two preceding stable minor releases and the latest RC, and that the release checklist is complete.
    Merge with a merge commit to retain milestone ancestry.
 5. Wait for CI on the merged commit, tag that commit with the stable
    version, and approve the verified production deployment. Confirm
@@ -227,5 +322,5 @@ Existing containers keep their original image until recreated.
    retire the old branch after verifying its tags.
 
 For an urgent patch, branch from stable `main`, use a branch such as
-`hotfix/4.20.1` and complete the same stable checks. Sync the released fix
+`hotfix/4.21.1` and complete the same stable checks. Sync the released fix
 back into the active release branch through a PR from `main`.

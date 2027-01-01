@@ -9,19 +9,30 @@ on:
         description: 'Preview only. Enter the candidate tag including v'
         type: string
         required: true
-        default: v4.20.0
+        default: v4.21.0
+      force_full:
+        description: Ignore trusted branch artifacts and run full verification
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   metadata:
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     outputs:
       tag: ${{ steps.version.outputs.tag }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      reuse: ${{ steps.lookup.outcome == 'success' && steps.lookup.outputs.proof != '' && steps.lookup.outputs.image_id != '' }}
+      proof: ${{ steps.lookup.outputs.proof }}
+      image_id: ${{ steps.lookup.outputs.image_id }}
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 5
         with:
           fetch-depth: 0
           persist-credentials: false
@@ -43,8 +54,22 @@ jobs:
           fi
           echo "Candidate $TAG at $GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Check verified branch artifacts
+        id: lookup
+        if: github.repository == 'liddletech/nimbora-community' && !inputs.force_full
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: python3 scripts/release_reuse.py
+      - name: Explain full verification
+        if: steps.lookup.outcome != 'success'
+        run: echo "Reuse unavailable or disabled. Running full verification." >> "$GITHUB_STEP_SUMMARY"
+
   ci:
     needs: metadata
+    if: needs.metadata.outputs.reuse != 'true'
     uses: ./.github/workflows/ci.yml
 
   helpers:
@@ -53,6 +78,7 @@ jobs:
 
   image:
     needs: metadata
+    if: needs.metadata.outputs.reuse != 'true'
     # The reusable workflow also defines a main-only SARIF job.
     permissions:
       contents: read
@@ -64,6 +90,13 @@ jobs:
 
   verify:
     needs: [metadata, ci, helpers, image]
+    if: >-
+      always() && !cancelled() && needs.metadata.result == 'success' &&
+      needs.helpers.result == 'success' &&
+      ((needs.metadata.outputs.reuse == 'true' && needs.ci.result == 'skipped' && needs.image.result == 'skipped') ||
+       (needs.metadata.outputs.reuse != 'true' && needs.ci.result == 'success' && needs.image.result == 'success'))
+    outputs:
+      image_id: ${{ steps.verified.outputs.image_id }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -78,11 +111,13 @@ jobs:
             jq -e 'any(.protection_rules[]?; .type == "required_reviewers" and (.reviewers | length > 0))' ||
             { echo "::error::Configure production with required reviewers before releasing."; exit 1; }
       - name: Summarize verified candidate
+        id: verified
         env:
           TAG: ${{ needs.metadata.outputs.tag }}
-          IMAGE_ID: ${{ needs.image.outputs.image_id }}
+          IMAGE_ID: ${{ needs.metadata.outputs.reuse == 'true' && needs.metadata.outputs.image_id || needs.image.outputs.image_id }}
         run: |
-          test -n "$IMAGE_ID"
+          [[ "$IMAGE_ID" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "image_id=$IMAGE_ID" >> "$GITHUB_OUTPUT"
           echo "Verified $TAG ($IMAGE_ID)" >> "$GITHUB_STEP_SUMMARY"
           if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
             echo "Preview complete. Publishing disabled." >> "$GITHUB_STEP_SUMMARY"
@@ -91,8 +126,8 @@ jobs:
   publish:
     outputs:
       stable_digest: ${{ steps.publish.outputs.stable_digest }}
-    if: github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'liddletech/nimbora-community'
-    needs: [metadata, image, verify]
+    if: always() && !cancelled() && needs.verify.result == 'success' && github.event_name == 'push' && github.ref_type == 'tag' && github.repository == 'liddletech/nimbora-community'
+    needs: [metadata, verify]
     runs-on: ubuntu-latest
     environment: production
     concurrency: nimbora-production
@@ -101,17 +136,30 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 5
         with:
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/download-artifact@v8
+        if: needs.metadata.outputs.reuse != 'true'
         with:
           name: release-image
           path: ${{ runner.temp }}
       - uses: actions/download-artifact@v8
+        if: needs.metadata.outputs.reuse != 'true'
         with:
           name: image-reports
           path: reports
+      - name: Recheck pinned branch evidence after approval
+        if: needs.metadata.outputs.reuse == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.metadata.outputs.tag }}
+          PINNED: ${{ needs.metadata.outputs.proof }}
+          IMAGE_ID: ${{ needs.verify.outputs.image_id }}
+        run: |
+          test -n "$PINNED"
+          python3 scripts/release_reuse.py
       - name: Publish the verified image and GitHub release
         id: publish
         env:
@@ -119,13 +167,13 @@ jobs:
           GH_REPO: ${{ github.repository }}
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
-          IMAGE_ID: ${{ needs.image.outputs.image_id }}
+          IMAGE_ID: ${{ needs.verify.outputs.image_id }}
           PRERELEASE: ${{ needs.metadata.outputs.prerelease }}
         run: bash scripts/publish_release.sh
 
   overview:
     needs: [publish]
-    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.publish.outputs.stable_digest != ''
+    if: always() && !cancelled() && needs.publish.result == 'success' && github.event_name == 'push' && github.ref_type == 'tag' && needs.publish.outputs.stable_digest != ''
     runs-on: ubuntu-latest
     environment: production
     concurrency: nimbora-production
@@ -133,6 +181,7 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 5
         with:
           ref: ${{ github.sha }}
           persist-credentials: false

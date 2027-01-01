@@ -262,6 +262,14 @@ def test_strict_detects_orphaned_lambda_version(tmp_path, state_account_id, stat
 @pytest.mark.parametrize(
     "service,broken",
     [
+        ("firehose", {"logs": {"kind": "HttpEndpointDestinationDescription"}}),
+        ("dynamodbstreams", {"orders": {"label": "bad"}}),
+        ("config", {"recorders": [], "channels": [], "rules": [{"ConfigRuleId": "broken"}]}),
+        ("ecr", {"repositories": [{"name": "broken"}]}),
+        ("servicediscovery", {"services": {"broken": {}}}),
+        ("appconfig", {"applications": {"broken": {}}}),
+        ("service-quotas", {"vpc": {"bad": 1}}),
+        ("route53resolver", {"firewall_rules": {}}),
         ("apigateway", {"active": {"api": {"prod": "missing"}}, "deployments": {}}),
         ("events", {"buses": {"orders": {"rules": {"send": {"targets": {"a": {"Id": "b"}}}}}}}),
         ("stepfunctions", {"executions": [{"history": [{"id": 2}, {"id": 1}]}]}),

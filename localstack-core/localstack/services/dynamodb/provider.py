@@ -2193,8 +2193,16 @@ class DynamoDBProvider(DynamodbApi, ServiceLifecycleHook):
         if not records_map:
             return
 
+        # Kinesis can serve a record before its PutRecords checkpoint finishes.
+        # Wait for that request before acknowledging persistent stream writes.
+        wait_for_checkpoint = (
+            config.PERSISTENCE
+            and config.KINESIS_PERSISTENCE
+            and config.SNAPSHOT_SAVE_STRATEGY in ("", "ON_REQUEST")
+            and any(batch["table_stream_type"].stream_view_type for batch in records_map.values())
+        )
         self._event_forwarder.forward_to_targets(
-            account_id, region_name, records_map, background=True
+            account_id, region_name, records_map, background=not wait_for_checkpoint
         )
 
     @staticmethod
@@ -2409,6 +2417,13 @@ def create_dynamodb_stream(
 ) -> None:
     stream = data["StreamSpecification"]
     enabled = stream.get("StreamEnabled")
+    if config.PERSISTENCE and enabled in (False, "False"):
+        dynamodbstreams_api.delete_streams(
+            account_id,
+            region_name,
+            arns.dynamodb_table_arn(data["TableName"], account_id, region_name),
+        )
+        return
 
     if enabled not in [False, "False"]:
         table_name = data["TableName"]

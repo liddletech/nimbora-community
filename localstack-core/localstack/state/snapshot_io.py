@@ -28,12 +28,21 @@ _SERVICES = (
     "stepfunctions",
     "apigateway",
     "kms",
+    "acm",
     "route53",
     "ses",
     "scheduler",
     "cloudwatch",
     "ec2",
     "kinesis",
+    "firehose",
+    "dynamodbstreams",
+    "config",
+    "ecr",
+    "servicediscovery",
+    "appconfig",
+    "service-quotas",
+    "route53resolver",
     "cloudformation",
 )
 _stats: dict = {}
@@ -168,6 +177,10 @@ class JsonSnapshot:
         self._aad = f"{version}/{path.parent.name}/{path.name}".encode()
 
     @property
+    def requires_encryption(self) -> bool:
+        return self.service in {"kms", "acm"}
+
+    @property
     def encrypted(self) -> bool:
         return self._cipher is not None
 
@@ -181,8 +194,8 @@ class JsonSnapshot:
             header = f'{{"version":{self.version},"encrypted":"'
             trailer = f'","sha256":"{digest}"}}'
             return b"".join((header.encode(), base64.b64encode(sealed), trailer.encode()))
-        if self.service == "kms":
-            raise ValueError("KMS snapshots require PERSISTENCE_KEY_FILE")
+        if self.requires_encryption:
+            raise ValueError(f"{self.service.upper()} snapshots require PERSISTENCE_KEY_FILE")
         digest = hashlib.sha256(payload).hexdigest()
         header = f'{{"version":{self.version},"sha256":"{digest}","state":'
         return b"".join((header.encode(), payload, b"}"))
@@ -208,8 +221,8 @@ class JsonSnapshot:
             # Authentication failure can mean a wrong key. Never rewrite either copy.
             state = json.loads(self._cipher.decrypt(sealed[:12], sealed[12:], self._aad))
         else:
-            if self.service == "kms":
-                raise SnapshotCorrupt("KMS snapshots must be encrypted")
+            if self.requires_encryption:
+                raise SnapshotCorrupt(f"{self.service.upper()} snapshots must be encrypted")
             state = record.get("state")
             # Alpha snapshots predate checksums.
             if (

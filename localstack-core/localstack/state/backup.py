@@ -88,12 +88,21 @@ _SNAPSHOTS = {
     "stepfunctions/state.json",
     "apigateway/state.json",
     "kms/state.json",
+    "acm/state.json",
     "route53/state.json",
     "ses/state.json",
     "scheduler/state.json",
     "cloudwatch/state.json",
     "ec2/state.json",
     "kinesis/state.json",
+    "firehose/state.json",
+    "dynamodbstreams/state.json",
+    "config/state.json",
+    "ecr/state.json",
+    "servicediscovery/state.json",
+    "appconfig/state.json",
+    "service-quotas/state.json",
+    "route53resolver/state.json",
 }
 
 
@@ -131,8 +140,11 @@ def _check_workflows(name: str, state: dict) -> None:
 
 def _lambda_archives(state: dict) -> set[tuple[str, str]]:
     archives = set()
-    for regions in state.values():
-        for functions in regions.values():
+    from localstack.services.lambda_.event_source_mapping.persistence import read_mappings
+
+    for account, regions in state.items():
+        for region, functions in regions.items():
+            read_mappings(functions, account, region)
             for function in functions.values():
                 for version in function["versions"].values():
                     for item in (version, *version.get("layers", [])):
@@ -145,6 +157,11 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
     """Reject torn snapshot pairs and invalid DynamoDB database copies."""
     # Read Lambda first to keep only the referenced keys in memory.
     archives = set()
+    vpcs = set()
+    firewall_vpcs = set()
+    tables = set()
+    streams = set()
+    kinesis_arns = set()
     for name in sorted(hashes, key=lambda key: key != "lambda/state.json"):
         digest = hashes[name]
         if name.endswith(".json.mirror") and hashes.get(name.removesuffix(".mirror")) != digest:
@@ -158,13 +175,28 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                 if name == "lambda/state.json":
                     archives = _lambda_archives(state)
                 elif name in {
+                    "acm/state.json",
+                    "config/state.json",
+                    "ecr/state.json",
                     "route53/state.json",
                     "ses/state.json",
                     "scheduler/state.json",
                     "ec2/state.json",
                 }:
                     # Reconstruct in isolation to check the serialized models without changing live state.
-                    if name == "route53/state.json":
+                    if name == "config/state.json":
+                        from moto.config.models import ConfigBackend as Backend
+
+                        from localstack.services.configservice.persistence import load_backend
+                    elif name == "ecr/state.json":
+                        from moto.ecr.models import ECRBackend as Backend
+
+                        from localstack.services.ecr.persistence import load_backend
+                    elif name == "acm/state.json":
+                        from moto.acm.models import AWSCertificateManagerBackend as Backend
+
+                        from localstack.services.acm.persistence import load_backend
+                    elif name == "route53/state.json":
                         from moto.route53.models import Route53Backend as Backend
 
                         from localstack.services.route53.persistence import load_backend
@@ -184,19 +216,66 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                     for account, regions in state.items():
                         for region, data in regions.items():
                             load_backend(Backend(region, account), data)
-                elif name in {"kms/state.json", "cloudwatch/state.json"}:
+                            if name == "ec2/state.json":
+                                vpcs.update((account, region, key) for key in data["vpcs"])
+                elif name == "service-quotas/state.json":
+                    from localstack.services.servicequotas.persistence import validate_store
+
+                    for regions in state.values():
+                        for data in regions.values():
+                            validate_store(data)
+                elif name == "appconfig/state.json":
+                    from localstack.services.appconfig.persistence import validate_store
+
+                    for regions in state.values():
+                        for data in regions.values():
+                            validate_store(data)
+                elif name == "servicediscovery/state.json":
+                    from localstack.services.servicediscovery.persistence import validate_store
+
+                    for account, regions in state.items():
+                        for region, data in regions.items():
+                            validate_store(data, account, region)
+                elif name == "route53resolver/state.json":
+                    from localstack.services.route53resolver.persistence import validate_store
+
+                    for account, regions in state.items():
+                        for region, data in regions.items():
+                            validate_store(data, account, region)
+                            firewall_vpcs.update(
+                                (account, region, link["VpcId"])
+                                for link in data["firewall_rule_group_associations"].values()
+                            )
+                elif name in {"kms/state.json", "cloudwatch/state.json", "firehose/state.json"}:
                     if name == "kms/state.json":
                         from localstack.services.kms.persistence import validate_store
+                    elif name == "firehose/state.json":
+                        from localstack.services.firehose.persistence import validate_store
                     else:
                         from localstack.services.cloudwatch.persistence import validate_store
 
                     for account, regions in state.items():
                         for region, data in regions.items():
                             validate_store(data, account, region)
+                elif name == "dynamodb/metadata.json":
+                    for account, data in state.items():
+                        for region, metadata in data.get("regions", {}).items():
+                            tables.update(
+                                (account, region, table) for table in metadata["definitions"]
+                            )
+                elif name == "dynamodbstreams/state.json":
+                    from localstack.services.dynamodbstreams.persistence import validate_state
+
+                    validate_state(state)
+                    for account, regions in state.items():
+                        for region, entries in regions.items():
+                            streams.update((account, region, table) for table in entries)
                 elif name == "kinesis/state.json":
                     from localstack.services.kinesis.persistence import validate_state
 
                     validate_state(state)
+                    for data in state.values():
+                        kinesis_arns.update(data["streams"])
                 elif name == "cloudformation/state.json":
                     _check_stacks(state)
                 elif name in {
@@ -243,6 +322,20 @@ def _validate_copy(root: Path, hashes: dict[str, str]) -> None:
                             f"SELECT account_id, region, metric_name, namespace, timestamp, dimensions, unit, storage_resolution, {columns} FROM {table} LIMIT 0"
                         )
 
+    if streams - tables:
+        raise SnapshotCorrupt("Missing DynamoDB table for stream")
+    if streams:
+        from localstack.services.dynamodbstreams.dynamodbstreams_api import get_kinesis_stream_name
+        from localstack.utils.aws.arns import kinesis_stream_arn
+
+        for account, region, table in streams:
+            if (
+                kinesis_stream_arn(get_kinesis_stream_name(table), account, region)
+                not in kinesis_arns
+            ):
+                raise SnapshotCorrupt("Missing Kinesis stream for DynamoDB table")
+    if firewall_vpcs - vpcs:
+        raise SnapshotCorrupt("Missing EC2 VPC for DNS Firewall association")
     if archives:
         raise SnapshotCorrupt("Missing Lambda deployment package in S3")
 

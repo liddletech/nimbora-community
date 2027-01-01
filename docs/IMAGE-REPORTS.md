@@ -1,8 +1,8 @@
 # Container image reports
 
-The Docker workflow scans the local image that passed its persistence
+The Docker workflow scans the same image used by the parallel persistence
 checks. It runs on pull requests and pushes to `main` and `release/*`,
-version tags starting with `v`, manual dispatch and every Monday at
+release runs that need a fresh build, manual dispatch and every Monday at
 06:17 UTC. The weekly build checks installed dependencies against current
 advisories even when source files have not changed. It rebuilds the current
 default branch. It does not scan previously published Docker Hub tags.
@@ -19,6 +19,7 @@ artifact within 30 days.
 | `packages.json` | Package type, name, version and package URL when available |
 | `sbom.cdx.json` | CycloneDX software bill of materials |
 | `trivy.sarif` | Findings for code scanning |
+| `candidate.json` | CI-only record of the Git SHA, version tag and scanned image ID |
 
 Each affected package occurrence contributes to the severity totals.
 One advisory can affect multiple packages. The fix column counts findings
@@ -28,19 +29,20 @@ The local image size is separate from compressed registry transfer size.
 
 For `main` pushes, scheduled builds and manual runs on `main`, a separate
 job uploads SARIF to GitHub code scanning. PR jobs have read-only repository
-permissions. Routine builds report all severities. [Release previews and
-tag runs](RELEASING.md) block on any critical finding, including those
-without a reported fix. Other severities remain visible for review.
+permissions. Pushes to release branches and `main` enforce the same
+critical finding and inventory checks as releases. [Release previews and
+tag runs](RELEASING.md#trusted-artifact-reuse) can reuse these verified reports
+for up to 24 hours. Critical findings block promotion even without a listed fix. Other severities remain visible for review.
 Scan, report or upload errors fail the corresponding job.
 
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4200-locally). Then run:
+[build the release image](../README.md#test-4210-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.20.0
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -55,6 +57,184 @@ Review it before sharing because it can include image configuration.
 When updating the scanner, review the [Trivy releases](https://github.com/aquasecurity/trivy/releases),
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
+
+## Compare two image scans
+
+Use the same Trivy binary and advisory databases for both images. After
+building 4.21.0, run the baseline scan first to refresh the databases.
+Keep the raw reports local.
+
+```bash
+export PATH="$PWD/target/tools:$PATH"
+docker pull liddletech/nimbora-community:4.21.0-rc.1
+LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0-rc.1 \
+  bash scripts/scan_image.sh target/security-4210-baseline
+TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE=true \
+  LOCALSTACK_IMAGE=nimbora-community:4.21.0 \
+  bash scripts/scan_image.sh target/security-4210
+python3 scripts/compare_image_scans.py \
+  target/security-4210-baseline/trivy.json target/security-4210/trivy.json
+```
+
+The comparison counts occurrences by severity, package type, package name
+and advisory ID. A version change counts as retained if the finding remains.
+A severity change moves the occurrence between rows. Review the detailed
+critical and high rows before promotion. The separate release gate still
+requires an inventory and zero critical findings.
+
+## 4.21.0 security review
+
+On January 1, 2027, the local Linux AMD64 4.21.0 build and the published
+RC.1 image had identical findings using the same Trivy databases. Both
+had 471 distinct package records, zero critical, 74 high, 189 medium,
+747 low and 28 unknown findings.
+
+Of the high findings, 71 had no listed fix. The remaining three affect
+two docutils installations and pip's bundled setuptools. The
+[dependency constraints](#4210-beta2-security-review) still apply.
+Check the report attached to the stable release for the published image.
+
+## 4.21.0-rc.1 security review
+
+On January 1, 2027, Trivy found no added or removed findings between the
+published Linux AMD64 Beta.2 image and the local RC.1 build using the same
+advisory databases. Both had 0 critical, 74 high, 189 medium, 747 low and
+28 unknown findings. Both inventories contained 471 distinct package records.
+
+Of the 74 high findings, 71 had no listed fix. The other three are the
+two docutils installations and pip's vendored setuptools described in the
+[Beta.2 review](#4210-beta2-security-review). The earlier comparison used
+a different database. The [published RC.1 report](https://github.com/liddletech/nimbora-community/releases/tag/v4.21.0-rc.1) matched these counts.
+
+## 4.21.0-beta.2 security review
+
+On December 30, 2026, the published Linux AMD64 Beta.1 image and the local
+Beta.2 build had identical findings with the same Trivy databases. Both had
+zero critical and 73 high findings. The [original Beta.1 report](https://github.com/liddletech/nimbora-community/releases/tag/v4.21.0-beta.1)
+recorded 74 high findings. Rescanning the unchanged baseline also produced
+73, so the count difference does not establish a remediation.
+
+The new summary groups high findings with listed fixes by package, installed
+version, fix and advisory. It retains the occurrence counts. The 70 other
+high findings have no listed fix in this scan.
+
+| Advisory | Occurrences | Dependency constraint |
+| --- | ---: | --- |
+| CVE-2026-144963 | 2 | The system AWS CLI 1.46.3 and application AWS CLI 1.44.49 require docutils through 0.19. Trivy lists 0.23.1. Recheck both CLI dependency ranges before upgrading. |
+| CVE-2025-47273 | 1 | pip 26.3.1 bundles setuptools 70.3.0. Trivy lists 78.1.1. Check the vendored version in the next pip release. Updating standalone setuptools leaves the bundled copy unchanged. |
+
+## 4.21.0-beta.1 local scan
+
+On December 30, 2026, the local Linux AMD64 Beta.1 and Alpha.12 images had
+identical findings with the same Trivy databases. Both had zero critical
+and 73 high findings, three with listed fixes. Beta.1 measured 1105 MiB
+and contained 471 distinct package records.
+
+## 4.21.0-alpha.12 local scan
+
+On December 29, 2026, the local Linux AMD64 Alpha.12 and Alpha.11 images had
+identical findings with the same Trivy databases. Both had zero critical
+and 73 high findings, three with listed fixes. Alpha.12 measured 1105 MiB
+and contained 471 distinct package records.
+
+## 4.21.0-alpha.11 local scan
+
+On December 29, 2026, the local Linux AMD64 Alpha.11 and Alpha.10 images had
+identical findings with the same Trivy databases. Both had zero critical
+and 73 high findings, three with listed fixes. Alpha.11 measured 1105 MiB
+and contained 471 distinct package records.
+
+## 4.21.0-alpha.10 local scan
+
+On December 29, 2026, the local Linux AMD64 Alpha.10 and Alpha.9 images had
+identical findings with the same Trivy databases. Both had zero critical
+and 73 high findings, three with listed fixes. Alpha.10 measured 1105 MiB
+and contained 471 distinct package records.
+
+## 4.21.0-alpha.9 local scan
+
+On December 29, 2026, the local Linux AMD64 Alpha.9 and Alpha.8 images had
+identical findings with the same Trivy databases. Both had zero critical
+and 73 high findings, three with listed fixes. Alpha.9 measured 1105 MiB
+and contained 471 distinct package records.
+
+## 4.21.0-alpha.8 local scan
+
+On December 29, 2026, the local Linux AMD64 Alpha.8 image and the published
+Alpha.7 image had identical findings with the same Trivy databases. Both had
+zero critical findings and 73 high findings, three with listed fixes. Alpha.8
+measured 1,105 MiB with 471 distinct package records.
+
+## 4.21.0-alpha.7 local scan
+
+The local Linux AMD64 Alpha.7 build and published Alpha.6 image had identical
+findings with the same Trivy databases. Each had zero critical findings and
+73 high findings, three with listed fixes. The Alpha.7 image measured
+1,105 MiB with 471 distinct package records.
+
+## 4.21.0-alpha.6 local scan
+
+On December 28, 2026, the local Linux AMD64 Alpha.6 build and published
+Alpha.5 image had identical findings with the same Trivy databases. Each
+had zero critical findings and 73 high findings, three with listed fixes.
+The Alpha.6 image measured 1,105 MiB with 471 distinct package records.
+
+## 4.21.0-alpha.5 local scan
+
+On December 28, 2026, the local Linux AMD64 Alpha.4 and Alpha.5 images
+had identical findings with the same Trivy databases. Both had zero critical
+findings and 73 high findings, three with listed fixes. The Alpha.5 build
+measured 1,105 MiB with 471 distinct package records.
+
+## 4.21.0-alpha.4 local scan
+
+On December 28, 2026, the local Linux AMD64 Alpha.4 image and published
+Alpha.3 image had identical Trivy findings using the same databases. Both
+had zero critical findings and 73 high findings, three with listed fixes.
+The Alpha.4 build measured 1,105 MiB with 471 distinct package records.
+
+## 4.21.0-alpha.3 local scan
+
+On December 28, 2026, the local Linux AMD64 Alpha.3 image and published
+Alpha.2 image had identical findings with the same Trivy databases. Neither
+image had critical findings. Both had 73 high findings, three with listed
+fixes. The Alpha.3 image measured 1,105 MiB with 471 distinct package records.
+
+## 4.21.0-alpha.2 local scan
+
+On December 27, 2026, the published Linux AMD64 Alpha.1 image and local
+Alpha.2 build were scanned with the same Trivy databases. Docker reported
+1,245 MiB for Alpha.1 and 1,105 MiB for Alpha.2 on the same host. These
+measurements are local image sizes, independent of registry compression.
+
+| Severity | Alpha.1 | Alpha.2 | Removed | Added |
+| --- | ---: | ---: | ---: | ---: |
+| Critical | 0 | 0 | 0 | 0 |
+| High | 118 | 73 | 45 | 0 |
+| Medium | 236 | 165 | 71 | 0 |
+| Low | 812 | 744 | 68 | 0 |
+| Unknown | 34 | 34 | 0 | 0 |
+
+The runtime no longer contains npm’s tar (21 high findings) or promzard
+(one). The other 23 removed high findings were in Git, GnuPG, Perl, the
+GnuTLS variant of libcurl and libexpat1. The build still verifies Node.js
+with GnuPG and installs Kinesis Mock using npm. These counts describe the
+runtime image only.
+
+Three remaining high findings have listed fixes. Both the system AWS CLI
+1.46.3 and application AWS CLI 1.44.49 require docutils 0.18.1 through 0.19.
+Trivy lists 0.23.1. The third finding covers setuptools 70.3.0 bundled in
+pip 26.3.1. Updating standalone setuptools leaves that copy unchanged.
+Recheck upstream constraints before upgrading. The other 70 high findings
+had no listed fix at scan time.
+
+## 4.21.0-alpha.1 local scan
+
+On December 27, 2026, the local Linux AMD64 Alpha.1 build passed the
+critical severity gate. Trivy reported zero critical, 118 high, 236 medium,
+812 low and 34 unknown findings. Of the high findings, 24 had listed fixes.
+The scan image ID matched the build. Re-scan stable 4.20.0 against the
+same advisory database when comparing dependency changes in Alpha.2.
 
 ## 4.20.0 security review
 

@@ -45,11 +45,13 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        timeout-minutes: 5
         with:
           persist-credentials: false
 
       - name: Setup BATS
         uses: actions/checkout@v7
+        timeout-minutes: 5
         with:
           repository: bats-core/bats-core
           ref: b640ec3cf2c7c9cfc9e6351479261186f76eeec8 # v1.11.1

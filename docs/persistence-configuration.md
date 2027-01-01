@@ -4,10 +4,11 @@
 
 Since 4.19.0-alpha.2, [KMS](kms-persistence.md) uses the same save strategies
 and requires both persistence and a snapshot key to retain keys.
+Starting with 4.21.0-alpha.5, [ACM](acm-persistence.md) also requires a snapshot key. The configured save strategy applies to the entire certificate bundle.
 
 ## Configure Compose
 
-Pull the [4.20.0 image](../README.md#install) first. From the
+Pull the [4.21.0 image](../README.md#install) first. From the
 repository root, copy the example once for a fresh installation.
 
 ```sh
@@ -16,7 +17,7 @@ docker compose config --images
 docker compose config --format json | jq '.services.localstack.environment | {PERSISTENCE, SNAPSHOT_SAVE_STRATEGY, SNAPSHOT_FLUSH_INTERVAL, PERSISTENCE_BACKUP_INTERVAL, PERSISTENCE_BACKUP_RETENTION}'
 ```
 
-The example enables persistence and selects `liddletech/nimbora-community:4.20.0`.
+The example enables persistence and selects `liddletech/nimbora-community:4.21.0`.
 If a file already exists, merge the values you need. Exported shell
 variables override `.env`. Keep the file local. Inspect the resolved image
 and volume before recreating an existing instance.
@@ -27,7 +28,7 @@ The defaults below apply without the example file or shell overrides.
 
 | Variable | Default | How it works |
 | --- | --- | --- |
-| `LOCALSTACK_IMAGE` | `liddletech/nimbora-community:4.20.0` | Override to test a local image. |
+| `LOCALSTACK_IMAGE` | `liddletech/nimbora-community:4.21.0` | Override to test a local image. |
 | `LOCALSTACK_VOLUME_DIR` | `./volume` | Host directory mounted at `/var/lib/localstack`. Keep it across recreations. |
 | `LOCALSTACK_DOCKER_NAME` | `nimbora-community` | Compose container name. Changing it leaves the port mappings unchanged. |
 | `DISABLE_EVENTS` | `1` | Disable built-in event reporting. Other network requests can still occur. |
@@ -61,10 +62,17 @@ These options apply to SSM, Secrets Manager, SQS and SNS, plus [IAM](iam-persist
 They cover [KMS](kms-persistence.md) with a snapshot key, [Route 53 and SES](dns-email-persistence.md),
 [Scheduler](scheduler-persistence.md), [CloudWatch alarms and history](cloudwatch-persistence.md),
 [EC2 networking](ec2-persistence.md) and [Kinesis](kinesis-persistence.md) with `KINESIS_PERSISTENCE` enabled.
+In 4.21.0, the same options cover [Firehose](firehose-persistence.md) Direct PUT
+streams with S3 destinations, [Route 53 Resolver DNS Firewall](route53resolver-persistence.md),
+[Service Quotas](servicequotas-persistence.md) local overrides, [AppConfig](appconfig-persistence.md)
+hosted configurations, [Cloud Map](servicediscovery-persistence.md) HTTP discovery,
+[ECR](ecr-persistence.md) metadata and [AWS Config](config-persistence.md) definitions.
+
 CloudWatch metric samples use a separate unencrypted SQLite file. S3 saves
 synchronously. DynamoDB Local manages its own database and normally writes
 metadata synchronously. Avoid MANUAL when relying on DynamoDB persistence.
 It uses a temporary database location and skips automatic metadata storage.
+The default [DynamoDB Streams](dynamodbstreams-persistence.md) provider also requires persistent Kinesis storage.
 
 To batch writes every five seconds and retain three hourly backups, edit
 these lines in `.env` with persistence enabled.
