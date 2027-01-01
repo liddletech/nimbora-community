@@ -1,31 +1,31 @@
 # Releasing Nimbora-Community
 
-## Preview 4.21.0-beta.2
+## Preview 4.21.0-rc.1
 
 After merging the milestone to `release/4.21.0`, wait for the post-merge checks.
 Select **Actions → Nimbora release → Run workflow**, choose `release/4.21.0`
-and enter `v4.21.0-beta.2`. Manual runs verify the build without publishing.
+and enter `v4.21.0-rc.1`. Manual runs verify the build without publishing.
 Tag the verified release-branch commit only after the preview passes. Confirm
 that `latest` and the overview still point to stable 4.20.0 after publication.
 
-For a local check, [build the image](../README.md#test-4210-beta2-locally)
+For a local check, [build the image](../README.md#test-4210-rc1-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally).
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.2
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-rc.1
 bash scripts/test_recovery.sh
 docker pull liddletech/nimbora-community:4.19.0
 SEED_IMAGE=liddletech/nimbora-community:4.19.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.20.0
 SEED_IMAGE=liddletech/nimbora-community:4.20.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.21.0-beta.1
-SEED_IMAGE=liddletech/nimbora-community:4.21.0-beta.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4210-b2
-python3 scripts/release_metadata.py v4.21.0-beta.2 --dockerfile Dockerfile --report target/security-4210-b2/trivy.json
+docker pull liddletech/nimbora-community:4.21.0-beta.2
+SEED_IMAGE=liddletech/nimbora-community:4.21.0-beta.2 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4210-rc1
+python3 scripts/release_metadata.py v4.21.0-rc.1 --dockerfile Dockerfile --report target/security-4210-rc1/trivy.json
 ```
 
 See [release checks](CONTRIBUTING.md#release-checks) for the full upgrade list and Lambda test.
-[Compare the candidate with Beta.1](IMAGE-REPORTS.md#compare-two-image-scans)
+[Compare the candidate with Beta.2](IMAGE-REPORTS.md#compare-two-image-scans)
 using the same databases before reviewing changes in advisory counts.
 
 ### Trusted artifact reuse
@@ -64,7 +64,7 @@ Each checkout has a five-minute timeout.
 
 The build exports one `release-image` artifact. Recovery, scan and upgrade workers
 verify its Docker image ID before use. Each matrix job tests one published source.
-The build runs `python3 scripts/upgrade_policy.py 4.21.0-beta.2` with the
+The build runs `python3 scripts/upgrade_policy.py 4.21.0-rc.1` with the
 candidate version to select up to three concurrent sources from the changelog.
 Check the [upgrade policy](UPGRADE-POLICY.md) and confirm that all selected
 Docker tags exist before the preview. Mark unpublished past entries as development
@@ -89,11 +89,12 @@ queue time before the first job started. The combined time sums job durations.
 | --- | ---: | ---: | ---: | ---: |
 | [Alpha.12](https://github.com/liddletech/nimbora-community/actions/runs/52638340485) | 6m 29s | 19m 01s | 4m 01s | 4m 04s |
 | [Beta.1](https://github.com/liddletech/nimbora-community/actions/runs/52875315950) | 7m 56s | 21m 14s | 5m 18s | 4m 44s |
+| [Beta.2](https://github.com/liddletech/nimbora-community/actions/runs/52891638596) | 6m 26s | 17m 18s | 2m 54s | 4m 06s |
 
-Beta.1 spent 89 seconds on three checks before starting the 199-second
-persistence test. Beta.2 overlaps that work. Compare the Beta.2 release
-branch push with these runs once GitHub completes the full matrix. Runner
-load and the longest upgrade can limit the elapsed time saved.
+Beta.2 ran recovery checks concurrently. Compared with Beta.1, recovery
+finished 2m 24s earlier and the full workflow finished 1m 30s earlier.
+The longest upgrade took 4m 01s. These are single runs with different
+prerelease sources and runner loads.
 
 The `persistence` job summary lists the elapsed span and combined runner time
 of completed jobs in the current attempt. The upgrade span includes gaps
@@ -131,7 +132,8 @@ gh api "$run/jobs?per_page=100" | jq -e --arg start "$start" '
 
 ## 4.21.0 promotion checklist
 
-- [ ] Review the service matrix, recovery instructions, security results and CI timings.
+- [x] Review the [service matrix](persistence.md#new-in-4210-rc1), [recovery instructions](persistence.md#test-upgrades-rollback-and-crash-recovery), [local security comparison](IMAGE-REPORTS.md#4210-rc1-security-review) and [CI timings](#beta2-timing-comparison).
+- [ ] Verify the hosted RC.1 report, release assets and image digest. Confirm that `latest` still points to 4.20.0.
 - [ ] Update stable defaults, release notes, Docker Hub overview and next Dependabot target.
 - [ ] Test upgrades from 4.19.0, 4.20.0 and the final 4.21.0 release candidate.
 - [ ] Verify the stable preview, merge into `main` with a merge commit and repeat verification.
@@ -206,6 +208,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.21.0-rc.1` | `4.21.0-rc.1` | `4.21.0rc1` | No |
 | `v4.21.0-beta.2` | `4.21.0-beta.2` | `4.21.0b2` | No |
 | `v4.21.0-beta.1` | `4.21.0-beta.1` | `4.21.0b1` | No |
 | `v4.21.0-alpha.12` | `4.21.0-alpha.12` | `4.21.0a12` | No |
@@ -293,13 +296,13 @@ Existing containers keep their original image until recreated.
 
    ```bash
    git fetch origin
-   git switch -c feature/4.21.0-beta.5 origin/release/4.21.0
+   git switch -c feature/4.21.0-rc.1 origin/release/4.21.0
    ```
 
 2. Open the milestone PR against `release/4.21.0`. Review CI and squash
    merge. Verify the merged commit passes the encrypted upgrade and
    rollback check before tagging it as a prerelease, such as
-   `v4.21.0-beta.2`. Repeat for any additional release candidates.
+   `v4.21.0-rc.1`. Repeat for any additional release candidates.
 3. Prepare stable metadata, release notes and the next Dependabot target on the final RC
    branch before its merge, or use the next numbered RC branch for
    final adjustments. Verify the exact stable build before promotion.

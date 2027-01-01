@@ -7,7 +7,8 @@ Persistence defaults to off.
 [Configuration](persistence-configuration.md) · [Troubleshooting](persistence-troubleshooting.md) ·
 [Architecture](persistence-architecture.md) · [Release history](../CHANGELOG.md)
 
-The 4.21.0-beta.2 preview includes [Firehose](firehose-persistence.md), [Route 53 Resolver DNS Firewall](route53resolver-persistence.md), [ACM](acm-persistence.md), [DynamoDB Streams](dynamodbstreams-persistence.md), [AWS Config](config-persistence.md), [ECR](ecr-persistence.md), [Cloud Map](servicediscovery-persistence.md), [AppConfig](appconfig-persistence.md) and [Service Quotas](servicequotas-persistence.md), bringing the total to 29 services. ACM requires a snapshot key. The table below covers the stable release.
+The [4.21.0 release candidate](#new-in-4210-rc1) adds nine services to the
+20 supported by stable 4.20.0. Use a separate volume to test the candidate.
 
 ## Persistence support
 
@@ -43,6 +44,23 @@ These four services support configurable save strategies and scheduled backups.
 | [CloudWatch](cloudwatch-persistence.md) | Metric and composite alarms, transitions and metric samples | JSON encryption covers alarms and history. Protect the SQLite metrics file separately. |
 | [EC2 networking](ec2-persistence.md) | VPCs, subnets, security groups, routes, gateways, NAT dependencies and network ACLs | JSON snapshot. Instances and standalone network interfaces are excluded. |
 | [Kinesis Data Streams](kinesis-persistence.md) | Streams, tags, shards and retained records with original sequence numbers | JSON snapshot. Temporary working files and legacy account files remain plaintext. Use fresh iterators. |
+
+### New in 4.21.0-rc.1
+
+These nine additions bring recovery coverage to **29 services**. AppConfig and
+AppConfig Data share a store and count as one service.
+
+| Service | What survives a restart | Limits and upgrade steps |
+| --- | --- | --- |
+| [Firehose](firehose-persistence.md) | Direct PUT stream settings, destination ID and tags | One S3 or Extended S3 destination. In-flight records are excluded. |
+| [Route 53 Resolver](route53resolver-persistence.md) | DNS Firewall configuration and VPC associations | Configuration only. DNS filtering is not enforced. |
+| [Certificate Manager](acm-persistence.md) | Certificate bundles, private keys, ARNs and tags | Set `PERSISTENCE_KEY_FILE` before creating certificates. Without it, new certificates are memory-only. |
+| [DynamoDB Streams](dynamodbstreams-persistence.md) | Stream identity, shard mappings and retained records | The default provider requires persistent Kinesis and disk-backed DynamoDB. [Check existing mappings before shutdown](dynamodbstreams-persistence.md#upgrading-from-versions-before-4210-alpha7). |
+| [AWS Config](config-persistence.md) | Recorders, status, delivery channels and managed rule definitions | [Export older definitions before shutdown](config-persistence.md#upgrades-and-backups). |
+| [Private ECR](ecr-persistence.md) | Repository settings, policies, tags and image manifests | No layer storage, Docker login, push or pull. |
+| [Cloud Map](servicediscovery-persistence.md) | HTTP namespaces, services, instances, tags and custom health | HTTP discovery only. |
+| [AppConfig](appconfig-persistence.md) | Applications, environments, hosted freeform versions and deployments | Start a new AppConfig Data session after restart. |
+| [Service Quotas](servicequotas-persistence.md) | Regional quota overrides for VPC, EC2 and Lambda | Overrides change query responses only. |
 
 **Use ON_REQUEST for immediate saves.** MANUAL disables automatic
 DynamoDB metadata persistence. Backups include only data already on disk.
@@ -385,23 +403,23 @@ loads correctly and uses temporary files and a disposable key for encryption.
 
 ## Test upgrades, rollback and crash recovery
 
-Run from the repository root after [building the image](../README.md#test-4210-beta2-locally).
+Run from the repository root after [building the image](../README.md#test-4210-rc1-locally).
 The disabled check creates resources in Scheduler, CloudWatch, EC2, Kinesis,
 Firehose, Route 53 Resolver, ACM, DynamoDB Streams and AWS Config, recreates the container with the same disposable volume and
 verifies that the resources are gone. The next check enables persistence.
 
 ```sh
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.2
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-rc.1
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```
 
-For Beta.2, the required encrypted sources seed 16 services on 4.19.0,
-20 on 4.20.0 and 29 on 4.21.0-beta.1. Use the
+For RC.1, the required encrypted sources seed 16 services on 4.19.0,
+20 on 4.20.0 and 29 on 4.21.0-beta.2. Use the
 [historical workflow](UPGRADE-POLICY.md#optional-historical-checks) for other pairs.
 
 ```sh
-for version in 4.19.0 4.20.0 4.21.0-beta.1; do
+for version in 4.19.0 4.20.0 4.21.0-beta.2; do
   docker pull "liddletech/nimbora-community:$version"
   SEED_IMAGE="liddletech/nimbora-community:$version" SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 done
@@ -425,7 +443,7 @@ The rollback count reflects the source version.
 
 The script uses disposable Docker volumes and publishes no ports. It tests
 encrypted snapshot migration, scheduled backup rotation, restore and mirror
-recovery for 29 services on 4.21.0-beta.2. The plaintext test starts with six services. Each path adds any remaining
+recovery for 29 services on 4.21.0-rc.1. The plaintext test starts with six services. Each path adds any remaining
 services after upgrade and checks the original data again after rollback. The [stack and log checks](stack-and-log-persistence.md)
 verify restored references and deletion. The test also checks independent KMS aliases,
 SSM parameters, SES templates and schedules with matching names in two accounts and two

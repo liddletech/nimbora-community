@@ -87,6 +87,16 @@ Starting with 4.21, review the [upgrade policy](https://github.com/liddletech/ni
 before changing minor versions. Move historical prereleases to their matching
 stable release first. Keep the original volume for rollback.
 
+## Testing 4.21.0 release candidates
+
+Use a separate volume and a versioned prerelease tag for the
+[29-service preview](https://github.com/liddletech/nimbora-community/blob/release/4.21.0/docs/persistence.md#new-in-4210-rc1).
+It adds Firehose, Route 53 Resolver DNS Firewall, ACM, DynamoDB Streams,
+AWS Config, private ECR, Cloud Map, AppConfig and Service Quotas.
+ACM needs a snapshot key. ECR stores metadata and manifests only.
+Before stopping an older container, review the migration steps for
+AWS Config and DynamoDB Streams in the preview guide.
+
 ## Choose a tag
 
 - `latest` follows the current stable release. Pull it before starting a new
