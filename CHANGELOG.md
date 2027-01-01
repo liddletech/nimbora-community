@@ -4,9 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
-**Unreleased CI maintenance** — The [upgrade policy](docs/UPGRADE-POLICY.md)
-covers two earlier stable minor series and the preceding development build.
-Historical comparisons are available separately. No image version change.
+## 4.21.0-rc.1
+
+- Freeze the [29-service persistence scope](docs/persistence.md#new-in-4210-rc1) and document migration limits before stable promotion.
+- Verify encrypted upgrades and rollback from 4.19.0, 4.20.0 and 4.21.0-beta.2 under the [upgrade policy](docs/UPGRADE-POLICY.md).
+- Record [CI timings](docs/RELEASING.md#beta2-timing-comparison) and review the [image reports](docs/IMAGE-REPORTS.md).
 
 ## 4.21.0-beta.2
 

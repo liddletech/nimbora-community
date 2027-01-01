@@ -68,23 +68,21 @@ Run `docker compose config --images` and confirm it prints
 
 To build the stable image from a separate `v4.20.0` checkout, run
 `docker build -t nimbora-community:4.20.0 .` there. For this development
-branch, use the Beta.2 commands below.
+branch, use the RC.1 commands below.
 
-### Test 4.21.0-beta.2 locally
+### Test 4.21.0-rc.1 locally
 
-Beta.2 runs the 29-service recovery suite alongside runtime, persistence-disabled and DynamoDB Streams checks. It verifies a restored CloudFormation queue export and fresh Firehose delivery to S3. The separate [Lambda test](docs/lambda-persistence.md#verify-a-restart) requires a trusted Docker host.
+RC.1 freezes [persistence coverage at 29 services](docs/persistence.md#new-in-4210-rc1).
+The nine additions are Firehose, Route 53 Resolver DNS Firewall, Certificate Manager,
+DynamoDB Streams, AWS Config, private ECR, Cloud Map, AppConfig and Service Quotas.
 
-Alpha.12 adds [Service Quotas](docs/servicequotas-persistence.md) reads and local overrides for VPC, EC2 and Lambda, bringing persistence coverage to 29 services. Overrides affect quota queries only.
+Use a separate volume for RC.1. Configure a [snapshot key](docs/acm-persistence.md)
+before creating certificates. ECR persists repository metadata and manifests.
+Docker login, push and pull are outside this release.
 
-Alpha.11 adds [AWS AppConfig](docs/appconfig-persistence.md) hosted configurations and immediate deployments. Start a new AppConfig Data session after a restart.
-
-Alpha.10 adds [AWS Cloud Map](docs/servicediscovery-persistence.md) HTTP namespaces, service discovery, custom health and tags.
-
-Alpha.9 adds [private ECR repositories](docs/ecr-persistence.md), policies, tags and image manifests. Docker login, push and pull are outside this release.
-
-Alpha.8 restores [AWS Config](docs/config-persistence.md) recorders, delivery channels and rules. [Export existing Config definitions](docs/config-persistence.md#upgrades-and-backups) before stopping an older container.
-
-**Upgrading from an earlier version?** The default provider cannot reconstruct lost DynamoDB Streams mappings. Follow the [stream upgrade steps](docs/dynamodbstreams-persistence.md#upgrading-from-versions-before-4210-alpha7) before stopping your container.
+Before stopping an older container, [export existing Config definitions](docs/config-persistence.md#upgrades-and-backups)
+and [check DynamoDB Streams mappings](docs/dynamodbstreams-persistence.md#upgrading-from-versions-before-4210-alpha7).
+The default provider cannot reconstruct lost mappings.
 
 The image includes Node.js and Kinesis Mock. Build tools such as npm, npx,
 Git and GnuPG are absent at runtime. Review [custom Kinesis versions](docs/kinesis-persistence.md#custom-node-runtime)
@@ -95,16 +93,18 @@ Build from the repository root to run the [29-service recovery checks](docs/pers
 These tests use disposable volumes and a temporary encryption key.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-beta.2
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0-rc.1
 docker build -t "$LOCALSTACK_IMAGE" .
 bash scripts/test_recovery.sh
 ```
+
+On a trusted Docker host, also run the [Lambda delivery test](docs/lambda-persistence.md#verify-a-restart). It mounts the Docker socket.
 
 The [release checks](docs/CONTRIBUTING.md#release-checks) cover stable 4.19.0,
 stable 4.20.0 and the preceding 4.21.0 prerelease. Unset `LOCALSTACK_IMAGE` before using
 the published image in Compose.
 
-Check the runtime version (`4.21.0b2` for Beta.2, `4.20.0` for stable) at `/_localstack/health` and distribution details at `/_localstack/info`.
+Check the runtime version (`4.21.0rc1` for RC.1, `4.20.0` for stable) at `/_localstack/health` and distribution details at `/_localstack/info`.
 The Compose service remains `localstack`. Set `LOCALSTACK_DOCKER_NAME=localstack-main`
 if scripts depend on the previous container name. See the [release checks](docs/CONTRIBUTING.md#release-checks) and [release preview](docs/RELEASING.md).
 

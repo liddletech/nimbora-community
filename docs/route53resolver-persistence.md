@@ -27,7 +27,7 @@ before removing their domain lists or group.
 
 ## Verify recovery
 
-[Build Beta.2](../README.md#test-4210-beta2-locally) and run
+[Build RC.1](../README.md#test-4210-rc1-locally) and run
 `bash scripts/test_persistence.sh`. The test associates a rule group with
 a CloudFormation VPC and restores an encrypted backup. It then removes a
 domain, updates the priorities and tags, and verifies those changes after
