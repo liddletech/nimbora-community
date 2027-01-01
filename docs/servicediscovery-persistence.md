@@ -68,11 +68,11 @@ Strict backup verification checks namespace references, instance attributes,
 health values and revision counters. Keep the original volume when rolling back
 to an image without Cloud Map support.
 
-[Build RC.1](../README.md#test-4210-rc1-locally) and run the checks on
+[Build 4.21.0](../README.md#test-4210-locally) and run the checks on
 disposable volumes from the repository root.
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0
 bash scripts/test_persistence_disabled.sh
 bash scripts/test_persistence.sh
 ```

@@ -1,6 +1,6 @@
 # Lambda persistence
 
-Use the [4.20.0 image](../README.md#install) with
+Use the [4.21.0 image](../README.md#install) with
 `PERSISTENCE=1` and the same volume each time. If you restrict services,
 enable Lambda, S3 and IAM. Keep STS and Logs available for invocation.
 Use synthetic data and a trusted Docker daemon.
@@ -23,10 +23,10 @@ volumes since queued messages can trigger code before any Lambda API call.
 
 ## Verify a restart
 
-From the repository root, [build RC.1](../README.md#test-4210-rc1-locally) and run
+From the repository root, [build 4.21.0](../README.md#test-4210-locally) and run
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0-rc.1
+export LOCALSTACK_IMAGE=nimbora-community:4.21.0
 bash scripts/test_lambda_persistence.sh
 ```
 
@@ -65,8 +65,8 @@ It downloads the restored ZIP through the local gateway without executing it.
 - ZIP packages, including copies of deployments supplied through S3, live
   in the internal S3 bucket for the region. Keep the whole state volume
   together. Restoring only the Lambda JSON leaves references without code.
-- Alpha.6 starts runtime preparation at startup when a Lambda snapshot exists.
-  Stable 4.20.0 starts preparation on the first Lambda request.
+- Version 4.21.0 starts runtime preparation at startup when a Lambda snapshot exists.
+  Version 4.20.0 starts preparation on the first Lambda request.
   Wait for the function and its published versions to become active before
   invoking them. A restart can change revision IDs. Read the current revision
   before a conditional update.
@@ -92,4 +92,4 @@ excluded. Attached layer references are kept, but the standalone layer
 catalog, function URLs, non-SQS event source mappings, signing configurations,
 provisioned concurrency, running containers and pending invocations are
 outside this milestone. [CloudWatch log history](stack-and-log-persistence.md)
-persists separately in 4.20.0.
+persists separately.

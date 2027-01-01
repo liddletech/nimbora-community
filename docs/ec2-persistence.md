@@ -2,7 +2,7 @@
 
 Starting in 4.20.0, set `PERSISTENCE=1` and reuse the same
 `/var/lib/localstack` volume. If you set `SERVICES`, include `ec2`.
-Use the [4.20.0 image](../README.md#install).
+Use the [4.21.0 image](../README.md#install).
 
 ## What survives
 
@@ -51,7 +51,7 @@ Use a pre-upgrade backup for rollback.
 
 ## Local checks
 
-After [building the image](../README.md#test-4200-locally), run
+After [building the image](../README.md#test-4210-locally), run
 `bash scripts/test_persistence.sh`. The disposable test creates a network
 stack, enables DNS hostnames through the EC2 API, authorizes an ingress
 rule between groups and revokes default egress. It checks restored IDs and

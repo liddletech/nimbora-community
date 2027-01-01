@@ -25,10 +25,10 @@ Confirm the stable image and release assets before publishing prereleases.
 | `feature/4.21.0-beta.5` | `release/4.21.0` | Beta.2 parallel recovery checks and security review |
 | `feature/4.21.0-rc.1` | `release/4.21.0` | Release candidate |
 | `feature/4.21.0-rc.2` | `release/4.21.0` | Stable preparation |
-| `dependabot/...` | `release/4.21.0` | Routine dependency PRs from Dependabot |
+| `dependabot/...` | `release/4.22.0` | Routine dependency PRs from Dependabot |
 | `release/4.21.0` | `main` | Stable promotion |
-| `hotfix/4.20.1` | `main` | Urgent stable fix |
-| `main` | `release/4.21.0` | Sync a stable fix into development |
+| `hotfix/4.21.1` | `main` | Urgent stable fix |
+| `main` | `release/4.22.0` | Sync a stable fix into development |
 
 Branch versions must match for milestone PRs. Milestone numbers start at 1.
 Forks may submit milestone branches. Stable promotions, hotfixes, syncs and
@@ -43,7 +43,7 @@ to verify the new target before merging.
 
 ## Stable handoff
 
-Both Dependabot entries target `release/4.21.0`. See the [roadmap](../ROADMAP.md) for all milestones. Keep `main`
+Both Dependabot entries target `release/4.22.0`. Create this branch from the verified stable `v4.21.0` commit after publication. See the [roadmap](../ROADMAP.md) for all milestones. Keep `main`
 as the default branch. Follow the [promotion checklist](RELEASING.md#4210-promotion-checklist)
 once the release candidate has passed verification.
 
