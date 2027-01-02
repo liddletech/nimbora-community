@@ -1,5 +1,90 @@
 # Nimbora-Community roadmap
 
+## 4.22.0 — Security remediation and release tracking
+
+Start from [4.21.0](https://github.com/liddletech/nimbora-community/releases/tag/v4.21.0)
+on `release/4.22.0`. The goal is to resolve **all 74 high-severity findings**,
+including the three with dependency constraints, and keep critical findings
+at zero. Preserve all 29 persistent services and the existing AMD64 runtime.
+Track [multi-architecture support](#multi-architecture-support--4220) separately
+so an ARM64 build cannot hide an AMD64 regression.
+
+| Milestone | Work | Acceptance check |
+| --- | --- | --- |
+| Alpha.1 | Set up the [shared GitHub Project](#release-tracking) and reproduce the [security inventory](#4210-security-inventory). | Link the repository, assign each finding to a work item and record the baseline image digest, scanner and database versions. |
+| Alpha.2 | Resolve both AWS CLI docutils findings and pip’s bundled setuptools finding. | Verify both Python environments, CLI commands and package installation paths. Confirm all three affected copies are fixed or absent. |
+| Alpha.3 | Address util-linux and Kerberos packages first, covering 48 occurrences. | Compare supported base images and vendor updates. Validate startup, file ownership, volume mounts and TLS. |
+| Alpha.4 | Address the remaining 23 Debian occurrences, including SQLite, curl and the deferred Perl fix. | Verify each package family against the inventory. Test database recovery, downloads, DNS and offline startup. |
+| Beta.1 | Add CI regression checks and validate [AMD64 and ARM64](#multi-architecture-support--4220) separately. | Publish a package inventory, SBOM and findings per image. Fail on new high or critical findings and report unresolved baseline items. |
+| Beta.2 | Run the full recovery and upgrade matrix and repeat scans with current advisories. | Verify all 29 services, Lambda delivery, both DynamoDB Streams providers and encrypted rollback from 4.20.0, 4.21.0 and the preceding prerelease. Compare CI timings with 4.21.0. |
+| RC.1 | Freeze scope, review outstanding findings and update release documentation. | Require evidence for all 74 resolutions and zero high or critical findings on each shipping image. Keep unresolved items open and flag release blockers. |
+| Stable | Promote the verified commit through `main` and publish `v4.22.0`. | Verify release assets, image digests, `latest` and the Docker Hub overview. Close the release milestone and prepare the next version in the same project. |
+
+### Release tracking
+
+The [public 4.22.0 milestone](https://github.com/liddletech/nimbora-community/milestone/1)
+groups this release’s issues. The private [Nimbora-Community Releases project](https://github.com/orgs/liddletech/projects/1)
+links to the repository and tracks work across versions. Set stage, area,
+priority and assignee on each item and link implementing PRs.
+
+Start with [baseline verification](https://github.com/liddletech/nimbora-community/issues/59).
+In addition to the package issues below, track [CI checks](https://github.com/liddletech/nimbora-community/issues/73),
+[native images](https://github.com/liddletech/nimbora-community/issues/74),
+[recovery](https://github.com/liddletech/nimbora-community/issues/75),
+[release readiness](https://github.com/liddletech/nimbora-community/issues/76)
+and [stable promotion](https://github.com/liddletech/nimbora-community/issues/77).
+
+- [x] Create a board grouped by status with Backlog, Ready, In progress, In review, Blocked and Done.
+- [x] Save views for the current release, security remediation, release blockers, future backlog and completed releases.
+- [x] Seed 4.22.0 with the 13 package families below, CI checks, architecture validation, persistence regression and release preparation. Track the two docutils locations individually.
+- [ ] For each security item, record affected CVEs and versions, the owner, planned fix, upstream status, next review date and links to before/after reports.
+- [ ] At each stable release, retain completed history and move only explicitly deferred work to the next milestone. Reuse the same fields and views.
+
+### 4.21.0 security inventory
+
+See the [reproduction steps](docs/IMAGE-REPORTS.md#reproduce-the-4210-baseline) and [Alpha.1 results](docs/IMAGE-REPORTS.md#4220-alpha1-baseline-results).
+
+The [published 4.21.0 reports](https://github.com/liddletech/nimbora-community/releases/tag/v4.21.0)
+contain **25 distinct CVEs across 30 package names**. Counts below include each
+affected package occurrence. The published Linux AMD64 digest is
+`sha256:91f13ec3bc81882c9183076d5bf2ed0b144892bcf93697872348ace3a2b7526d`.
+
+| Source package | High occurrences | Advisory IDs |
+| --- | ---: | --- |
+| [`util-linux`](https://github.com/liddletech/nimbora-community/issues/60) | 36 | CVE-2026-76642, CVE-2026-78408, CVE-2026-78409, CVE-2026-78410 |
+| [`krb5`](https://github.com/liddletech/nimbora-community/issues/61) | 12 | CVE-2026-137717, CVE-2026-144713, CVE-2026-144715 |
+| [`sqlite3`](https://github.com/liddletech/nimbora-community/issues/62) | 7 | CVE-2026-119373, CVE-2026-119374, CVE-2026-119379, CVE-2026-119586, CVE-2026-154739, CVE-2026-154740, CVE-2026-159452 |
+| [`curl`](https://github.com/liddletech/nimbora-community/issues/63) | 4 | CVE-2026-12064, CVE-2026-8458 |
+| [`ncurses`](https://github.com/liddletech/nimbora-community/issues/64) | 4 | CVE-2025-69720 |
+| [`glibc`](https://github.com/liddletech/nimbora-community/issues/65) | 2 | CVE-2026-146838 |
+| [`systemd`](https://github.com/liddletech/nimbora-community/issues/66) | 2 | CVE-2026-16742 |
+| [`docutils`](https://github.com/liddletech/nimbora-community/issues/67) | 2 | CVE-2026-144963 |
+| [`dpkg`](https://github.com/liddletech/nimbora-community/issues/68) | 1 | CVE-2026-91094 |
+| [`acl`](https://github.com/liddletech/nimbora-community/issues/69) | 1 | CVE-2026-54369 |
+| [`nss`](https://github.com/liddletech/nimbora-community/issues/70) | 1 | CVE-2026-149235 |
+| [`perl`](https://github.com/liddletech/nimbora-community/issues/71) | 1 | CVE-2026-9538 |
+| [`setuptools`](https://github.com/liddletech/nimbora-community/issues/72) | 1 | CVE-2025-47273 |
+
+**Three occurrences have listed fixes.** The system and application AWS CLI
+installations both require docutils through 0.19. Evaluate compatible CLI
+releases or a supported packaging change that removes the vulnerable copies.
+Verify `aws`, `awslocal`, CLI help and both environments with `pip check`.
+The scan lists docutils 0.23.1 and setuptools 78.1.1 as fixes. Inspect pip’s
+vendored dependency after upgrading pip. Updating standalone setuptools
+leaves the affected bundled copy in place.
+
+**The other 71 occurrences have no listed fix in the baseline.** The report
+marks 70 affected and one deferred (`perl-base`). Recheck vendor advisories,
+test patched packages or a supported base-image change and remove unused
+runtime packages only after dependency and functional checks. Keep any
+unavailable fixes visible as blockers with an owner and review date.
+
+**Evidence for closure.** [Compare scans](docs/IMAGE-REPORTS.md#compare-two-image-scans)
+of the original and candidate images with the same scanner and advisory
+databases. Match package, advisory and installation location to verify
+each resolution. Track new advisories separately. Suppressions, severity
+changes and missing scanner coverage do not count as fixes.
+
 ## 4.21.0 — Service expansion, security and performance
 
 Version 4.21.0 targets Linux AMD64 and supports **29 persistent services**,

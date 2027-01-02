@@ -4,6 +4,12 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.22.0-alpha.1
+
+- Reproduce the [4.21.0 security baseline](docs/IMAGE-REPORTS.md#reproduce-the-4210-baseline) from the published image digest and checksum-verified SARIF report.
+- Map 74 high-severity occurrences to 13 [remediation issues](ROADMAP.md#4210-security-inventory) and record advisory changes separately. This milestone establishes the baseline for future fixes.
+- Test encrypted upgrades and rollback from 4.20.0 and 4.21.0.
+
 ## 4.21.0
 
 Persistence now covers [29 services](docs/persistence.md#persistence-support).
