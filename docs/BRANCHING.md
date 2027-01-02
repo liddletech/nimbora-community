@@ -1,11 +1,12 @@
 # Branching for Nimbora-Community
 
 Keep `main` at the latest stable release and integrate each milestone on
-one active release branch. The 4.21.0 branch starts at `v4.20.0`.
+one active release branch. The 4.22.0 branch starts at `v4.21.0`.
 Confirm the stable image and release assets before publishing prereleases.
 
 | Source example | Target | Purpose |
 | --- | --- | --- |
+| `feature/4.22.0-alpha.1` | `release/4.22.0` | Security baseline and release tracking |
 | `feature/4.21.0-alpha.1` | `release/4.21.0` | Parallel verification |
 | `feature/4.21.0-alpha.2` | `release/4.21.0` | Dependency remediation |
 | `feature/4.21.0-alpha.3` | `release/4.21.0` | Firehose persistence |
@@ -43,7 +44,7 @@ to verify the new target before merging.
 
 ## Stable handoff
 
-Both Dependabot entries target `release/4.22.0`. Create this branch from the verified stable `v4.21.0` commit after publication. See the [roadmap](../ROADMAP.md) for all milestones. Keep `main`
+Both Dependabot entries target `release/4.22.0`. This branch was created from the verified stable `v4.21.0` commit. See the [roadmap](../ROADMAP.md) for all milestones. Keep `main`
 as the default branch. Follow the [promotion checklist](RELEASING.md#4210-promotion-checklist)
 once the release candidate has passed verification.
 

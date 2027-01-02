@@ -38,11 +38,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4210-locally). Then run:
+[build the release image](../README.md#test-4220-alpha1-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0
+export LOCALSTACK_IMAGE=nimbora-community:4.22.0-alpha.1
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -58,22 +58,46 @@ When updating the scanner, review the [Trivy releases](https://github.com/aquase
 update the version and Linux archive digest together in `scripts/install_trivy.sh`,
 then validate the [report conversions](https://trivy.dev/latest/docs/configuration/reporting/).
 
-## Compare two image scans
+## Reproduce the 4.21.0 baseline
 
-Use the same Trivy binary and advisory databases for both images. After
-building 4.21.0, run the baseline scan first to refresh the databases.
-Keep the raw reports local.
+From the repository root, use the [pinned scanner](#reproduce-locally),
+Python 3.10 or newer and Docker with access to Docker Hub. This check also
+downloads the public [4.21.0 release SARIF](https://github.com/liddletech/nimbora-community/releases/tag/v4.21.0).
 
 ```bash
 export PATH="$PWD/target/tools:$PATH"
-docker pull liddletech/nimbora-community:4.21.0-rc.1
-LOCALSTACK_IMAGE=liddletech/nimbora-community:4.21.0-rc.1 \
-  bash scripts/scan_image.sh target/security-4210-baseline
+bash scripts/verify_security_baseline.sh
+```
+
+The script pulls the Linux AMD64 image by its [published digest](../ROADMAP.md#4210-security-inventory)
+and checks the release SARIF against SHA-256
+`19f2f5fc101d5c314e7ebf355f051579a49d2902167b93398cebfe8eafb5734d`.
+It writes evidence under the ignored `target/security-4210-published/` directory.
+Preserve the directory before rerunning if you need a historical copy.
+
+- `image.txt` records the registry digest, platform and local Docker ID.
+- `scanner.json` records Trivy and its vulnerability and Java database versions and update timestamps.
+- `published.sarif` is the original report. `trivy.sarif`, `packages.json`, `sbom.cdx.json` and `trivy.json` come from the rescan.
+- `baseline.json` maps each published high or critical occurrence to a remediation issue. It compares severity, advisory, package, installed version and SARIF location, retaining duplicate installations.
+
+Review `only_in_rescan` and `only_in_release` separately. The image is immutable,
+so changes between these reports can reflect scanner or advisory drift.
+They do not demonstrate remediation. The check fails for a bad release checksum,
+a mismatched image ID, a missing package family or inconsistent roadmap counts.
+
+## Compare two image scans
+
+After [building Alpha.1](../README.md#test-4220-alpha1-locally), run the
+baseline command above first. Use the same Trivy binary and databases for
+the candidate. Run scans sequentially because Trivy locks its local cache.
+
+```bash
+export PATH="$PWD/target/tools:$PATH"
 TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE=true \
-  LOCALSTACK_IMAGE=nimbora-community:4.21.0 \
-  bash scripts/scan_image.sh target/security-4210
+  LOCALSTACK_IMAGE=nimbora-community:4.22.0-alpha.1 \
+  bash scripts/scan_image.sh target/security-4220-a1
 python3 scripts/compare_image_scans.py \
-  target/security-4210-baseline/trivy.json target/security-4210/trivy.json
+  target/security-4210-published/trivy.json target/security-4220-a1/trivy.json
 ```
 
 The comparison counts occurrences by severity, package type, package name
@@ -81,6 +105,19 @@ and advisory ID. A version change counts as retained if the finding remains.
 A severity change moves the occurrence between rows. Review the detailed
 critical and high rows before promotion. The separate release gate still
 requires an inventory and zero critical findings.
+
+## 4.22.0-alpha.1 baseline results
+
+On January 1, 2027, Trivy 0.77.0 used vulnerability DB schema 2 (updated
+December 31, 2026 at 07:08:14 UTC) and Java DB schema 1 (updated December
+31 at 01:04:18 UTC). The rescan reproduced all 74 high occurrences across
+25 CVEs and 30 package names. Both docutils installations were counted.
+The [13 remediation issues](../ROADMAP.md#4210-security-inventory) cover every occurrence.
+
+The 4.21.0 rescan and local Alpha.1 build both had 0 critical, 74 high,
+189 medium, 747 low and 28 unknown findings. No findings were added or
+removed in the same-database comparison. Three high occurrences have listed
+fixes subject to the [documented dependency constraints](#4210-beta2-security-review).
 
 ## 4.21.0 security review
 

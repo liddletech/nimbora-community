@@ -1,35 +1,30 @@
 # Releasing Nimbora-Community
 
-## Preview 4.21.0
+## Preview 4.22.0-alpha.1
 
-Merge stable preparation into `release/4.21.0` and wait for the post-merge
-checks. Select **Actions → Nimbora release → Run workflow**, choose
-`release/4.21.0` and enter `v4.21.0`. Manual runs verify without publishing.
+After the post-merge workflows pass, select **Actions → Nimbora release →
+Run workflow** on `release/4.22.0` and enter `v4.22.0-alpha.1`.
+A manual preview verifies without publishing. Tag only the verified release
+branch commit. Confirm that `latest` and the overview stay on 4.21.0.
 
-After the preview passes, merge the release branch into `main` with a merge
-commit. Wait for the checks and repeat the preview on `main`. Tag only the
-verified main commit. After approval, verify that `4.21.0` and `latest` share
-a digest and that the Docker Hub overview recommends 4.21.0.
-
-For a local check, [build the image](../README.md#test-4210-locally)
+For a local check, [build the image](../README.md#test-4220-alpha1-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally).
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.21.0
+export LOCALSTACK_IMAGE=nimbora-community:4.22.0-alpha.1
 bash scripts/test_recovery.sh
-docker pull liddletech/nimbora-community:4.19.0
-SEED_IMAGE=liddletech/nimbora-community:4.19.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 docker pull liddletech/nimbora-community:4.20.0
 SEED_IMAGE=liddletech/nimbora-community:4.20.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-docker pull liddletech/nimbora-community:4.21.0-rc.1
-SEED_IMAGE=liddletech/nimbora-community:4.21.0-rc.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
-PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh target/security-4210
-python3 scripts/release_metadata.py v4.21.0 --dockerfile Dockerfile --report target/security-4210/trivy.json
+docker pull liddletech/nimbora-community:4.21.0
+SEED_IMAGE=liddletech/nimbora-community:4.21.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+export PATH="$PWD/target/tools:$PATH"
+bash scripts/verify_security_baseline.sh
+TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE=true bash scripts/scan_image.sh target/security-4220-a1
+python3 scripts/release_metadata.py v4.22.0-alpha.1 --dockerfile Dockerfile --report target/security-4220-a1/trivy.json
 ```
 
-See [release checks](CONTRIBUTING.md#release-checks) for the full upgrade list and Lambda test.
-[Compare the candidate with RC.1](IMAGE-REPORTS.md#compare-two-image-scans)
-using the same databases before reviewing changes in advisory counts.
+See [release checks](CONTRIBUTING.md#release-checks) for the trusted Lambda
+test and [compare the scans](IMAGE-REPORTS.md#compare-two-image-scans).
 
 ### Trusted artifact reuse
 
@@ -67,7 +62,7 @@ Each checkout has a five-minute timeout.
 
 The build exports one `release-image` artifact. Recovery, scan and upgrade workers
 verify its Docker image ID before use. Each matrix job tests one published source.
-The build runs `python3 scripts/upgrade_policy.py 4.21.0` with the
+The build runs `python3 scripts/upgrade_policy.py 4.22.0-alpha.1` with the
 candidate version to select up to three concurrent sources from the changelog.
 Check the [upgrade policy](UPGRADE-POLICY.md) and confirm that all selected
 Docker tags exist before the preview. Mark unpublished past entries as development
@@ -140,8 +135,8 @@ gh api "$run/jobs?per_page=100" | jq -e --arg start "$start" '
 - [x] Verified the [RC.1 release assets](https://github.com/liddletech/nimbora-community/releases/tag/v4.21.0-rc.1) and image digest. At RC.1 publication, `latest` still pointed to 4.20.0.
 - [x] Update stable defaults, release notes, Docker Hub overview and next Dependabot target.
 - [x] Verified local encrypted upgrades and rollback from 4.19.0, 4.20.0 and 4.21.0-rc.1.
-- [ ] Verify the stable preview, merge into `main` with a merge commit and repeat verification.
-- [ ] Tag the verified commit. Check assets, matching stable and `latest` digests and the live overview.
+- [x] Verified the stable preview, [merged into main](https://github.com/liddletech/nimbora-community/pull/58) and repeated verification.
+- [x] Verified the [stable release](https://github.com/liddletech/nimbora-community/releases/tag/v4.21.0), assets, matching stable and `latest` digests and the live overview.
 
 ## Configure publishing before pushing a tag
 
@@ -212,6 +207,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.22.0-alpha.1` | `4.22.0-alpha.1` | `4.22.0a1` | No |
 | `v4.21.0` | `4.21.0` | `4.21.0` | Yes |
 | `v4.21.0-rc.1` | `4.21.0-rc.1` | `4.21.0rc1` | No |
 | `v4.21.0-beta.2` | `4.21.0-beta.2` | `4.21.0b2` | No |
@@ -301,13 +297,13 @@ Existing containers keep their original image until recreated.
 
    ```bash
    git fetch origin
-   git switch -c feature/4.21.0-rc.1 origin/release/4.21.0
+   git switch -c feature/4.22.0-alpha.1 origin/release/4.22.0
    ```
 
-2. Open the milestone PR against `release/4.21.0`. Review CI and squash
+2. Open the milestone PR against `release/4.22.0`. Review CI and squash
    merge. Verify the merged commit passes the encrypted upgrade and
    rollback check before tagging it as a prerelease, such as
-   `v4.21.0-rc.1`. Repeat for any additional release candidates.
+   `v4.22.0-alpha.1`. Repeat for any additional release candidates.
 3. Prepare stable metadata, release notes and the next Dependabot target on the final RC
    branch before its merge, or use the next numbered RC branch for
    final adjustments. Verify the exact stable build before promotion.

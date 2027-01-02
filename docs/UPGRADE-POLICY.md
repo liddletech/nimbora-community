@@ -31,7 +31,7 @@ Export in-memory resources before stopping the old container. Review the
 CI also checks the most recent earlier prerelease of the exact target
 version, when one exists. This exercises services introduced during the
 current development cycle. For example, RC.1 checks Beta.2 and stable
-4.21.0 checks RC.1. The first alpha has only the two stable sources. This
+4.21.0 checks RC.1. The first alpha has only the two stable sources. For 4.22.0-alpha.1 these are 4.20.0 and 4.21.0. This
 extra check does not extend the stable support window.
 
 ## Protect your data

@@ -67,7 +67,25 @@ LOCALSTACK_VOLUME_DIR=./volume
 Run `docker compose config --images` and confirm it prints
 `liddletech/nimbora-community:4.21.0`. Exported shell variables override values in `.env`.
 
+### Test 4.22.0-alpha.1 locally
+
+Alpha.1 establishes the [security baseline](docs/IMAGE-REPORTS.md#reproduce-the-4210-baseline)
+for the [4.22.0 milestone](https://github.com/liddletech/nimbora-community/milestone/1).
+The published 4.21.0 image remains the stable Compose default. Use a separate
+volume for prereleases. From this branch, run the following in a subshell.
+
+```bash
+(
+  set -e
+  export LOCALSTACK_IMAGE=nimbora-community:4.22.0-alpha.1
+  docker build -t "$LOCALSTACK_IMAGE" .
+  bash scripts/test_recovery.sh
+)
+```
+
 ### Test 4.21.0 locally
+
+Use a checkout of `v4.21.0` for the stable build below.
 
 Review the [service limits](docs/persistence.md#new-in-4210) and use a separate test volume.
 Configure a [snapshot key](docs/acm-persistence.md)
