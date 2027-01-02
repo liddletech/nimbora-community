@@ -12,7 +12,7 @@ so an ARM64 build cannot hide an AMD64 regression.
 | Milestone | Work | Acceptance check |
 | --- | --- | --- |
 | Alpha.1 | Set up the [shared GitHub Project](#release-tracking) and reproduce the [security inventory](#4210-security-inventory). | Link the repository, assign each finding to a work item and record the baseline image digest, scanner and database versions. |
-| Alpha.2 | Resolve both AWS CLI docutils findings and pip’s bundled setuptools finding. | Verify both Python environments, CLI commands and package installation paths. Confirm all three affected copies are fixed or absent. |
+| Alpha.2 | Resolve [both AWS CLI docutils findings and pip’s bundled setuptools finding](docs/IMAGE-REPORTS.md#4220-alpha2-runtime-wheels). | Verify both Python environments, CLI commands and package installation paths. Confirm all three affected copies are fixed or absent. |
 | Alpha.3 | Address util-linux and Kerberos packages first, covering 48 occurrences. | Compare supported base images and vendor updates. Validate startup, file ownership, volume mounts and TLS. |
 | Alpha.4 | Address the remaining 23 Debian occurrences, including SQLite, curl and the deferred Perl fix. | Verify each package family against the inventory. Test database recovery, downloads, DNS and offline startup. |
 | Beta.1 | Add CI regression checks and validate [AMD64 and ARM64](#multi-architecture-support--4220) separately. | Publish a package inventory, SBOM and findings per image. Fail on new high or critical findings and report unresolved baseline items. |
@@ -65,13 +65,9 @@ affected package occurrence. The published Linux AMD64 digest is
 | [`perl`](https://github.com/liddletech/nimbora-community/issues/71) | 1 | CVE-2026-9538 |
 | [`setuptools`](https://github.com/liddletech/nimbora-community/issues/72) | 1 | CVE-2025-47273 |
 
-**Three occurrences have listed fixes.** The system and application AWS CLI
-installations both require docutils through 0.19. Evaluate compatible CLI
-releases or a supported packaging change that removes the vulnerable copies.
-Verify `aws`, `awslocal`, CLI help and both environments with `pip check`.
-The scan lists docutils 0.23.1 and setuptools 78.1.1 as fixes. Inspect pip’s
-vendored dependency after upgrading pip. Updating standalone setuptools
-leaves the affected bundled copy in place.
+**Three occurrences have listed fixes.** The [Alpha.2 local comparison](docs/IMAGE-REPORTS.md#local-amd64-scan-comparison)
+cleared both docutils occurrences and pip’s bundled setuptools finding.
+Verify the published reports before closing #67 and #72.
 
 **The other 71 occurrences have no listed fix in the baseline.** The report
 marks 70 affected and one deferred (`perl-base`). Recheck vendor advisories,

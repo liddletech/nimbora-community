@@ -4,6 +4,11 @@ This fork builds on [LocalStack Community](https://github.com/localstack/localst
 Entries describe changes in this repository. See the [upgrade guide](docs/persistence.md#build-and-upgrade)
 before opening an existing volume with a newer image.
 
+## 4.22.0-alpha.2
+
+- Use docutils 0.23.2 with both AWS CLI installations and refresh pip’s bundled pkg_resources from setuptools 78.1.1 in the Docker image.
+- Test CLI help rendering and offline wheel installation in both Python environments. See the [image build notes](docs/IMAGE-REPORTS.md#4220-alpha2-runtime-wheels).
+
 ## 4.22.0-alpha.1
 
 - Reproduce the [4.21.0 security baseline](docs/IMAGE-REPORTS.md#reproduce-the-4210-baseline) from the published image digest and checksum-verified SARIF report.

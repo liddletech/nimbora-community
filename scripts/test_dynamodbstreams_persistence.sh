@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Verify both providers in independent offline volumes, killing the gateway between phases.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.22.0-alpha.1}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.22.0-alpha.2}
 container=
 volume=
 cleanup() {

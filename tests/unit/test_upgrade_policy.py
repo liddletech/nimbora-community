@@ -101,8 +101,8 @@ def test_build_exports_matrix_from_current_candidate(tmp_path):
     assert values["version"] == candidate
     sources = json.loads(values["seeds"])
     assert candidate not in sources
-    if candidate == "4.22.0-alpha.1":
-        assert sources == ["4.20.0", "4.21.0"]
+    if candidate == "4.22.0-alpha.2":
+        assert sources == ["4.20.0", "4.21.0", "4.22.0-alpha.1"]
 
 
 def test_skip_unpublished_and_parse_linked_headings(tmp_path):

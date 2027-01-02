@@ -82,6 +82,18 @@ patch_npm_package minimatch 10.2.6 be92d012cf952c2af59d4d015d2d3b99a628170943007
 EOF
 
 # Only Node.js and its license belong in the runtime. Mount npm during package installation.
+FROM runtime-os AS runtime-wheels
+WORKDIR /build
+COPY scripts/build_runtime_wheels.py .
+RUN --mount=type=cache,target=/root/.cache \
+    python -m pip install wheel && \
+    echo "awscli==1.44.49 --hash=sha256:5c15ed939e6a990d90ba82af78ad6acd9e0c111a7df78b6fb873a5006e2ee688" | pip download --only-binary=:all: --no-deps --require-hashes -r /dev/stdin && \
+    echo "awscli==1.46.3 --hash=sha256:94c561c1b1b2cf0978ec8d87d956c26c807555438593eec29ea90602b9518cfb" | pip download --only-binary=:all: --no-deps --require-hashes -r /dev/stdin && \
+    echo "docutils==0.23.2 --hash=sha256:6a1fd7a2f948c0f79c004e7667a1e33a7bd201c3eacdcdede797bf5d5ac23d57" | pip download --only-binary=:all: --no-deps --require-hashes -r /dev/stdin && \
+    echo "pip==26.3.1 --hash=sha256:5a08f47025d7d2502ca1434017098ba9ad26ab253cbfde8065aa4accc0d22afb" | pip download --only-binary=:all: --no-deps --require-hashes -r /dev/stdin && \
+    echo "setuptools==78.1.1 --hash=sha256:c3a9c4211ff4c309edb8b8c4f1cbfa7ae324c4ba9f91ff254e3d305b9fd54561" | pip download --only-binary=:all: --no-deps --require-hashes -r /dev/stdin && \
+    python build_runtime_wheels.py
+
 FROM runtime-os AS base
 COPY --from=node-tools /usr/local/bin/node /usr/local/bin/node
 COPY --from=node-tools /usr/local/LICENSE /usr/local/share/doc/node/LICENSE
@@ -119,8 +131,8 @@ ENV USER=localstack
 ENV PYTHONUNBUFFERED=1
 
 # Install the latest version of awslocal globally
-RUN --mount=type=cache,target=/root/.cache \
-    pip3 install --upgrade awscli awscli-local requests
+RUN --mount=type=cache,target=/root/.cache --mount=from=runtime-wheels,source=/wheels,target=/wheels \
+    pip3 install --upgrade /wheels/pip-* /wheels/awscli-1.46.* /wheels/docutils-* awscli-local requests
 
 
 #
@@ -138,7 +150,7 @@ RUN --mount=type=cache,target=/var/cache/apt,sharing=locked \
 
 # upgrade python build tools
 RUN --mount=type=cache,target=/root/.cache \
-    (python -m venv .venv && . .venv/bin/activate && pip3 install --upgrade pip wheel setuptools)
+    (python -m venv .venv && . .venv/bin/activate && pip3 install --upgrade wheel setuptools)
 
 # add files necessary to install runtime dependencies
 ADD Makefile pyproject.toml requirements-runtime.txt ./
@@ -146,8 +158,10 @@ ADD Makefile pyproject.toml requirements-runtime.txt ./
 ADD bin/localstack-supervisor bin/
 
 # Install dependencies for running the LocalStack runtime
-RUN --mount=type=cache,target=/root/.cache\
-    . .venv/bin/activate && pip3 install -r requirements-runtime.txt
+RUN --mount=type=cache,target=/root/.cache --mount=from=runtime-wheels,source=/wheels,target=/wheels \
+    . .venv/bin/activate && pip3 install /wheels/pip-* && \
+    sed 's/^docutils==0.19$/docutils==0.23.2/' requirements-runtime.txt > requirements-image.txt && \
+    pip3 install /wheels/awscli-1.44.* /wheels/docutils-* -r requirements-image.txt
 
 # Patch the Netty, Guava and Jackson modules bundled in kclpy-ext.
 COPY scripts/patch_kcl.sh scripts/kcl-netty.sha256 scripts/kcl-jackson.sha256 scripts/kcl-guava.sha256 scripts/lpm-maven.sha256 /tmp/
@@ -161,7 +175,7 @@ RUN --mount=type=cache,target=/root/.cache/maven,sharing=locked \
 FROM base
 COPY --from=builder /opt/code/localstack/.venv /opt/code/localstack/.venv
 # The build version is set in the docker-helper.sh script to be the output of setuptools_scm
-ARG LOCALSTACK_BUILD_VERSION=4.22.0a1
+ARG LOCALSTACK_BUILD_VERSION=4.22.0a2
 
 # add project files necessary to install all dependencies
 ADD Makefile pyproject.toml plux.ini ./
@@ -219,9 +233,6 @@ HEALTHCHECK --interval=10s --start-period=15s --retries=5 --timeout=10s \
 
 # default volume directory
 VOLUME /var/lib/localstack
-
-# Update the vendored libraries used by system pip outside the application venv.
-RUN --mount=type=cache,target=/root/.cache /usr/local/bin/python -m pip install --upgrade pip==26.3.1
 
 # mark the image version
 RUN touch /usr/lib/localstack/.community-version

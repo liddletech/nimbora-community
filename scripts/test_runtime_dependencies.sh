@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
 # Exercise the installed KCL and TLS support without mounting user state.
 set -euo pipefail
-image=${LOCALSTACK_IMAGE:-nimbora-community:4.22.0-alpha.1}
+image=${LOCALSTACK_IMAGE:-nimbora-community:4.22.0-alpha.2}
+for bindir in /usr/local/bin /opt/code/localstack/.venv/bin; do
+    docker run --rm --pull never --network none -i --entrypoint "$bindir/python" "$image" - < scripts/check_python_runtime.py
+    docker run --rm --pull never --network none --entrypoint "$bindir/aws" "$image" --version
+done
 docker run --rm --pull never --network none -i --entrypoint /bin/bash "$image" -ec '
     source .venv/bin/activate
     python -m pip check

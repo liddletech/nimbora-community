@@ -1,17 +1,17 @@
 # Releasing Nimbora-Community
 
-## Preview 4.22.0-alpha.1
+## Preview 4.22.0-alpha.2
 
 After the post-merge workflows pass, select **Actions → Nimbora release →
-Run workflow** on `release/4.22.0` and enter `v4.22.0-alpha.1`.
+Run workflow** on `release/4.22.0` and enter `v4.22.0-alpha.2`.
 A manual preview verifies without publishing. Tag only the verified release
 branch commit. Confirm that `latest` and the overview stay on 4.21.0.
 
-For a local check, [build the image](../README.md#test-4220-alpha1-locally)
+For a local check, [build the image](../README.md#test-4220-alpha2-locally)
 and [install Trivy](IMAGE-REPORTS.md#reproduce-locally).
 
 ```bash
-export LOCALSTACK_IMAGE=nimbora-community:4.22.0-alpha.1
+export LOCALSTACK_IMAGE=nimbora-community:4.22.0-alpha.2
 bash scripts/test_recovery.sh
 docker pull liddletech/nimbora-community:4.20.0
 SEED_IMAGE=liddletech/nimbora-community:4.20.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
@@ -19,8 +19,10 @@ docker pull liddletech/nimbora-community:4.21.0
 SEED_IMAGE=liddletech/nimbora-community:4.21.0 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
 export PATH="$PWD/target/tools:$PATH"
 bash scripts/verify_security_baseline.sh
-TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE=true bash scripts/scan_image.sh target/security-4220-a1
-python3 scripts/release_metadata.py v4.22.0-alpha.1 --dockerfile Dockerfile --report target/security-4220-a1/trivy.json
+docker pull liddletech/nimbora-community:4.22.0-alpha.1
+SEED_IMAGE=liddletech/nimbora-community:4.22.0-alpha.1 SEED_ENCRYPTED=1 bash scripts/test_persistence.sh
+TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE=true bash scripts/scan_image.sh target/security-4220-a2
+python3 scripts/release_metadata.py v4.22.0-alpha.2 --dockerfile Dockerfile --report target/security-4220-a2/trivy.json
 ```
 
 See [release checks](CONTRIBUTING.md#release-checks) for the trusted Lambda
@@ -62,7 +64,7 @@ Each checkout has a five-minute timeout.
 
 The build exports one `release-image` artifact. Recovery, scan and upgrade workers
 verify its Docker image ID before use. Each matrix job tests one published source.
-The build runs `python3 scripts/upgrade_policy.py 4.22.0-alpha.1` with the
+The build runs `python3 scripts/upgrade_policy.py 4.22.0-alpha.2` with the
 candidate version to select up to three concurrent sources from the changelog.
 Check the [upgrade policy](UPGRADE-POLICY.md) and confirm that all selected
 Docker tags exist before the preview. Mark unpublished past entries as development
@@ -207,6 +209,7 @@ defaults, changelog and build examples for each milestone.
 
 | Tag | Docker Hub version | Runtime | Eligible for latest |
 | --- | --- | --- | --- |
+| `v4.22.0-alpha.2` | `4.22.0-alpha.2` | `4.22.0a2` | No |
 | `v4.22.0-alpha.1` | `4.22.0-alpha.1` | `4.22.0a1` | No |
 | `v4.21.0` | `4.21.0` | `4.21.0` | Yes |
 | `v4.21.0-rc.1` | `4.21.0-rc.1` | `4.21.0rc1` | No |
@@ -297,13 +300,13 @@ Existing containers keep their original image until recreated.
 
    ```bash
    git fetch origin
-   git switch -c feature/4.22.0-alpha.1 origin/release/4.22.0
+   git switch -c feature/4.22.0-alpha.2 origin/release/4.22.0
    ```
 
 2. Open the milestone PR against `release/4.22.0`. Review CI and squash
    merge. Verify the merged commit passes the encrypted upgrade and
    rollback check before tagging it as a prerelease, such as
-   `v4.22.0-alpha.1`. Repeat for any additional release candidates.
+   `v4.22.0-alpha.2`. Repeat for any additional release candidates.
 3. Prepare stable metadata, release notes and the next Dependabot target on the final RC
    branch before its merge, or use the next numbered RC branch for
    final adjustments. Verify the exact stable build before promotion.
