@@ -6,6 +6,7 @@ Confirm the stable image and release assets before publishing prereleases.
 
 | Source example | Target | Purpose |
 | --- | --- | --- |
+| `feature/4.22.0-alpha.2` | `release/4.22.0` | Runtime Python security fixes |
 | `feature/4.22.0-alpha.1` | `release/4.22.0` | Security baseline and release tracking |
 | `feature/4.21.0-alpha.1` | `release/4.21.0` | Parallel verification |
 | `feature/4.21.0-alpha.2` | `release/4.21.0` | Dependency remediation |

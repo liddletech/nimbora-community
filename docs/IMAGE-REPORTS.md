@@ -38,11 +38,11 @@ Scan, report or upload errors fail the corresponding job.
 ## Reproduce locally
 
 On Linux x86-64 with Docker, Bash, curl, tar, sha256sum and jq, first
-[build the release image](../README.md#test-4220-alpha1-locally). Then run:
+[build the release image](../README.md#test-4220-alpha2-locally). Then run:
 
 ```bash
 bash scripts/install_trivy.sh target/tools
-export LOCALSTACK_IMAGE=nimbora-community:4.22.0-alpha.1
+export LOCALSTACK_IMAGE=nimbora-community:4.22.0-alpha.2
 PATH="$PWD/target/tools:$PATH" bash scripts/scan_image.sh
 cat target/security/summary.md
 ```
@@ -87,17 +87,17 @@ a mismatched image ID, a missing package family or inconsistent roadmap counts.
 
 ## Compare two image scans
 
-After [building Alpha.1](../README.md#test-4220-alpha1-locally), run the
+After [building Alpha.2](../README.md#test-4220-alpha2-locally), run the
 baseline command above first. Use the same Trivy binary and databases for
 the candidate. Run scans sequentially because Trivy locks its local cache.
 
 ```bash
 export PATH="$PWD/target/tools:$PATH"
 TRIVY_SKIP_DB_UPDATE=true TRIVY_SKIP_JAVA_DB_UPDATE=true \
-  LOCALSTACK_IMAGE=nimbora-community:4.22.0-alpha.1 \
-  bash scripts/scan_image.sh target/security-4220-a1
+  LOCALSTACK_IMAGE=nimbora-community:4.22.0-alpha.2 \
+  bash scripts/scan_image.sh target/security-4220-a2
 python3 scripts/compare_image_scans.py \
-  target/security-4210-published/trivy.json target/security-4220-a1/trivy.json
+  target/security-4210-published/trivy.json target/security-4220-a2/trivy.json
 ```
 
 The comparison counts occurrences by severity, package type, package name
@@ -105,6 +105,39 @@ and advisory ID. A version change counts as retained if the finding remains.
 A severity change moves the occurrence between rows. Review the detailed
 critical and high rows before promotion. The separate release gate still
 requires an inventory and zero critical findings.
+
+## 4.22.0-alpha.2 runtime wheels
+
+The Linux image builds downstream wheels marked `+nimbora.1`. The Dockerfile
+pins the input wheel hashes and [the build script](../scripts/build_runtime_wheels.py)
+regenerates their distribution records. Host installation requirements stay unchanged.
+
+- [#67](https://github.com/liddletech/nimbora-community/issues/67) covers CVE-2026-144963.
+  AWS CLI 1.46.3 (system) and 1.44.49 (application) cap docutils at 0.19.
+  The image wheels instead require 0.23.2. This combination is maintained
+  by the fork and falls outside upstream's supported dependency range.
+- [#72](https://github.com/liddletech/nimbora-community/issues/72) covers CVE-2025-47273.
+  Both copies of pip 26.3.1 include pkg_resources from setuptools 70.3.0.
+  The build replaces that module from setuptools 78.1.1, adapts imports to
+  pip's bundled libraries and updates its vendor list and CycloneDX inventory.
+
+Run `bash scripts/test_runtime_dependencies.sh` to check both environments
+without network access. It checks dependency consistency, AWS CLI startup,
+request skeletons, manual page rendering and local wheel installation.
+Repeat the scan comparison above on every refresh. Review these patches
+before Alpha.3 and remove each one when upstream ships a compatible release.
+Reinstalling stock pip or AWS CLI can undo the image changes.
+
+### Local AMD64 scan comparison
+
+Trivy 0.77.0 used the [Alpha.1 databases](#4220-alpha1-baseline-results)
+for both local builds on January 2, 2027. The scan cleared two high findings for
+docutils and one for setuptools. No new findings appeared.
+
+| Local image ID prefix | Critical | High | Medium | Low | Unknown |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Alpha.1 `d072b881ca88` | 0 | 74 | 189 | 747 | 28 |
+| Alpha.2 `2266491c6c3f` | 0 | 71 | 187 | 747 | 28 |
 
 ## 4.22.0-alpha.1 baseline results
 
